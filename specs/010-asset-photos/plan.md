@@ -62,7 +62,7 @@ Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por
 ## Resumen
 - **App nueva `apps/photos` (D1)**: modelos `Photo` y `PhotoUploadWindow`, reglas puras, procesado de imagen, lectura del multipart en memoria, servicios, vistas y comando de limpieza de huérfanos.
   - Llega a los bienes solo por dos selectores nuevos de `assets` y nunca importa `Asset`, así que `test_architecture.py` no cambia.
-- **Dependencias**: Pillow y pi-heif (D2), ya aprobadas. Sus versiones exactas, con hash, se fijan en T1.
+- **Dependencias**: Pillow y pillow-heif (D2), ya aprobadas. Sus versiones, `Pillow==13.0.0` y `pillow-heif==1.9.0`, se fijan con hash en T1.
 - **Tres endpoints** bajo `/api/v1/assets/{asset_id}/`:
   - subir: `POST photos/`;
   - previsualizar: `POST photo-preview/?size=`;
@@ -81,7 +81,7 @@ Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por
 ## Archivos y responsabilidades
 | Archivo | Crea/Modifica | Responsabilidad | RF |
 |---|---|---|---|
-| backend/requirements.in, requirements.txt | Modifica (T1) | `Pillow==<X>` y `pi-heif==<Y>` exactos y con hash (pip-compile) | RF-3, RF-9 |
+| backend/requirements.in, requirements.txt | Modifica (T1) | `Pillow==13.0.0` y `pillow-heif==1.9.0` exactos y con hash (pip-compile) | RF-3, RF-9 |
 | backend/Dockerfile | Modifica (T1) | Crea `/var/lib/rentradar/photos` (propietario 10001, 0700); `pip install --require-hashes --only-binary=:all:` | RF-1, RF-10 |
 | docker-compose.yml | Modifica (T1) | Volumen `photos-data` montado en `/var/lib/rentradar/photos` | RF-1 |
 | backend/config/settings/base.py | Modifica (T1, T3) | `apps.photos` en `INSTALLED_APPS` (T1); `RequestBodyLimitMiddleware` en `MIDDLEWARE[1]`, `PHOTO_REQUEST_MAX_BYTES` y `PHOTO_STORAGE_ROOT` (T3) | RF-1, RF-4 |
@@ -94,7 +94,7 @@ Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por
 | backend/apps/core/tests/ (test_api.py, test_csrf.py, csrf_views.py, csrf_urls.py, test_csrf_guard.py, test_body_limit.py) | Modifica y crea (T3, T7, T8) | Tabla de códigos, atributo CSRF, guarda del URLconf, middleware | RF-2, RF-4, RF-14 |
 | backend/apps/assets/selectors.py | Modifica (T4) | `asset_access` (una consulta y tres resultados) y `lock_asset_row` | RF-2, RF-5, RF-11, RF-13 |
 | backend/apps/assets/tests/test_selectors.py | Modifica (T4) | Tests de los dos selectores | RF-2, RF-5 |
-| backend/apps/photos/__init__.py, apps.py | Crea (T1) | `PhotosConfig.ready()` registra el abridor HEIF con miniaturas, profundidad y auxiliares desactivadas y 2 hilos | RF-3, RF-6 |
+| backend/apps/photos/__init__.py, apps.py | Crea (T1) | `PhotosConfig.ready()` registra el abridor de `pillow_heif` con miniaturas, profundidad y auxiliares desactivadas y 2 hilos | RF-3, RF-6 |
 | backend/apps/photos/models.py, migrations/0001_initial.py | Crea (T4) | `Photo` y `PhotoUploadWindow`, con sus CHECK | RF-1, RF-5, RF-12, RF-13 |
 | backend/apps/photos/rules.py | Crea (T5) | Funciones puras: constantes de la spec, identificadores, rectángulo, proporción, tamaños de salida, orientación EXIF, paso a coordenadas del original, parámetro de tamaño, tabla de modos y decisión de la ventana | RF-4, RF-6, RF-7, RF-8, RF-11, RF-12 |
 | backend/apps/photos/imaging.py | Crea (T6) | Pillow: identificar con lista blanca, descodificar, normalizar y codificar WebP o JPEG sin metadatos | RF-3, RF-4, RF-6, RF-7, RF-9, RF-11 |
@@ -366,7 +366,7 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
 | Decisión | Opciones | Elegida | Qué evita | Coste |
 |---|---|---|---|---|
 | D1. Estructura | (a) App nueva `photos`, FK por cadena y dos selectores nuevos en `assets`. (b) Módulo nuevo en `assets`, ampliando `ASSET_MODULES` en `test_architecture.py`. (c) Funciones en `assets/services.py` | (a) | (b) debilita la regla de que solo tres módulos obtienen `Asset`; (c) cambia `WRITE_FUNCTIONS` y la garantía de RF-32 de la 005 | App nueva (`INSTALLED_APPS`, reinicio); un selector que bloquea una fila en `assets` |
-| D2. Dependencias | (a) Pillow + pi-heif (solo descodifica). (b) Pillow + pillow-heif. (c) pyvips con libvips por apt | (a) | (b): x265 (GPL-2.0) en las ruedas y un codificador que no hace falta; (c): otra pila nativa y paquetes apt; pyheif: sin mantenimiento y con libheif de sistema antigua | LGPL-3.0 de libheif y libde265 (obligaciones al distribuir); patentes HEVC a la revisión legal; HEIC no fabricable en los tests (D19) |
+| D2. Dependencias | (a) Pillow 13.0.0 + pillow-heif 1.9.0. (b) Pillow + pi-heif. (c) pyvips con libvips por apt | (a), cambio del 27-11 | (b): pi-heif está discontinuado (la 1.4.0 es su última versión) y lleva libheif 1.23.0 con 62 avisos conocidos; (c): otra pila nativa y paquetes apt; pyheif: sin mantenimiento y con libheif de sistema antigua | Ruedas GPLv2 por x265 (un codificador que no se usa), con libheif y libde265 LGPLv3; patentes HEVC; ambas cuestiones, a la revisión legal antes de lanzar; actualizaciones frecuentes de libheif, que hacen necesario el Dependabot de la 019 |
 | D3. Tope del cuerpo | (a) Middleware en las vistas marcadas, con la constante en settings. (b) Middleware global. (c) En la vista, como `read_json_object` | (a) | (b) rompe el orden de la 009: una petición troceada debe llegar al límite de tasa (`test_login_throttling.py:199,258`, `test_throttling.py:201,260`); (c) va después del CSRF y contradice «no solo en la vista» | Un middleware y una marca en tres vistas; el proxy repite el valor en la 011 |
 | D4. CSRF antes de autenticar | (a) Atributo `csrf_before_authentication` en el mixin + `SessionAfterCsrfAuthentication` (sin CSRF propio). (b) Subclase con `initial()` propio. (c) CSRF en middleware | (a) | Duplicar la lógica de métodos; salirse de la guarda del URLconf; (c) afectaría a todas las vistas | Test nuevo en la guarda: toda vista con esa autenticación lleva el atributo |
 | D5. Falta de autenticación | (a) 401 `not_authenticated` con `WWW-Authenticate: Session`, vía `IsAuthenticated` y `_general_code`. (b) 403 `not_authenticated`. (c) `ApiError` a mano en cada vista | (a) | Tres 403 distintos (`csrf_failed`, `forbidden`, anónimo); repetir código en cada vista | Una fila de `test_other_api_exceptions_get_a_general_code`; hoy ningún endpoint devuelve 401 (todas las vistas son `AllowAny`) |
@@ -383,7 +383,7 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
 | D16. Memoria al orientar | (a) Recortar en el original y orientar solo el recorte. (b) `exif_transpose` de la imagen entera | (a) | Una copia completa (120-160 MB con 40 MP) | Función pura de mapeo, con test contra `exif_transpose` |
 | D17. Error del límite de fotos | (a) 409 `photo_limit_reached`. (b) 400 `invalid_fields`. (c) 429 | (a) | Confundirlo con un fallo del fichero o con el límite horario | Un código nuevo |
 | D18. Compresión | (a) WebP q80 (grande) y q75 (miniatura), `method=4`; JPEG q85 en la vista previa. (b) `method=6`. (c) Sin pérdida | (a) | CPU en una petición síncrona (6 es más lento, no verificado); (c) ficheros varias veces mayores | Se revisa con la medición de T10 |
-| D19. Ficheros HEIC y AVIF de prueba | (a) Sintéticos y versionados, generados una vez con un script versionado en un contenedor desechable con pillow-heif. (b) pillow-heif en requirements-dev. (c) Sin HEIC en los tests | (a) | GPL y dos abridores HEIF en el mismo entorno (b); RF-3, RF-6 y RF-11 sin test (c) | Binarios de pocos KiB en git; puede que haya que escribir la rotación del contenedor a mano en las cajas |
+| D19. Ficheros HEIC y AVIF de prueba | (a) Sintéticos y versionados, generados una vez con un script versionado, con la imagen del backend, que ya lleva pillow-heif. (b) Generarlos en cada ejecución de los tests con el codificador de pillow-heif. (c) Sin HEIC en los tests | (a) | Tests más lentos y dependientes del codificador x265 en cada ejecución (b); RF-3, RF-6 y RF-11 sin test (c) | Binarios de pocos KiB en git; puede que haya que escribir la rotación del contenedor a mano en las cajas |
 | D20. Instalación solo con ruedas | (a) `--only-binary=:all:` en el Dockerfile. (b) No | (a) | Que pip compile desde fuente o instale otra cosa si falta una rueda | Si falta alguna rueda, el build falla (se ve en T1) |
 
 **Librerías (D2)**:
@@ -392,11 +392,11 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
   - Versión: según el informe de docs (Context7), la 13.0.0 es del 16-10-2026 y corrige varios fallos críticos. No verificado. En T1 se consulta la última de PyPI con el contenedor de pip-tools, se fija `Pillow==<X>` con X ≥ 13.0.0 y pip-compile añade los hashes.
   - Licencia: MIT-CMU (informe; no verificado). Las bibliotecas que lleva la rueda se listan en T1 desde su dist-info.
   - Descartadas: pyvips y Wand (ImageMagick, con mucha más superficie).
-- **pi-heif**:
-  - Motivo: HEIC, solo descodificación.
-  - Versión: no verificada. En T1 se fija la última con ruedas cp313 manylinux x86_64 (y aarch64), de la misma forma.
-  - Licencia: código BSD-3-Clause; ruedas con libheif y libde265, LGPL-3.0, sin x265 (informe; T1 lo comprueba con `LICENSES_bundled.txt`).
-  - Descartadas: pillow-heif (ruedas GPL-2.0 por x265) y pyheif (sin mantenimiento).
+- **pillow-heif**:
+  - Motivo: HEIC. Sustituye a pi-heif, discontinuado (la 1.4.0 es su última versión) y con libheif 1.23.0 y 62 avisos conocidos. Sus ruedas llevan libheif 1.23.7 y libde265 1.1.3, las últimas publicadas.
+  - Versión: `pillow-heif==1.9.0` (PyPI, 2026-11-24), con ruedas cp313 manylinux para x86_64 y aarch64; se fija con hash en T1.
+  - Licencia: código BSD-3-Clause; ruedas GPLv2 por x265 (un codificador que no se usa), con libheif y libde265 LGPLv3 (`LICENSES_bundled.txt` de la 1.9.0). Aceptada el 27-11; a la revisión legal antes de lanzar.
+  - Descartadas: pi-heif (discontinuado y con libheif 1.23.0) y pyheif (sin mantenimiento).
 - Requieren visto bueno del usuario (T1): las versiones exactas del lock, `--only-binary` y la nota legal.
 
 ## Blast radius
@@ -419,12 +419,13 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
 | Fallos de seguridad en el código C (libjpeg-turbo, libwebp, libtiff, lcms2, libheif, libde265) | Lista blanca de formatos, límites antes de descodificar, versiones fijadas con hash; `pip-audit` a mano al cerrar (visto bueno, T10), y la 019 lo lleva a la CI |
 | Memoria: unos 320 MB de pico por descodificación de 40 MP (decodificada + recorte), unos 650 MB con dos | Recorte antes de orientar (D16), soltar cada etapa; se mide la memoria residente en T10; límites del contenedor en la 011 |
 | El peor caso supera el tiempo máximo | Medición de T10 y política de umbral (Estrategia de tests) |
-| pi-heif no aplica la rotación del contenedor como se supone, o informa el tamaño antes de rotar | T2 lo fija con ficheros sintéticos; las reglas de orientación de HEIF se ajustan en T5 |
+| pillow-heif no aplica la rotación del contenedor como se supone, o informa el tamaño antes de rotar | T2 lo fija con ficheros sintéticos; las reglas de orientación de HEIF se ajustan en T5 |
 | No se puede fabricar un HEIC con rotación de contenedor | El script escribe las cajas a mano; si no se consigue, se para y se pregunta |
 | HEIC con color nclx (Display P3) sin ICC: no se convierte | Se anota en validation.md; la prueba de punta a punta con un HEIC real lo revela |
 | Un nombre de fichero enorme (más de 16 KiB) en el multipart da 413 | Ningún navegador lo envía; aceptado |
 | `DEBUG=true` en desarrollo: la página técnica de un error inesperado podría intentar leer `request.FILES` | Solo desarrollo; los errores previstos responden JSON |
-| Licencias LGPL-3.0 y patentes HEVC | A la revisión legal antes de lanzar (MEMORY.md) |
+| Licencias: GPLv2 de las ruedas de pillow-heif por x265, y LGPLv3 de libheif y libde265; patentes HEVC | A la revisión legal antes de lanzar (MEMORY.md) |
+| Actualizaciones frecuentes de pillow-heif y libheif, con avisos de seguridad | Versiones fijadas con hash; `pip-audit` a mano al cerrar la spec; el Dependabot de la 019 propone las nuevas |
 | Ficheros huérfanos (aceptados) | Comando de limpieza (T9); su aplicación es posterior |
 | T7 pasa de 30 minutos | La lectura del multipart se adelanta como tarea propia y el comando de limpieza se une a T10 |
 
@@ -492,7 +493,7 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
   - `SECURE_CONTENT_TYPE_NOSNIFF` vale `True` por defecto.
 
 **No verificadas**:
-- Versiones y licencias de Pillow y pi-heif, ruedas cp313 manylinux y las bibliotecas que llevan (T1).
+- Instalación de las ruedas de Pillow 13.0.0 y pillow-heif 1.9.0 en la imagen del backend (T1). Los textos completos de licencia de las bibliotecas de Pillow no se han revisado.
 - Gunicorn sin tope de cuerpo (informe de docs).
 - Pillow:
   - el parámetro `formats=`;
@@ -505,7 +506,7 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
   - `ImageCms` con RGBA y CMYK;
   - la tabla de transposiciones (la fija el test oráculo);
   - el coste de `method=6`.
-- pi-heif:
+- pillow-heif:
   - el formato se llama `HEIF`;
   - abre la imagen principal;
   - aplica `irot`/`imir` al descodificar y cómo informa el tamaño;
@@ -534,7 +535,7 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
 
 ## Propuesta de división en tareas (solo títulos)
 1. T1. Dependencias de imagen, directorio y volumen de fotos, app `photos` vacía y tests de plataforma de Pillow. RF-3, RF-9 (preparación). Visto bueno: lock, Dockerfile, Compose, rebuild y recreación.
-2. T2. Ficheros HEIC y AVIF sintéticos con su script y tests de plataforma de pi-heif. RF-3, RF-6 (preparación). Visto bueno: contenedor desechable con pillow-heif.
+2. T2. Ficheros HEIC y AVIF sintéticos con su script y tests de plataforma de pillow-heif. RF-3, RF-6 (preparación). Visto bueno: contenedor desechable con la imagen reconstruida, que ya lleva pillow-heif.
 3. T3. Core: tope del cuerpo, CSRF antes de autenticar, 401 y códigos nuevos con 5xx en JSON. RF-2, RF-4, RF-14.
 4. T4. Modelos y migración de fotos y del contador, selectores de visibilidad y bloqueo, y servicio del contador horario. RF-5, RF-12. Visto bueno: migración.
 5. T5. Reglas puras: identificadores, rectángulo, tamaños de salida, orientación EXIF y coordenadas del original, parámetro de tamaño. RF-6, RF-7, RF-8, RF-11.
@@ -566,10 +567,10 @@ El lock de dependencias, Docker, la migración, `migrate`, el contrato y `pip-au
 4. El borrado con fallo del fichero, con el registro ya borrado, responde 204 y registra la clase de la excepción (conflicto b, D13; cambio de la spec).
 5. App nueva `photos` con dos selectores nuevos en `assets` (D1).
 6. Códigos nuevos y sus estados: `not_authenticated` 401 con `WWW-Authenticate: Session`, `photo_limit_reached` 409, `service_busy` 503 e `internal_error` 500, y los tres tests de `test_api.py` que cambian.
-7. Versiones exactas de Pillow y pi-heif en el lock (T1), `--only-binary=:all:` y la nota de licencias (LGPL-3.0) y de patentes HEVC.
+7. `Pillow==13.0.0` y `pillow-heif==1.9.0` en el lock (T1), con `--only-binary=:all:`. Nota de licencias: ruedas GPLv2 de pillow-heif por x265 (un codificador que no se usa), con libheif y libde265 LGPLv3; y de patentes HEVC. Todo a la revisión legal antes de lanzar.
 8. Docker:
    - rebuild y recreación del backend con el volumen nuevo (T1);
-   - contenedor desechable con pillow-heif para generar los ficheros de prueba (T2);
+   - contenedor desechable con la imagen reconstruida (lleva pillow-heif) para generar los ficheros de prueba (T2);
    - `pip-audit` en un contenedor desechable (T10).
 9. Migración `photos/0001` (T4) y `migrate` en la BD de desarrollo (T10).
 10. Cambios de contrato: `openapi.json` y `schema.gen.ts` (T7 y T8).
