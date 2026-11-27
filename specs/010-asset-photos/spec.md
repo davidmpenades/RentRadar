@@ -60,7 +60,7 @@ Incluye: subir una foto a un bien propio con un rectángulo de recorte, obtener 
 | Lado largo máximo de la versión grande | 1600 px (1600 × 1200), sin agrandar |
 | Lado largo de la miniatura | 400 px (400 × 300), sin agrandar |
 | Lado largo de la vista previa | 1024 o 2048 px, según el parámetro; por defecto 1024 |
-| Salida | WebP, sRGB, sin perfil de color y sin metadatos |
+| Salida | WebP, sRGB, sin canal alfa, sin perfil de color y sin metadatos |
 | Subidas contadas por cuenta y hora | 30 |
 
 Los fija el plan: los códigos y estados de los errores, la forma de la respuesta, el formato de los identificadores, la calidad de la compresión y el tiempo máximo de respuesta, tras medir.
@@ -103,8 +103,8 @@ Los fija el plan: los códigos y estados de los errores, la forma de la respuest
   - Prueba: test automático por caso.
 
 ### Salida y privacidad
-- RF-9: EL SISTEMA guarda siempre las dos versiones en WebP, en sRGB, sin perfil de color y sin ningún metadato del original, con proporción 4:3: la versión grande con el lado largo limitado a 1600 px y la miniatura con el lado largo de 400 px. SI el recorte, con su relleno, ya tiene un lado largo igual o menor que el de la versión, ENTONCES no se agranda.
-  - Criterio: una foto con GPS, fabricante y modelo del dispositivo, fecha, comentario, miniatura incrustada y perfil de color de un espacio amplio da dos ficheros en los que ninguna lectura de metadatos encuentra nada, sin perfil y con los colores convertidos a sRGB; un PNG de 3200 × 2400 recortado entero sale de 1600 × 1200 y su miniatura de 400 × 300; un recorte de 800 × 600 sale de 800 × 600 y su miniatura de 400 × 300; un recorte de 400 × 300 da la versión grande de 400 × 300; los siete formatos de entrada dan WebP.
+- RF-9: EL SISTEMA guarda siempre las dos versiones en WebP, en sRGB, sin canal alfa, sin perfil de color y sin ningún metadato del original, con proporción 4:3: la versión grande con el lado largo limitado a 1600 px y la miniatura con el lado largo de 400 px. SI el recorte, con su relleno, ya tiene un lado largo igual o menor que el de la versión, ENTONCES no se agranda.
+  - Criterio: una foto con GPS, fabricante y modelo del dispositivo, fecha, comentario, miniatura incrustada y perfil de color de un espacio amplio da dos ficheros en los que ninguna lectura de metadatos encuentra nada, sin perfil y con los colores convertidos a sRGB; un PNG de 3200 × 2400 recortado entero sale de 1600 × 1200 y su miniatura de 400 × 300; un recorte de 800 × 600 sale de 800 × 600 y su miniatura de 400 × 300; un recorte de 400 × 300 da la versión grande de 400 × 300; un PNG con transparencia parcial da un WebP sin canal alfa, con las zonas transparentes aplanadas sobre blanco; los siete formatos de entrada dan WebP.
   - Prueba: test automático; de mecanismo: si se deja pasar un solo campo de metadatos o se conserva el perfil de color, falla algún test.
 - RF-10: EL SISTEMA no deja el fichero original en disco: lo procesa en memoria o en un temporal que se borra al terminar, también cuando la subida se rechaza o falla.
   - Criterio: tras una subida correcta, una rechazada por formato, una rechazada por el rectángulo y una que falla a mitad, el directorio temporal queda sin ningún fichero con el contenido del original, y en el almacenamiento solo están las dos versiones de las fotos aceptadas.
@@ -124,8 +124,8 @@ Los fija el plan: los códigos y estados de los errores, la forma de la respuest
   - Prueba: test automático.
 
 ### Fallos
-- RF-14: SI el procesado, el guardado o el borrado falla a mitad (por un error interno o por el almacenamiento), ENTONCES EL SISTEMA responde con un error genérico y no deja ninguna foto a medias; la subida que falla no cuenta como foto para el límite de 10. Un fichero huérfano es un riesgo aceptado. El error no incluye rutas, el nombre original ni datos del fichero.
-  - Criterio: forzando un fallo al guardar la miniatura, el bien conserva las mismas fotos que antes y se puede reintentar la subida; forzando un fallo al borrar un fichero, la foto ya no existe para el sistema (registro borrado, hueco liberado) y el fichero que quede es huérfano; ningún error contiene una ruta ni el nombre del fichero subido.
+- RF-14: SI el procesado o el guardado falla a mitad (por un error interno o por el almacenamiento), ENTONCES EL SISTEMA responde con un error genérico y no deja ninguna foto a medias; la subida que falla no cuenta como foto para el límite de 10. SI el borrado del registro ya está confirmado y falla el borrado de un fichero, ENTONCES la respuesta es la de un borrado correcto, se registra solo la clase de la excepción y el fichero queda huérfano. Un fichero huérfano es un riesgo aceptado. El error no incluye rutas, el nombre original ni datos del fichero.
+  - Criterio: forzando un fallo al guardar la miniatura, el bien conserva las mismas fotos que antes y se puede reintentar la subida; forzando un fallo al borrar un fichero, la respuesta es la de un borrado correcto, la foto ya no existe, el hueco queda libre, el fichero que quede es huérfano y el registro solo contiene la clase de la excepción; ningún error contiene una ruta ni el nombre del fichero subido.
   - Prueba: test automático con fallos forzados; el borrado de huérfanos no se prueba aquí.
 
 ## Requisitos no funcionales
@@ -141,7 +141,7 @@ Los fija el plan: los códigos y estados de los errores, la forma de la respuest
 ## Casos límite
 - Foto exactamente en los límites: 15 MiB, 40 000 000 px, 1600 px de lado largo, décima foto, subida 30 de la hora, recorte de 400 × 300 (RF-3 a RF-5, RF-8, RF-9, RF-12).
 - Imagen más pequeña que el tamaño mínimo de recorte: no admite ningún recorte válido y se rechaza (RF-8).
-- Imagen con transparencia (PNG, WebP, GIF, TIFF): los píxeles con alfa 0 se pintan de blanco; el resto conserva su alfa.
+- Imagen con transparencia (PNG, WebP, GIF, TIFF): se aplana entera sobre blanco; la salida no tiene canal alfa.
 - GIF o WebP animado, PNG animado y TIFF de varias páginas: solo el primer fotograma o la primera página (RF-3).
 - HEIC con varias imágenes, con imágenes auxiliares o con miniatura incrustada: solo la principal.
 - Orientación EXIF inválida o repetida: se trata como sin orientación (RF-6).
@@ -203,8 +203,8 @@ El borrado de fotos al borrar bien o cuenta debe resolverse antes de abrir el re
   - Resuelta: las dependencias de imagen y HEIC están aprobadas.
 - [RESUELTA] 2. **Rectángulo que no es 4:3 ni 3:4 con una tolerancia de un píxel.** Se rechaza, con una tolerancia de un píxel (RF-8). Las coordenadas son siempre píxeles de la imagen orientada completa y el navegador convierte la escala de la vista previa antes de enviarlas.
   - Decisión (aprobada el 27-11): se rechaza un rectángulo que no sea 4:3 ni 3:4, con tolerancia de un píxel.
-- [RESUELTA] 3. **Relleno neutro y transparencia.** Los píxeles con alfa 0 se pintan de blanco; el resto conserva su alfa.
-  - Decisión (aprobada el 27-11): relleno blanco; el alfa 0 se aplana sobre blanco.
+- [RESUELTA] 3. **Relleno neutro y transparencia.** Toda la imagen se aplana sobre blanco; la salida no tiene canal alfa.
+  - Decisión (aprobada el 27-11): relleno blanco; toda la imagen se aplana sobre blanco (cambio aprobado el 27-11).
 - [RESUELTA] 4. **Vista previa y límite horario.** La vista previa cuenta para las 30 subidas. Su lado largo era de 2048 px como máximo y pasa a ser de 1024 o 2048 px según un parámetro del navegador, con 1024 por defecto (RF-11).
   - Decisión (aprobada el 27-11): la vista previa cuenta para las 30 subidas por hora; vista previa de 1024 o 2048 px de lado largo, según el parámetro; por defecto 1024.
 - [RESUELTA] 5. **Staff, superusuario y cuentas desactivadas.** El staff y el superusuario no tienen permisos especiales: se tratan como cualquier otro usuario.
