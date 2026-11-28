@@ -94,7 +94,7 @@ Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por
 | backend/apps/core/tests/ (test_api.py, test_csrf.py, csrf_views.py, csrf_urls.py, test_csrf_guard.py, test_body_limit.py) | Modifica y crea (T3, T7, T8) | Tabla de códigos, atributo CSRF, guarda del URLconf, middleware | RF-2, RF-4, RF-14 |
 | backend/apps/assets/selectors.py | Modifica (T4) | `asset_access` (una consulta y tres resultados) y `lock_asset_row` | RF-2, RF-5, RF-11, RF-13 |
 | backend/apps/assets/tests/test_selectors.py | Modifica (T4) | Tests de los dos selectores | RF-2, RF-5 |
-| backend/apps/photos/__init__.py, apps.py | Crea (T1) | `PhotosConfig.ready()` registra el abridor de `pillow_heif` con miniaturas, profundidad y auxiliares desactivadas y 2 hilos | RF-3, RF-6 |
+| backend/apps/photos/__init__.py, apps.py | Crea (T1), modifica (T2) | `PhotosConfig` vacía (T1); `ready()` registra el abridor de `pillow_heif` con miniaturas, profundidad y auxiliares desactivadas y 2 hilos (T2) | RF-3, RF-6 |
 | backend/apps/photos/models.py, migrations/0001_initial.py | Crea (T4) | `Photo` y `PhotoUploadWindow`, con sus CHECK | RF-1, RF-5, RF-12, RF-13 |
 | backend/apps/photos/rules.py | Crea (T5) | Funciones puras: constantes de la spec, identificadores, rectángulo, proporción, tamaños de salida, orientación EXIF, paso a coordenadas del original, parámetro de tamaño, tabla de modos y decisión de la ventana | RF-4, RF-6, RF-7, RF-8, RF-11, RF-12 |
 | backend/apps/photos/imaging.py | Crea (T6) | Pillow: identificar con lista blanca, descodificar, normalizar y codificar WebP o JPEG sin metadatos | RF-3, RF-4, RF-6, RF-7, RF-9, RF-11 |
@@ -106,7 +106,7 @@ Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por
 | backend/apps/photos/serializers.py | Crea (T7, T8) | `PhotoSerializer` (`id`, `width`, `height`), `PhotoErrorSerializer` y los esquemas de petición | RF-1, RF-11 |
 | backend/apps/photos/views.py, urls.py | Crea (T7, T8) | `AssetPhotoListView` (POST), `AssetPhotoPreviewView` (POST) y `AssetPhotoView` (DELETE); traducen errores de dominio a HTTP | RF-1, RF-2, RF-11, RF-13, RF-14 |
 | backend/apps/photos/cleanup.py, management/commands/clean_orphan_photos.py | Crea (T9) | `find_orphans` (pura) y el comando | RF-14 (riesgo de huérfanos) |
-| backend/apps/photos/tests/ (fixtures/, images.py, containers.py y un módulo por capa o endpoint) | Crea (T1 a T10) | Fabricación de imágenes, lectores de RIFF y de segmentos JPEG, ficheros HEIC y AVIF sintéticos con su script | RF-1 a RF-14 |
+| backend/apps/photos/tests/ (fixtures/, images.py, containers.py y un módulo por capa o endpoint) | Crea (T1 a T10) | Fabricación de imágenes, lectores de RIFF y de segmentos JPEG (`images.py` se crea en la T1 y la T6 lo amplía), ficheros HEIC y AVIF sintéticos con su script | RF-1 a RF-14 |
 | backend/openapi.json, frontend/src/api/schema.gen.ts | Modifica (T7, T8) | Contrato regenerado | RF-1, RF-11, RF-13 |
 | docs/architecture.md, docs/security.md | Modifica (T10) | App nueva, orden, almacenamiento y pendientes de la 011 | — |
 | specs/005-assets-and-location-privacy/spec.md | Modifica (T10) | La regla «fotos sin metadatos EXIF» queda marcada como resuelta por la 010 | Criterio de finalización |
