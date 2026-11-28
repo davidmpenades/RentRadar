@@ -31,7 +31,7 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
   - Hecho cuando: el lock lleva hashes y se instala solo con ruedas; el contenedor se recrea con el volumen `photos-data` (directorio de propietario 10001, modo 0700); los tests de plataforma, `ruff` y `manage.py check` pasan; validation.md recoge las versiones y las licencias de las bibliotecas que llevan las ruedas.
   - Commit: `build(photos): add image dependencies and photo storage volume`.
 
-- [ ] **T2. Ficheros HEIC y AVIF sintéticos con su script y tests de plataforma de pillow-heif.**
+- [x] **T2. Ficheros HEIC y AVIF sintéticos con su script y tests de plataforma de pillow-heif.**
   - Objetivo: tener ficheros de prueba versionables y fijar cómo se comporta HEIC antes de usarlo.
   - RF: RF-3 y RF-6 (preparación).
   - Ficheros: `backend/apps/photos/tests/fixtures/` (ficheros y script que los genera), `backend/apps/photos/tests/containers.py`, `backend/apps/photos/apps.py` (`ready()` registra el abridor HEIF con miniaturas, profundidad y auxiliares desactivadas y 2 hilos).

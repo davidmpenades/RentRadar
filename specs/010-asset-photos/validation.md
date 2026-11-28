@@ -1,8 +1,8 @@
 # Validación 010 — Fotos de los bienes
-Estado: en curso (T1 hecha, pendiente de visto bueno)
+Estado: en curso (T1 hecha; T2 hecha, pendiente de visto bueno)
 Spec: specs/010-asset-photos/spec.md · Plan: specs/010-asset-photos/plan.md · Tareas: specs/010-asset-photos/tasks.md
 
-Este fichero se completa tarea a tarea. Hoy recoge la plataforma de imagen (T1). Quedan para las tareas siguientes: la plataforma de pillow-heif (T2), las pruebas de mecanismo (T3, T6, T7, T8, T9 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
+Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1) y la de pillow-heif (T2). Quedan para las tareas siguientes: las pruebas de mecanismo (T3, T6, T7, T8, T9 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
 
 ## T1. Plataforma de imagen
 
@@ -74,3 +74,63 @@ Tests en `backend/apps/photos/tests/test_pillow_platform.py`, con las imágenes 
 - App `photos` vacía e instalada (`apps/photos/__init__.py`, `apps.py` sin `ready()` y una línea en `INSTALLED_APPS`); sin modelos ni migraciones.
 - Tests de la app y suite completa en verde; `ruff check`, `ruff format --check` y `manage.py check` sin incidencias.
 - `backend/Dockerfile` instala `requirements-dev.txt` sin `--only-binary=:all:`; en este build todo se resolvió con ruedas. Se aborda en la 019 (cadena de suministro).
+
+## T2. Plataforma de pillow-heif
+
+### Cómo se generaron los ficheros
+- Script versionado: `backend/apps/photos/tests/fixtures/make_fixtures.py`. Se ejecuta en un contenedor desechable de la imagen `rentradar-backend`, con solo esa carpeta montada y con el usuario del anfitrión (`--user`), de modo que no hace falta cambiar permisos del repositorio.
+- Versiones con las que se generaron: Pillow 13.0.0 (libavif 1.4.2), pillow-heif 1.9.0 con libheif 1.23.7, libde265 1.1.3 y x265 4.3, sobre Python 3.13.
+- Determinismo: dos ejecuciones en contenedores distintos dieron los mismos sha256 en los 11 ficheros. Con otras versiones de las bibliotecas los bytes pueden cambiar; los tests no comparan bytes, comprueban lo que el fichero contiene.
+- Los 11 ficheros suman 6534 bytes.
+
+| Fichero | Bytes | Contenido |
+|---|---|---|
+| `orientation-N.heic` (N de 1 a 8) | 581 a 601 | Imagen de 64 × 48 con cuatro cuadrantes de color y la orientación N escrita como rotación y espejo del contenedor |
+| `two-images.heic` | 660 | Dos imágenes (64 × 48 y 48 × 36); la principal es la segunda |
+| `with-thumbnail.heic` | 802 | Una imagen con una miniatura incrustada de 24 px |
+| `sample.avif` | 334 | AVIF real escrito por Pillow (libavif), de 64 × 48 |
+
+### Firma de `register_heif_opener` y nombres de las opciones
+- Firma (pillow-heif 1.9.0, `as_plugin.py`): `register_heif_opener(**kwargs) -> None`.
+- Nombres que reconoce: `thumbnails`, `depth_images`, `aux_images`, `decode_threads`, `quality`, `save_to_12bit`, `save_nclx_profile`, `preferred_encoder`, `preferred_decoder` y `grid_tile_size`. Valores por defecto de las cuatro que usa la app: miniaturas, profundidad y auxiliares activadas y 4 hilos.
+- Un nombre desconocido no falla: emite `UserWarning: Unknown option: <nombre>` y deja el valor por defecto. Por eso los tests comprueban los valores de las opciones y no solo que la llamada termine.
+- `import pillow_heif` no registra el formato. Solo lo hace llamar a `register_heif_opener()` o importar `pillow_heif.HeifImagePlugin`. La app lo llama en `PhotosConfig.ready()` con `thumbnails=False`, `depth_images=False`, `aux_images=False` y `decode_threads=2`.
+
+### Qué fija cada test
+Tests en `backend/apps/photos/tests/test_heif_platform.py` (43 con las parametrizaciones), con el lector de cajas de `containers.py`.
+
+| Test | Qué fija |
+|---|---|
+| Rotación y espejo en el contenedor (8) | Los ficheros llevan las cajas `irot` e `imir` de la tabla de abajo, y la marca principal es `heic` |
+| pillow-heif aplica rotación y espejo (8) | Al abrir, la imagen es idéntica píxel a píxel a `ImageOps.exif_transpose` de la imagen de la orientación 1 con esa etiqueta |
+| Orientación EXIF a 1 (8) | `getexif()` da 1 y `info["original_orientation"]` guarda N (`None` en la 1) |
+| Tamaño ya orientado (8) | `image.size`, antes de descodificar, ya es el orientado: 64 × 48 en las orientaciones 1 a 4 y 48 × 64 en la 5 a 8; sigue igual tras `load()` |
+| Imagen principal | Con dos imágenes se abre la principal (la segunda, 48 × 36): `n_frames` es 2 y `tell()` es 1 |
+| Miniatura no expuesta | Con la opción desactivada `info["thumbnails"]` es `[]`; con ella activada (control) es `[24]` |
+| Opciones de la app | Miniaturas, profundidad y auxiliares desactivadas y `DECODE_THREADS` en 2; ejecutar `ready()` con los avisos como error no avisa |
+| Formatos registrados | `HEIF` es de pillow-heif y `AVIF` sigue siendo el de Pillow (`PIL.AvifImagePlugin`) |
+| Marca `ftyp` | El HEIC es `heic`, el AVIF es `avif` y el HEIC no lista `avif` entre las compatibles |
+| AVIF real | Pillow lo abre sin lista blanca: formato AVIF, 64 × 48 |
+| Lista blanca real | Contenido que nadie reconoce da `UnidentifiedImageError`, no `KeyError`; el AVIF real da también `UnidentifiedImageError` |
+| Sin temporales | Abrir, descodificar y convertir un HEIC no crea nada en el directorio temporal (`tempfile.tempdir` y `TMPDIR` redirigidos) |
+| Tamaño de los ficheros | Hay 11, cada uno pesa menos de 4 KiB y todos juntos menos de 16 KiB |
+
+| Orientación | Giro del contenedor (cuartos de vuelta) | Espejo del contenedor (eje) |
+|---|---|---|
+| 1 | ninguno | ninguno |
+| 2 | ninguno | 1 |
+| 3 | 2 | ninguno |
+| 4 | ninguno | 0 |
+| 5 | 3 | 1 |
+| 6 | 3 | ninguno |
+| 7 | 3 | 0 |
+| 8 | 1 | ninguno |
+
+### Hallazgos para las tareas siguientes
+- **Tamaño (T5 y T6):** en HEIC el tamaño que informa Pillow ya está orientado, antes de descodificar. No hay que volver a intercambiar los ejes: encaja con que `orientation_from_exif` dé 1 para HEIF. Las cajas no sirven para saberlo: `ispe` dice 64 × 64 (tamaño codificado) y una caja `clap` recorta a 64 × 48.
+- **Orientación EXIF (T6):** pillow-heif deja a 1 la orientación que expone y guarda la original en `info["original_orientation"]`. El EXIF que va dentro de cada fichero coincide con la rotación del contenedor (6 en `orientation-6.heic`, 8 en `orientation-8.heic`). El caso «EXIF distinto del contenedor» que pide la T6 no está cubierto por estos ficheros: el codificador deriva el contenedor del EXIF, así que habría que tocar los bytes del EXIF de un fichero ya generado.
+- **AVIF (T6):** el aceptador de pillow-heif rechaza la cabecera del AVIF de prueba (observado con su función interna `_is_supported_heif`, sin test, porque es una función privada). La comprobación de la marca `ftyp` que prevé el plan queda como defensa en profundidad; decide la T6 si la mantiene.
+- **Varias imágenes (T6):** un HEIC con varias imágenes se abre por la principal y `n_frames` es mayor que 1. El plan no accede a `n_frames`, y con esto no hace falta.
+- **Miniaturas:** con la opción activa, `draft` y `thumbnail()` pueden descodificar una miniatura incrustada en lugar de la imagen (según la documentación de las opciones de pillow-heif). Se deja desactivada.
+- **Sin cubrir:** no hay fichero de prueba con imagen de profundidad ni auxiliar, así que de esas dos opciones solo se comprueba su valor. El test de temporales solo cubre lo que pasa por `tempfile` y `TMPDIR`, y abre desde memoria, no desde una ruta.
+- **Lista de la T1:** el `KeyError` de la lista con `"HEIF"` que se observó en la T1 sin abridor registrado queda cubierto: con `ready()` el contenido no reconocido da `UnidentifiedImageError`.
