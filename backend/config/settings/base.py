@@ -25,6 +25,8 @@ AUTH_USER_MODEL = "users.User"
 MIDDLEWARE = [
     # El primero actúa el último al volver la respuesta, tras Session y CSRF
     "apps.core.middleware.CleanMarkedResponseMiddleware",
+    # Antes que CSRF y sesión: un cuerpo excesivo se rechaza sin tocar nada más
+    "apps.core.middleware.RequestBodyLimitMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -32,6 +34,13 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+# 15 MiB de fichero más 16 KiB de cabeceras y delimitadores del multipart; el proxy
+# del despliegue debe repetir este tope
+PHOTO_REQUEST_MAX_BYTES = 15 * 1024 * 1024 + 16 * 1024
+
+# Fuera de /app: el usuario del contenedor no puede escribir en el bind mount
+PHOTO_STORAGE_ROOT = Path("/var/lib/rentradar/photos")
 
 # La cookie CSRF debe poder leerla el frontend; la de sesión, no
 SESSION_COOKIE_HTTPONLY = True

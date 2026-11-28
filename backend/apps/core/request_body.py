@@ -6,7 +6,7 @@ from rest_framework.parsers import JSONParser
 from apps.core.api import ApiError
 
 
-def _declared_length(http_request) -> int:
+def declared_length(http_request) -> int:
     # Como Django: lo que no es un número cuenta como un cuerpo vacío
     try:
         return int(http_request.META.get("CONTENT_LENGTH") or 0)
@@ -25,7 +25,7 @@ def read_json_object(http_request, *, max_bytes: int) -> dict:
     # Bajo WSGI un cuerpo troceado llega vacío y no se puede medir
     if "HTTP_TRANSFER_ENCODING" in http_request.META:
         raise ApiError("payload_too_large")
-    if _declared_length(http_request) > max_bytes:
+    if declared_length(http_request) > max_bytes:
         raise ApiError("payload_too_large")
     if http_request.content_type != "application/json":
         raise ApiError("invalid_request")

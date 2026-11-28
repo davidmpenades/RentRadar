@@ -1,8 +1,8 @@
 # Validación 010 — Fotos de los bienes
-Estado: en curso (T1 hecha; T2 hecha, pendiente de visto bueno)
+Estado: en curso (T1 y T2 hechas; T3 hecha, pendiente de visto bueno)
 Spec: specs/010-asset-photos/spec.md · Plan: specs/010-asset-photos/plan.md · Tareas: specs/010-asset-photos/tasks.md
 
-Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1) y la de pillow-heif (T2). Quedan para las tareas siguientes: las pruebas de mecanismo (T3, T6, T7, T8, T9 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
+Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3). Quedan para las tareas siguientes: las pruebas de mecanismo (T6, T7, T8, T9 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
 
 ## T1. Plataforma de imagen
 
@@ -134,3 +134,49 @@ Tests en `backend/apps/photos/tests/test_heif_platform.py` (43 con las parametri
 - **Miniaturas:** con la opción activa, `draft` y `thumbnail()` pueden descodificar una miniatura incrustada en lugar de la imagen (según la documentación de las opciones de pillow-heif). Se deja desactivada.
 - **Sin cubrir:** no hay fichero de prueba con imagen de profundidad ni auxiliar, así que de esas dos opciones solo se comprueba su valor. El test de temporales solo cubre lo que pasa por `tempfile` y `TMPDIR`, y abre desde memoria, no desde una ruta.
 - **Lista de la T1:** el `KeyError` de la lista con `"HEIF"` que se observó en la T1 sin abridor registrado queda cubierto: con `ready()` el contenido no reconocido da `UnidentifiedImageError`.
+
+## T3. Piezas de core
+
+### Qué entra
+- `RequestBodyLimitMiddleware` en `MIDDLEWARE[1]`, con el tope en `PHOTO_REQUEST_MAX_BYTES` (15 745 024 bytes). Actúa en `process_view` y solo en las vistas con `limits_request_body = True`: rechaza con 413 por `Content-Length` mayor o por la cabecera `Transfer-Encoding`, sin leer la entrada y también al anónimo.
+- `CsrfEnforcedMixin.csrf_before_authentication` (falso por defecto) y `SessionAfterCsrfAuthentication`. Con el atributo activo, el token se exige antes de autenticar, también al anónimo; la autenticación ya no lo comprueba.
+- Cuatro códigos nuevos: `not_authenticated` (401), `photo_limit_reached` (409), `service_busy` (503) e `internal_error` (500). Un `ApiError` de 5xx sale en el formato JSON; cualquier otro 5xx sigue yendo a Django.
+- `PHOTO_STORAGE_ROOT` (`/var/lib/rentradar/photos`, el directorio que creó la T1) y `declared_length` pública en `request_body.py`.
+- Ninguna vista real usa todavía el atributo, el marcador ni la autenticación nueva: lo hace la T7. Las vistas de la 009 no cambian.
+
+### Interpretación del tope del cuerpo
+La restricción pide fijar el tope «en la configuración del servidor». Se cumple leyendo «servidor» como el servidor de aplicación Django (settings más middleware), no como el servidor HTTP: ni `runserver` ni gunicorn tienen un ajuste que limite el cuerpo. Aceptado en el plan (conflicto a). El valor se repite como requisito del proxy en la 011, y la línea de docs/security.md es de la T10.
+
+### Pruebas de mecanismo
+Cada mutación se hizo sobre el fichero real, con una copia fuera del repositorio, y se restauró desde esa copia con el mismo sha256.
+
+| Mutación | Fichero | Tests que fallan |
+|---|---|---|
+| El CSRF previo a la autenticación nunca se aplica | `apps/core/csrf.py` | 3: el anónimo sin token recibe 401 y no `csrf_failed`; lo mismo con un token erróneo; el cuerpo se lee antes de rechazar |
+| `RequestBodyLimitMiddleware` fuera de `MIDDLEWARE` | `config/settings/base.py` | 10, todos de `test_body_limit.py` |
+
+- `csrf.py`: sha256 antes y después de restaurar `8904d391cbd7231b0fee8c5fedae85ce13530c1706bff2433fc20244acaa7bca`; mutado `350e69a3fa691f77e2127fd2fa0041dcc48a3b65e5e4daf3a358c3379deccf23`.
+- `base.py`: sha256 antes y después de restaurar `b723736c99707bb8a092e1bd10ed857ce71030a41facc5a452a26bd830f6ef7b`; mutado `f25d98a6ba9d3b01a52fc36874c8c473d3a1b99fa27b991594f95de914c1e5f7`.
+- Ninguna mutación sobrevivió.
+
+### Qué fija cada grupo de tests
+- `test_body_limit.py`:
+  - el límite exacto pasa y un byte más da 413, con POST y con DELETE;
+  - la cabecera `Transfer-Encoding` da 413 con cualquier valor, también vacío;
+  - un `Content-Length` que no es un número cuenta como cuerpo vacío;
+  - el 413 llega antes que el CSRF, y con el mismo cuerpo bajo el tope la petición sí llega al CSRF;
+  - el rechazo no carga la sesión, no pone cookies ni `Vary`;
+  - una vista sin marcar queda como estaba, y una petición troceada a una vista con límite de tasa sigue dando 429;
+  - los bytes, el `Content-Type` y `Cache-Control` coinciden con los del mismo error dado por una vista de DRF;
+  - posición en `MIDDLEWARE`, valor del tope y ruta del almacenamiento.
+- `test_csrf.py`: el anónimo sin token o con uno erróneo recibe `csrf_failed`; con token recibe 401 con `WWW-Authenticate: Session`; un método seguro no pide token pero sí sesión; una cuenta desactivada recibe 401; un método que la vista no sirve recibe 405 tras autenticar (el anónimo recibe antes 401); el valor por defecto del mixin conserva el orden de la 009.
+- `test_csrf_guard.py`: toda vista con `SessionAfterCsrfAuthentication` debe tener el atributo en verdadero y el mixin, aunque solo sirva métodos seguros; se detecta también si `as_view` cambia el atributo o la autenticación. El recorrido del proyecto real pasa sin vistas que lo incumplan; los recorridos de las tres vistas de fotos se añaden en la T7.
+- `test_api.py`: la tabla de códigos y sus estados (los tres tests que cambian), el 401 con código propio y los 5xx con formato.
+
+### Hallazgos para las tareas siguientes
+- **Bytes del 413 (T7 y T8):** `JsonResponse` escribe `{"code": "x"}` con espacio y DRF lo escribe compacto. El middleware usa el renderizador de DRF, y un test compara los bytes con los de una vista; el contrato de 413 de la T7 no verá dos formas.
+- **401 (T7):** DRF solo responde 401 si el primer autenticador define `authenticate_header`; si no, convierte el error en 403. Por eso `SessionAfterCsrfAuthentication` devuelve `Session`.
+- **Marcador (T7):** nada obliga a marcar una vista con `limits_request_body`. Las tres vistas de fotos deben llevarlo, y el test del contrato de la T7 debe comprobar el 413 en cada una.
+- **Orden con límites de tasa:** con `csrf_before_authentication` el token se comprueba antes que cualquier límite de DRF, al revés que en el orden por defecto, donde un 429 gana al 403. Las vistas de fotos no usan límites de DRF (el contador es propio, T4), así que no cambia nada hoy.
+- **5xx y transacciones:** el manejador llama a `set_rollback()` también con un 5xx. Hoy `ATOMIC_REQUESTS` no está activo, así que no tiene efecto; las vistas de fotos abren sus propias transacciones.
+- **Sin cubrir:** no hay prueba con gunicorn ni con un cuerpo troceado real: bajo WSGI de prueba se simula con la cabecera, como en la 009.

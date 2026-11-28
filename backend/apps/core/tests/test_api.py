@@ -66,6 +66,10 @@ def test_the_set_of_codes_is_the_documented_table():
         "invalid_request",
         "payload_too_large",
         "csrf_failed",
+        "not_authenticated",
+        "photo_limit_reached",
+        "service_busy",
+        "internal_error",
     } == ERROR_CODES
 
 
@@ -79,6 +83,10 @@ def test_api_error_rejects_a_code_outside_the_table():
     [
         ("csrf_failed", 403),
         ("payload_too_large", 413),
+        ("not_authenticated", 401),
+        ("photo_limit_reached", 409),
+        ("service_busy", 503),
+        ("internal_error", 500),
         ("invalid_request", 400),
         ("invalid_fields", 400),
         ("invalid_parameters", 400),
@@ -206,7 +214,7 @@ def test_throttled_without_wait_still_gives_one_second():
     ("exc", "status", "code"),
     [
         (exceptions.NotFound(), 404, "not_found"),
-        (exceptions.NotAuthenticated(), 401, "forbidden"),
+        (exceptions.NotAuthenticated(), 401, "not_authenticated"),
         (exceptions.PermissionDenied(), 403, "forbidden"),
         (exceptions.ParseError(), 400, "bad_request"),
         (exceptions.NotAcceptable(), 406, "bad_request"),
@@ -245,6 +253,43 @@ def test_an_error_response_marks_the_atomic_request_for_rollback(monkeypatch):
 
 def test_a_server_error_from_drf_is_left_to_django():
     assert api_exception_handler(exceptions.APIException(), {}) is None
+
+
+class Unavailable(exceptions.APIException):
+    status_code = 503
+
+
+def test_a_server_error_that_is_not_an_api_error_is_left_to_django():
+    assert api_exception_handler(Unavailable(), {}) is None
+
+
+@pytest.mark.parametrize(
+    ("code", "status"), [("internal_error", 500), ("service_busy", 503)]
+)
+def test_an_api_error_of_a_server_failure_gets_the_uniform_format(code, status):
+    response = api_exception_handler(ApiError(code), {})
+
+    assert response.status_code == status
+    assert response.data == {"code": code}
+    assert response["Cache-Control"] == "no-store"
+    assert "Retry-After" not in response
+
+
+class Internal(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        raise ApiError("internal_error")
+
+
+def test_a_view_that_fails_answers_json_and_not_the_django_page():
+    response = call(Internal)
+
+    assert response.status_code == 500
+    assert response["Content-Type"] == "application/json"
+    assert body(response) == {"code": "internal_error"}
+    assert response["Cache-Control"] == "no-store"
 
 
 @pytest.mark.parametrize("exc", [ValueError(SECRET), KeyError(SECRET)])

@@ -46,7 +46,7 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
   - Hecho cuando: los ficheros pesan pocos KiB, el script que los genera está versionado y los tests de plataforma pasan; validation.md anota lo que cambia en T5 y T6 (tamaño orientado, nombre de la opción de hilos).
   - Commit: `test(photos): add synthetic HEIC and AVIF fixtures`.
 
-- [ ] **T3. Core: tope del cuerpo, CSRF antes de autenticar, 401 y códigos nuevos con 5xx en JSON.**
+- [x] **T3. Core: tope del cuerpo, CSRF antes de autenticar, 401 y códigos nuevos con 5xx en JSON.**
   - Objetivo: dejar en `core` las piezas que las vistas de fotos necesitan, sin cambiar el comportamiento de la 009.
   - RF: RF-2, RF-4 y RF-14.
   - Ficheros: `backend/config/settings/base.py` (`RequestBodyLimitMiddleware` en `MIDDLEWARE[1]`, `PHOTO_REQUEST_MAX_BYTES` y `PHOTO_STORAGE_ROOT`), `backend/apps/core/middleware.py`, `backend/apps/core/request_body.py`, `backend/apps/core/csrf.py`, `backend/apps/core/api.py` y, en `backend/apps/core/tests/`, `test_api.py`, `test_csrf.py`, `csrf_views.py`, `csrf_urls.py`, `test_csrf_guard.py` y `test_body_limit.py`.

@@ -1,9 +1,9 @@
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
-from apps.core.csrf import CsrfEnforcedMixin
+from apps.core.csrf import CsrfEnforcedMixin, SessionAfterCsrfAuthentication
 from apps.core.request_body import read_json_object, read_text_fields
 
 MAX_BYTES = 4096
@@ -49,3 +49,17 @@ class ThrottledView(Anonymous, CsrfEnforcedMixin, APIView):
 
     def post(self, request):
         return Response({"ok": True})
+
+
+class CsrfFirstView(CsrfEnforcedMixin, APIView):
+    # El CSRF se exige antes de autenticar, también al anónimo
+    csrf_before_authentication = True
+    authentication_classes = [SessionAfterCsrfAuthentication]
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "post"]
+
+    def get(self, request):
+        return Response({"user": request.user.pk})
+
+    def post(self, request):
+        return Response({"user": request.user.pk})

@@ -10,7 +10,12 @@ from django.middleware.csrf import get_token
 from django.test import RequestFactory
 
 from apps.core.api import ApiError
-from apps.core.csrf import enforce_csrf
+from apps.core.csrf import (
+    CsrfEnforcedMixin,
+    SessionAfterCsrfAuthentication,
+    enforce_csrf,
+)
+from apps.users.models import User
 
 
 def new_token():
@@ -228,3 +233,114 @@ def test_enforce_csrf_accepts_a_matching_token():
     request.COOKIES[django_settings.CSRF_COOKIE_NAME] = TOKEN
 
     enforce_csrf(request)
+
+
+# CSRF antes de autenticar
+
+PASSWORD = "a-long-enough-one"
+
+
+@pytest.fixture
+def user(db):
+    return User.objects.create_user(email="owner@correo.es", password=PASSWORD)
+
+
+def post_first(client, **kwargs):
+    return send(client, "/csrf-first/", **kwargs)
+
+
+def assert_not_authenticated(response):
+    assert response.status_code == 401
+    assert json.loads(response.content) == {"code": "not_authenticated"}
+    assert response["WWW-Authenticate"] == "Session"
+    assert response["Cache-Control"] == "no-store"
+
+
+def test_the_anonymous_without_a_token_gets_csrf_failed_and_not_401(csrf_client):
+    response = post_first(csrf_client, header=None)
+
+    assert_csrf_rejected(response)
+
+
+def test_the_anonymous_with_a_token_gets_401_with_the_session_scheme(csrf_client):
+    response = post_first(csrf_client)
+
+    assert_not_authenticated(response)
+
+
+def test_a_wrong_token_of_the_anonymous_gets_csrf_failed(csrf_client):
+    response = post_first(csrf_client, header=OTHER_TOKEN)
+
+    assert_csrf_rejected(response)
+
+
+def test_the_body_is_not_read_to_reject_the_anonymous(csrf_client):
+    with mock.patch.object(LimitedStream, "read", side_effect=AssertionError):
+        response = post_first(csrf_client, header=None)
+
+    assert_csrf_rejected(response)
+
+
+def test_a_safe_method_needs_no_token_but_still_needs_a_session(csrf_client):
+    response = send(csrf_client, "/csrf-first/", method="get", header=None)
+
+    assert_not_authenticated(response)
+
+
+def test_a_user_without_a_token_gets_csrf_failed(csrf_client, user):
+    csrf_client.force_login(user)
+
+    response = post_first(csrf_client, header=None)
+
+    assert_csrf_rejected(response)
+
+
+def test_a_user_with_a_token_gets_through(csrf_client, user):
+    csrf_client.force_login(user)
+
+    response = post_first(csrf_client)
+
+    assert response.status_code == 200
+    assert response.json() == {"user": user.pk}
+
+
+def test_an_inactive_account_is_not_authenticated(csrf_client, user):
+    csrf_client.force_login(user)
+    User.objects.filter(pk=user.pk).update(is_active=False)
+
+    response = post_first(csrf_client)
+
+    assert_not_authenticated(response)
+
+
+def test_a_method_the_view_does_not_serve_is_decided_after_authenticating(
+    csrf_client, user
+):
+    anonymous = send(csrf_client, "/csrf-first/", method="put", header=None)
+    csrf_client.force_login(user)
+    logged_in = send(csrf_client, "/csrf-first/", method="put", header=None)
+
+    assert_not_authenticated(anonymous)
+    assert logged_in.status_code == 405
+    assert json.loads(logged_in.content) == {"code": "method_not_allowed"}
+
+
+def test_the_authentication_by_itself_never_checks_the_token(user):
+    request = RequestFactory().post("/x/")
+    request._dont_enforce_csrf_checks = False
+    request.user = user
+    request.COOKIES[django_settings.CSRF_COOKIE_NAME] = TOKEN
+
+    result = SessionAfterCsrfAuthentication().authenticate(mock.Mock(_request=request))
+
+    assert result == (user, None)
+
+
+def test_the_authentication_challenge_is_the_session_scheme():
+    challenge = SessionAfterCsrfAuthentication().authenticate_header(mock.Mock())
+
+    assert challenge == "Session"
+
+
+def test_the_default_of_the_mixin_keeps_the_previous_order():
+    assert CsrfEnforcedMixin.csrf_before_authentication is False
