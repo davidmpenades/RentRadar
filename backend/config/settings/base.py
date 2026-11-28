@@ -17,6 +17,7 @@ INSTALLED_APPS = [
     "apps.users",
     "apps.categories",
     "apps.assets",
+    "apps.photos",
 ]
 
 AUTH_USER_MODEL = "users.User"
