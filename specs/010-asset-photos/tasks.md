@@ -25,18 +25,18 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
     - plataforma de Pillow: abrir con lista blanca de formatos sin descodificar píxeles, límite de bombas de descompresión, un JPEG con varias imágenes cuenta como JPEG, un GIF con un fotograma mayor que la pantalla lógica, WebP y JPEG no escriben metadatos que no se pasan, conversión a sRGB con `ImageCms` y aplanado sobre blanco;
     - la app `photos` está instalada y `manage.py check` pasa.
   - Para y pide visto bueno:
-    - las versiones exactas de Pillow y pi-heif, `--only-binary=:all:` y la nota de licencias y patentes, antes de generar el lock;
+    - las versiones exactas de Pillow y pillow-heif, `--only-binary=:all:` y la nota de licencias y patentes, antes de generar el lock;
     - el diff del Dockerfile y de Compose;
     - antes de `docker compose build backend`, `up -d backend` y `restart` (AGENTS.md: operaciones sobre el stack).
   - Hecho cuando: el lock lleva hashes y se instala solo con ruedas; el contenedor se recrea con el volumen `photos-data` (directorio de propietario 10001, modo 0700); los tests de plataforma, `ruff` y `manage.py check` pasan; validation.md recoge las versiones y las licencias de las bibliotecas que llevan las ruedas.
   - Commit: `build(photos): add image dependencies and photo storage volume`.
 
-- [ ] **T2. Ficheros HEIC y AVIF sintéticos con su script y tests de plataforma de pi-heif.**
+- [ ] **T2. Ficheros HEIC y AVIF sintéticos con su script y tests de plataforma de pillow-heif.**
   - Objetivo: tener ficheros de prueba versionables y fijar cómo se comporta HEIC antes de usarlo.
   - RF: RF-3 y RF-6 (preparación).
   - Ficheros: `backend/apps/photos/tests/fixtures/` (ficheros y script que los genera), `backend/apps/photos/tests/containers.py`, `backend/apps/photos/apps.py` (`ready()` registra el abridor HEIF con miniaturas, profundidad y auxiliares desactivadas y 2 hilos).
   - Tests primero (fallan porque los ficheros y el abridor no existen):
-    - pi-heif abre la imagen principal y no tiene otra variante registrada;
+    - pillow-heif abre la imagen principal y no tiene otra variante registrada;
     - aplica la rotación y el espejo del contenedor y deja la orientación EXIF a 1;
     - informa el tamaño ya orientado o no (esto lo fija el test);
     - un AVIF se distingue de un HEIC por la marca de la caja `ftyp`;
