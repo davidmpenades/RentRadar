@@ -17,7 +17,7 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
 
 ## Tareas
 
-- [ ] **T1. Dependencias de imagen, directorio y volumen de fotos, app `photos` vacía y tests de plataforma de Pillow.**
+- [x] **T1. Dependencias de imagen, directorio y volumen de fotos, app `photos` vacía y tests de plataforma de Pillow.**
   - Objetivo: dejar instalado y comprobado el entorno de imagen, con el almacenamiento fuera de `/app`.
   - RF: RF-3 y RF-9 (preparación).
   - Ficheros: `backend/requirements.in`, `backend/requirements.txt`, `backend/Dockerfile`, `docker-compose.yml`, `backend/config/settings/base.py` (`apps.photos` en `INSTALLED_APPS`), `backend/apps/photos/__init__.py` y `apps.py`, `backend/apps/photos/tests/` y `specs/010-asset-photos/validation.md` (se crea).
