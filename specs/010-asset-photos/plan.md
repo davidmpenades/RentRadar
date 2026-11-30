@@ -279,7 +279,8 @@ Requiere visto bueno del usuario (T7b y T8): rutas nuevas, códigos nuevos, `ope
 - `read_photo_form(http_request, *, field_names)`:
   - exige `multipart/form-data`;
   - crea `SinglePhotoUploadHandler(max_bytes=15 728 640)` y llama a `django.http.multipartparser.MultiPartParser(META, http_request, [handler], encoding).parse()` directamente. No usa `request.data`; la vista declara `parser_classes = []`.
-  - captura `MultiPartParserError`, `SuspiciousOperation` (`RequestDataTooBig`, `TooManyFieldsSent`, `TooManyFilesSent`) y `UnicodeDecodeError`, y lanza `invalid_request` fuera del `except`.
+  - captura `MultiPartParserError` y `SuspiciousOperation` (la clase base de `RequestDataTooBig`, `TooManyFieldsSent` y `TooManyFilesSent`, que este lector no llega a provocar) y lanza `invalid_request` fuera del `except`.
+  - `UnicodeDecodeError` no se captura: Django sustituye o ignora los bytes inválidos, y lo fijan los tests con `\xff`.
 - El manejador:
   - `new_file` ignora el nombre original y anota el nombre del campo de cada fichero que llega. Con el primero crea un `BytesIO` como `self.file`; si ya había un fichero, marca `too_many` y lanza `SkipFile()`, que salta solo esa parte.
   - `receive_data_chunk` marca `too_large` y lanza `SkipFile()` en cuanto el total pasa del máximo, y suelta el búfer.
