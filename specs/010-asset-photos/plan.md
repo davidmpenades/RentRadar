@@ -3,7 +3,7 @@ Estado: aprobado
 Spec: specs/010-asset-photos/spec.md (aprobada, commit ecf11df)
 
 ## CONFLICTOS CON LA SPEC
-Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por el responsable; (b) y (d) con un cambio de la spec (/sdd-change, commit ecf11df). (c) y (e) no piden cambio de spec. Ningún RF se reescribe.
+Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por el responsable; (b) y (d) con un cambio de la spec (/sdd-change, commit ecf11df). (c) y (e) no piden cambio de spec. El 30-11 se añade (h), con la interpretación del plan. Ningún RF se reescribe.
 
 **(a) Restricción «Tope del cuerpo: se fija en la configuración del servidor … y no solo en la lógica de la vista».**
 - Por qué no se cumple literalmente:
@@ -59,6 +59,20 @@ Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por
 - Cómo se prueba: con un caso real en que el descodificador entrega otro tamaño (un GIF con un fotograma mayor que la pantalla lógica; no verificado, lo fija T1). Si ningún formato real lo produce, con un descodificador sustituto.
 - Recomendación: aceptar esta lectura, porque lo que el requisito protege es la memoria. Aceptado por el responsable el 27-11. Se aplica en T6.
 
+**(h) RF-4, «sin reservar memoria para los píxeles cuando el límite se conoce antes de descodificarlos», en HEIC.**
+- Qué se observó (T6, en contenedores desechables con Pillow 13.0.0 y pillow-heif 1.9.0):
+  - en un HEIC, el tamaño que informa Pillow es el de después de la caja `clap` (el recorte) y de la rotación; libheif descodifica la imagen codificada entera (caja `ispe`) y recorta después;
+  - un HEIC real de 12 000 × 9 000 (108 MP) con una `clap` de 64 × 48 se abre como 64 × 48, pasaría el tope de 40 MP y 10 000 px aplicado a ese tamaño y se descodificaría entero (370 MB de pico);
+  - cambiar solo la `ispe` de un fichero pequeño no lo demuestra: libheif lo rechaza al comparar el tamaño descodificado con el declarado.
+- Opciones:
+  1. Leer las cajas `ispe` del fichero antes de descodificar y aplicar el tope a cada una: cubre la `clap`, el lienzo de una grid y sus teselas, sin depender de pillow-heif.
+  2. Leer la transformación `clap` de un atributo privado de pillow-heif: menos código, pero es una API que no se garantiza y no cubre una grid sin `clap`.
+  3. No cubrirlo y anotarlo como riesgo.
+- Qué hace el plan (opción 1):
+  - el lector de cajas y `check_declared_size` son funciones puras de `rules.py`; `imaging.py` solo las llama;
+  - si la estructura de cajas no se puede leer o no hay ninguna `ispe`, se rechaza con `file_format_unsupported`.
+- Recomendación: 1. Aceptado por el responsable el 30-11 (opción 1). Se aplica en T6. RF-4 y el número de RF no cambian.
+
 ## Resumen
 - **App nueva `apps/photos` (D1)**: modelos `Photo` y `PhotoUploadWindow`, reglas puras, procesado de imagen, lectura del multipart en memoria, servicios, vistas y comando de limpieza de huérfanos.
   - Llega a los bienes solo por dos selectores nuevos de `assets` y nunca importa `Asset`, así que `test_architecture.py` no cambia.
@@ -96,7 +110,7 @@ Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por
 | backend/apps/assets/tests/test_selectors.py | Modifica (T4) | Tests de los dos selectores | RF-2, RF-5 |
 | backend/apps/photos/__init__.py, apps.py | Crea (T1), modifica (T2) | `PhotosConfig` vacía (T1); `ready()` registra el abridor de `pillow_heif` con miniaturas, profundidad y auxiliares desactivadas y 2 hilos (T2) | RF-3, RF-6 |
 | backend/apps/photos/models.py, migrations/0001_initial.py | Crea (T4) | `Photo` y `PhotoUploadWindow`, con sus CHECK | RF-1, RF-5, RF-12, RF-13 |
-| backend/apps/photos/rules.py | Crea (T5) | Funciones puras: constantes de la spec, identificadores, rectángulo, proporción, tamaños de salida, orientación EXIF, paso a coordenadas del original, parámetro de tamaño, tabla de modos y decisión de la ventana | RF-4, RF-6, RF-7, RF-8, RF-11, RF-12 |
+| backend/apps/photos/rules.py | Crea (T5), amplía (T6) | Funciones puras: constantes de la spec, identificadores, rectángulo, proporción, tamaños de salida, orientación EXIF, paso a coordenadas del original, parámetro de tamaño, tabla de modos, decisión de la ventana, lector de cajas de HEIF y `check_declared_size` | RF-4, RF-6, RF-7, RF-8, RF-11, RF-12 |
 | backend/apps/photos/imaging.py | Crea (T6) | Pillow: identificar con lista blanca, descodificar, normalizar y codificar WebP o JPEG sin metadatos | RF-3, RF-4, RF-6, RF-7, RF-9, RF-11 |
 | backend/apps/photos/upload.py | Crea (T7) | `SinglePhotoUploadHandler` (memoria, un fichero, corte a 15 MiB) y `read_photo_form` | RF-4, RF-10 |
 | backend/apps/photos/errors.py | Crea (T5) | Errores de dominio de las fotos, sin valores | todos |
@@ -282,10 +296,16 @@ Requiere visto bueno del usuario (T7 y T8): rutas nuevas, códigos nuevos, `open
 ### Identificación y límites (`imaging.identify`)
 - `Image.open(buffer, formats=["JPEG", "PNG", "WEBP", "GIF", "HEIF", "BMP", "TIFF"])` sobre el `BytesIO`, nunca sobre un objeto con nombre.
 - `MPO` (JPEG con varias imágenes, habitual en móviles) cuenta como JPEG.
-- Si el formato es HEIF, se lee la caja `ftyp`: una marca `avif` o `avis` da `file_format_unsupported`.
+- Si el formato es HEIF, un lector de cajas puro de `rules.py` (conflicto h) lee los bytes ya en memoria:
+  - la marca principal de `ftyp`: `avif` o `avis` da `file_format_unsupported`;
+  - todas las cajas `ispe`. Antes de descodificar, `check_declared_size` se aplica a cada una, además de al tamaño que informa Pillow; así se cubren la `clap`, el lienzo de una grid y sus teselas, y el rechazo es `image_too_large`.
+  - Si la estructura no se puede leer o no hay ninguna `ispe`, se rechaza con `file_format_unsupported`.
+  - El lector solo desciende por `meta`, `iprp` e `ipco`, admite tamaños de 32 y de 64 bits, rechaza una caja cuyo tamaño sale de los bytes y no lee más de 10 000 cajas.
+  - Una caja con tamaño 0 llega hasta el final de los bytes y es válida (suele ser `mdat`).
+  - Una `ispe` con menos de 12 bytes de cuerpo (versión y banderas, ancho y alto) es una estructura ilegible: `file_format_unsupported`.
 - Cualquier excepción al abrir da `file_format_unsupported`, salvo `DecompressionBombError`, que da `image_too_large`.
 - No se accede a `n_frames` (en un GIF obliga a recorrer todos los fotogramas): Pillow abre el fotograma 0, la primera página o la imagen por defecto de un APNG.
-- `check_declared_size((w, h))` (pura): primero los megapíxeles y después el lado largo.
+- `check_declared_size((w, h))` (pura, en `rules.py` con las constantes de la spec): primero los megapíxeles y después el lado largo.
 - Se conserva el perfil ICC (`info.get("icc_profile")`) y se calcula la orientación sin descodificar.
 - No se toca `Image.MAX_IMAGE_PIXELS` ni `LOAD_TRUNCATED_IMAGES`.
 
@@ -435,7 +455,7 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
 | RF-1 | `test_upload_api.py`: un JPEG válido a un bien propio sin fotos da 201 con exactamente `{id, width, height}`, el bien pasa a tener una foto y los dos ficheros se leen del almacenamiento inyectado (`tmp_path`) nada más responder. `test_serializers.py`: lista blanca; no es un `ModelSerializer`. |
 | RF-2 | `test_permissions_api.py`, uno por caso y operación (subir y borrar), con el bien `paused` y `active`: sin token CSRF, `csrf_failed` (también el anónimo); anónimo con token, 401 `not_authenticated` y `WWW-Authenticate`; visible y no propietario, 403 (también staff y superusuario); inexistente y ajeno pausado, el mismo 404, con cuerpo y cabeceras comparados byte a byte (también `Vary`); propietario, permitido. Un campo `owner` en el formulario da `field_unknown`. En los rechazos, un espía en `read_photo_form` no se llama y no cambia nada. Mecanismo: quitar la comprobación del propietario, o moverla después de leer el formulario, hace fallar un test. |
 | RF-3 | `test_imaging.py` y `test_upload_api.py`: se acepta un fichero de cada formato (HEIC y AVIF de `fixtures/`); un GIF de 3 fotogramas da el primero y un TIFF de 2 páginas, la primera (cuadrantes de colores); se rechazan un AVIF, un SVG, un PDF, un texto renombrado a `.jpg`, un fichero vacío y un JPEG cortado a la mitad; un JPEG renombrado a `.png` se acepta. |
-| RF-4 | 15 728 640 bytes se aceptan (PNG relleno tras su final) y 15 728 641 dan `file_too_large`. Un cuerpo mayor que el tope da 413 sin leer la entrada (espía en `wsgi.input`), también al anónimo. 8000 × 5000 se acepta y 8001 × 5000 se rechaza; el límite exacto de 40 000 000 y 40 000 001, en la función pura. 10 000 y 10 001 px de lado largo. Un PNG pequeño que declara 20 000 × 20 000 se rechaza sin que se llame a la descodificación (espía). El tamaño descodificado distinto del declarado se rechaza (conflicto g). Dos ficheros, `file_too_many`. Mecanismo: sin la comprobación previa o sin el middleware, falla un test. |
+| RF-4 | 15 728 640 bytes se aceptan (PNG relleno tras su final) y 15 728 641 dan `file_too_large`. Un cuerpo mayor que el tope da 413 sin leer la entrada (espía en `wsgi.input`), también al anónimo. 8000 × 5000 se acepta y 8001 × 5000 se rechaza; el límite exacto de 40 000 000 y 40 000 001, en la función pura. 10 000 y 10 001 px de lado largo. Un PNG pequeño que declara 20 000 × 20 000 se rechaza sin que se llame a la descodificación (espía). El tamaño descodificado distinto del declarado se rechaza (conflicto g). Dos ficheros, `file_too_many`. HEIC (conflicto h): los ficheros pequeños de `fixtures/` con la `ispe` cambiada a mano se rechazan con `image_too_large` sin que se llame a la descodificación (espía), el lector de cajas se prueba con secuencias fabricadas (una grid con lienzo y teselas incluida) y la medición de un HEIC real de 12 000 × 9 000 con `clap` se anota en validation.md. Mecanismo: sin la comprobación previa, sin leer las `ispe` o sin el middleware, falla un test. |
 | RF-5 | `test_limits.py`: la décima se acepta y la undécima da 409; tras borrar una, se acepta otra; con 10 fotos y un fichero corrupto da 409 sin leer el formulario. `test_concurrency.py` (`CaptureQueriesContext`, como en assets): `SELECT … FROM "assets_asset" … FOR UPDATE` va antes del `COUNT` de `photos_photo` y del `INSERT`, dentro del mismo punto de guardado. |
 | RF-6 | `test_rules.py`: `orientation_from_exif` con las ocho orientaciones, con valores 0 y 9, con la etiqueta repetida y con la estructura truncada; `source_box` y la transposición frente a `exif_transpose` como oráculo, para las 8 orientaciones. `test_imaging.py`: JPEG con las ocho orientaciones sale derecho (cuadrantes); HEIC con rotación de contenedor sale derecho; HEIC con rotación de contenedor y EXIF distinto sigue al contenedor; con una orientación que cambia los ejes, un rectángulo en la esquina superior izquierda de la imagen orientada recorta esa esquina. |
 | RF-7 | `test_imaging.py`: 3200 × 2400 con un recorte de 1600 × 1200 en una esquina contiene solo esa zona; un recorte vertical de 900 × 1200 sale en 4:3, con la zona centrada y franjas blancas; la salida es 4:3 salvo el redondeo. |

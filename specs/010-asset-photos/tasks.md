@@ -99,19 +99,21 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
 - [ ] **T6. Procesado de imagen: identificación, límites declarados, descodificación, orientación, recorte, color, transparencia, relleno y WebP sin metadatos.**
   - Objetivo: convertir una imagen válida en las dos versiones WebP, sin metadatos ni canal alfa.
   - RF: RF-3, RF-4, RF-6, RF-7 y RF-9.
-  - Ficheros: `backend/apps/photos/imaging.py`, y en `backend/apps/photos/tests/`: `images.py` (fabricación de imágenes, lectores de RIFF y de segmentos JPEG), `test_imaging.py` y `test_metadata.py`.
+  - Ficheros: `backend/apps/photos/imaging.py`, `backend/apps/photos/rules.py` (se amplía con el lector de cajas de HEIF y `check_declared_size`), y en `backend/apps/photos/tests/`: `images.py` (fabricación de imágenes y de cajas ISOBMFF, lectores de RIFF y de segmentos JPEG), `test_rules.py` (se amplía), `test_imaging.py` y `test_metadata.py`.
   - Tests primero (fallan porque `imaging.py` no existe):
     - se acepta un fichero de cada formato (HEIC y AVIF de `fixtures/`); un GIF de 3 fotogramas da el primero y un TIFF de 2 páginas, la primera; se rechazan un AVIF, un SVG, un PDF, un texto renombrado a `.jpg`, un fichero vacío y un JPEG cortado; un JPEG renombrado a `.png` se acepta;
     - límites declarados: 40 000 000 y 40 000 001 píxeles, 10 000 y 10 001 px de lado largo; un PNG pequeño que declara 20 000 × 20 000 se rechaza sin llamar a la descodificación (espía); un tamaño descodificado distinto del declarado se rechaza;
+    - HEIC, tamaño codificado (plan, conflicto h): el lector de cajas puro con secuencias fabricadas (marca de `ftyp`, varias `ispe`, una grid con lienzo y teselas, una caja que se sale de los bytes, una caja de tamaño 0 que llega hasta el final y es válida, una `ispe` de menos de 12 bytes de cuerpo que es ilegible, más de 10 000 cajas, sin ninguna `ispe`); los ficheros de `fixtures/` con la `ispe` cambiada a mano se rechazan con `image_too_large` sin llamar a la descodificación (espía), y sin `ispe` con `file_format_unsupported`; `check_declared_size` en el límite exacto;
+    - HEIC y EXIF: el `info["exif"]` de los `orientation-N.heic` trae la orientación 1 y la salida no se gira dos veces;
     - orientación: las ocho en JPEG salen derechas (cuadrantes), y HEIC con rotación del contenedor, con y sin EXIF distinto;
     - recorte horizontal y vertical con cuadrantes de colores, con relleno blanco;
     - salida: dos WebP en RGB, sin canal alfa ni perfil, con chunks RIFF solo `VP8 `, `VP8L` o `VP8X` sin banderas de alfa, ICC, EXIF ni XMP, y los valores centinela de GPS no aparecen en los bytes;
     - un PNG con transparencia parcial (alfa 0, 128 y 255) da un WebP aplanado sobre blanco;
     - un perfil Display P3 se convierte a sRGB, y uno inválido se trata como sRGB;
     - tamaños: 3200 × 2400 sale de 1600 × 1200 y 400 × 300, y 800 × 600 y 400 × 300 no se agrandan.
-  - Mecanismo: pasar `exif` o `icc_profile` del original al guardar, guardar con canal alfa o quitar la comprobación previa a la descodificación hace fallar un test.
+  - Mecanismo: pasar `exif` o `icc_profile` del original al guardar, guardar con canal alfa, quitar la comprobación previa a la descodificación o no leer las `ispe` del HEIF hace fallar un test.
   - Para y pide visto bueno: ninguno.
-  - Hecho cuando: los tests pasan, las mutaciones están anotadas en validation.md con sha256 y `ruff` pasa. Si el orden entre conversión de color y aplanado cambia lo previsto, se anota.
+  - Hecho cuando: los tests pasan, las mutaciones están anotadas en validation.md con sha256 y `ruff` pasa. Si el orden entre conversión de color y aplanado cambia lo previsto, se anota. validation.md anota también la medición de un HEIC real de 12 000 × 9 000 con una `clap` de 64 × 48 (sin fixture).
   - Commit: `feat(photos): add image processing`.
 
 - [ ] **T7. Subida de punta a punta: lectura del multipart en memoria, servicio, vista, ruta, servicio ocupado y contrato.**
