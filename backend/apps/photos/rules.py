@@ -18,6 +18,11 @@ MIN_HORIZONTAL_CROP = (400, 300)
 PREVIEW_SIZES = (1024, 2048)
 DEFAULT_PREVIEW_SIZE = 1024
 
+MAX_PIXELS = 40_000_000
+MAX_LONG_SIDE = 10_000
+MAX_HEIF_BOXES = 10_000
+_AVIF_BRANDS = frozenset({"avif", "avis"})
+
 CropShape = Literal["horizontal", "vertical"]
 
 
@@ -224,3 +229,100 @@ def parse_preview_size(values: Sequence[str]) -> int:
     if len(values) > 1 or values[0] not in allowed:
         raise PhotoInputError("size", "size_invalid")
     return int(values[0])
+
+
+def check_declared_size(size: tuple[int, int]) -> None:
+    width, height = size
+    if width * height > MAX_PIXELS or max(width, height) > MAX_LONG_SIDE:
+        raise PhotoInputError("file", "image_too_large")
+
+
+@dataclass(frozen=True)
+class HeifLayout:
+    # Marca principal y marcas compatibles de ftyp
+    brands: tuple[str, ...]
+    # Ancho y alto de cada caja ispe: lo que de verdad hay que descodificar
+    extents: tuple[tuple[int, int], ...]
+
+
+def _unreadable() -> PhotoInputError:
+    return PhotoInputError("file", "file_format_unsupported")
+
+
+def _boxes(data: bytes, start: int, end: int, seen: list[int]):
+    # Cajas de un contenedor, como (tipo, inicio del cuerpo, fin); cuenta todas
+    position = start
+    while position < end:
+        seen[0] += 1
+        if seen[0] > MAX_HEIF_BOXES or end - position < 8:
+            raise _unreadable()
+        size = int.from_bytes(data[position : position + 4], "big")
+        kind = bytes(data[position + 4 : position + 8])
+        header = 8
+        if size == 1:
+            if end - position < 16:
+                raise _unreadable()
+            size = int.from_bytes(data[position + 8 : position + 16], "big")
+            header = 16
+        elif size == 0:
+            size = end - position
+        if size < header or position + size > end:
+            raise _unreadable()
+        yield kind, position + header, position + size
+        position += size
+
+
+def _brands(body: bytes) -> tuple[str, ...]:
+    if len(body) < 8:
+        raise _unreadable()
+    major = body[:4]
+    compatible = [body[at : at + 4] for at in range(8, len(body) - 3, 4)]
+    return tuple(brand.decode("latin-1") for brand in (major, *compatible))
+
+
+def _meta_extents(data: bytes, start: int, end: int, seen: list[int]):
+    # Solo meta, iprp e ipco: es donde viven las ispe
+    if end - start < 4:
+        raise _unreadable()
+    for kind, body, stop in _boxes(data, start + 4, end, seen):
+        if kind != b"iprp":
+            continue
+        for inner, inner_body, inner_stop in _boxes(data, body, stop, seen):
+            if inner != b"ipco":
+                continue
+            for prop, prop_body, prop_stop in _boxes(
+                data, inner_body, inner_stop, seen
+            ):
+                if prop != b"ispe":
+                    continue
+                if prop_stop - prop_body < 12:
+                    raise _unreadable()
+                yield (
+                    int.from_bytes(data[prop_body + 4 : prop_body + 8], "big"),
+                    int.from_bytes(data[prop_body + 8 : prop_body + 12], "big"),
+                )
+
+
+def read_heif_layout(data: bytes) -> HeifLayout:
+    seen = [0]
+    brands = None
+    extents: list[tuple[int, int]] = []
+    for kind, body, end in _boxes(data, 0, len(data), seen):
+        if brands is None:
+            if kind != b"ftyp":
+                raise _unreadable()
+            brands = _brands(data[body:end])
+        elif kind == b"meta":
+            extents.extend(_meta_extents(data, body, end, seen))
+    if brands is None or not extents:
+        raise _unreadable()
+    return HeifLayout(brands, tuple(extents))
+
+
+def check_heif_container(data: bytes) -> None:
+    # Pillow informa el tamaño recortado por clap; se descodifica el de ispe
+    layout = read_heif_layout(data)
+    if _AVIF_BRANDS & set(layout.brands):
+        raise _unreadable()
+    for extent in layout.extents:
+        check_declared_size(extent)

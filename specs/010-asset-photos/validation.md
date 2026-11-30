@@ -1,8 +1,8 @@
 # Validación 010 — Fotos de los bienes
-Estado: en curso (T1 a T4 hechas; T5 hecha, pendiente de visto bueno)
+Estado: en curso (T1 a T5 hechas; T6 hecha, pendiente de visto bueno)
 Spec: specs/010-asset-photos/spec.md · Plan: specs/010-asset-photos/plan.md · Tareas: specs/010-asset-photos/tasks.md
 
-Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4) y las reglas puras (T5). Quedan para las tareas siguientes: las pruebas de mecanismo (T6, T7, T8, T9 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
+Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4), las reglas puras (T5) y el procesado de imagen (T6). Quedan para las tareas siguientes: las pruebas de mecanismo (T7, T8, T9 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
 
 ## T1. Plataforma de imagen
 
@@ -295,3 +295,73 @@ tasks.md no fija ninguna para la T5 y las pruebas de mecanismo se reservan para 
 - **Orientación y navegador (a):** con un EXIF malformado, repetido o de un tipo distinto de SHORT, el servidor usa 1, y el navegador puede girar la imagen igualmente con su propio lector, más tolerante. El recorte que elija el propietario sobre esa imagen girada caería en otro sitio del original. La regla de la spec («se trata como sin orientación») es la del servidor, y el editor de la 021 debería mostrar la imagen tal como la verá el servidor (con la vista previa o sin la orientación del navegador).
 - **Constantes duplicadas con `models.py`:** los rangos de los CHECK y las constantes de `rules.py` no comparten código; solo el test del recorrido completo avisa si se separan.
 - **Lector EXIF:** solo se ha probado con bytes fabricados a mano y con los de Pillow; no con EXIF de móviles reales (se verá en la prueba de punta a punta de la T10). No lee BigTIFF ni sigue el segundo directorio: en ambos casos da 1.
+
+## T6. Procesado de imagen
+
+### Qué entra
+- `photos/rules.py` (puro): `MAX_PIXELS`, `MAX_LONG_SIDE` y `MAX_HEIF_BOXES`; `check_declared_size`; `HeifLayout`, `read_heif_layout` (lector de cajas ISOBMFF) y `check_heif_container`.
+- `photos/imaging.py` (Pillow):
+  - `identify(data)` abre con la lista blanca sobre un `BytesIO` sin descodificar píxeles y devuelve la imagen abierta, el formato, el tamaño declarado, la orientación y el tamaño orientado;
+  - `render_photo(identified, crop, shape)` descodifica, recorta en el original, orienta el recorte, pasa a sRGB, aplana sobre blanco, centra los verticales en un lienzo blanco, reduce sin ampliar y guarda las dos versiones en WebP RGB desde una imagen nueva sin `info`.
+- Tests: `test_rules.py` (se amplía), `test_imaging.py` y `test_metadata.py` (nuevos) e `images.py` (se amplía con cuadrantes, JPEG y HEIC con orientación, cajas ISOBMFF y ficheros con la `ispe` o el EXIF cambiados a mano). Sin modelos, servicios ni vistas.
+- Resultado: `apps/photos`, 628 pasados; suite completa, 3388 pasados y 2 omitidos; `ruff check`, `ruff format --check` y `manage.py check` sin incidencias.
+
+### Decisiones
+- **Tamaño codificado de HEIC (plan, conflicto h).** En HEIF, el tope de 40 MP y 10 000 px se aplica a cada caja `ispe` del fichero, además de al tamaño que informa Pillow, y se decide antes de descodificar. Si la estructura de cajas no se puede leer o no hay ninguna `ispe`, el rechazo es `file_format_unsupported`.
+- **`check_heif_container` se llama después de `Image.open`.** Abrir un fichero no reserva sus píxeles (comprobado: los tests de `ispe` pasan con un espía que registra cualquier descodificación y no la ve), y hace falta saber que Pillow lo reconoce como HEIF antes de leer sus cajas.
+- **`ftyp` debe ser la primera caja.** Es lo que exige también el abridor de pillow-heif, que mira los bytes 4 a 8.
+- **`avif` y `avis` se rechazan también como marca compatible.** El plan decía solo la marca principal.
+- **Las cajas se cuentan en todos los niveles**, también las que no se descienden (`mdat`, `iref`, etc.): 10 000 se leen y la 10 001 es una estructura ilegible. El lector solo desciende por `meta`, `iprp` e `ipco`; una caja de tamaño 0 llega hasta el final del contenedor que la lleva; una `ispe` de menos de 12 bytes de cuerpo es ilegible; los tamaños de 32 y de 64 bits se admiten.
+- **La orientación de HEIF no se lee del EXIF.** pillow-heif ya aplica la rotación del contenedor y deja en 1 la orientación que expone: se comprobó con los ocho `orientation-N.heic` (el `info["exif"]` trae la orientación 1 y `original_orientation` guarda N), con un EXIF cambiado a mano, y con HEIC de 800 × 600 fabricados al vuelo (pillow-heif sí traslada la orientación EXIF al contenedor al guardar). La salida no se gira dos veces.
+- **El `eXIf` de un PNG:** el de antes de los datos de imagen se ve y está probado (orientaciones 6 y 3, comprobando en la entrada que el chunk va antes de `IDAT`); el de después de los datos no se ve (no hay test).
+- **TIFF: la orientación es 1**, porque Pillow 13 informa el tamaño ya orientado al abrir y endereza los píxeles al descodificar; lo fija el test de TIFF (sin comprimir y LZW), que se pondrá rojo si una versión de Pillow deja de hacerlo (plan, commit 18b3174). Se descubrió con el test: la primera versión leía la etiqueta del propio fichero y giraba el TIFF dos veces.
+- **`orientation_from_exif` recibe los bytes sin `Exif\0\0`:** `identify` quita el prefijo si lo hay.
+- **Se añaden el CMYK y el gris de 16 bits**, que la lista de la T6 no pedía: un TIFF o un JPEG así no debe acabar en un 500. El gris de 16 bits se escala a 8 bits (0 → 0, 32 768 → 128, 65 535 → 255).
+- **Orden entre color y aplanado:** el perfil ICC se aplica a la parte RGB y después se aplana sobre blanco con el canal alfa. No cambia lo previsto. No hay un test que combine perfil y alfa a la vez.
+- **Perfil de color ilegible o inaplicable:** se trata como sRGB (D14). Se captura `OSError`, `PyCMSError`, `ValueError` y `TypeError`.
+- **La miniatura es siempre 400 × 300**, salvo que la versión grande ya lo sea. Ningún lienzo válido es menor, así que nunca amplía; los tests que renderizan HEIC lo fabrican al vuelo a 800 × 600 y los ficheros de 64 × 48 de `fixtures/` quedan para `identify`, `ispe` y EXIF.
+- **Qué se convierte en `file_corrupt`:** solo cualquier excepción de `image.load()`, y el tamaño descodificado distinto del declarado (si además pasa de los límites, `image_too_large`). Un fallo posterior (recorte, orientación, conversión, reducción o guardado) sale tal cual, y lo prueba un test por paso. `MemoryError` sale tal cual en `_open` y en `_decode`, para que la T7 lo traduzca a `internal_error`.
+- **Abrir:** una excepción al abrir es `file_format_unsupported`, salvo `DecompressionBombError`, que es `image_too_large`. No se toca `Image.MAX_IMAGE_PIXELS` ni `LOAD_TRUNCATED_IMAGES`.
+- **`render_photo` cierra la imagen** tras recortar para soltar la memoria de los píxeles: el objeto que devuelve `identify` no se puede reutilizar.
+- **`render_preview` (RF-11) queda para la T8,** que tendrá que nombrar `imaging.py` entre sus ficheros (hoy no lo hace).
+
+### Medición del HEIC de 12 000 × 9 000 con una `clap` de 64 × 48
+Hecha antes de escribir el código, en contenedores desechables sin red, con Pillow 13.0.0 y pillow-heif 1.9.0. Los ficheros se codificaron con x265 como imágenes planas de un solo color (11 KiB cuando se probó la de 8 000 × 6 000) y la caja `clap` se añadió a mano (`ipco`, `ipma` y los desplazamientos de `iloc` corregidos). No se versiona ningún fichero.
+- 8 000 × 6 000 sin `clap`: Pillow informa 8 000 × 6 000; pico de memoria al descodificar, 333 MB.
+- 8 000 × 6 000 con `clap` de 64 × 48: Pillow informa 64 × 48; carga correcta; pico de 165 MB.
+- 12 000 × 9 000 (108 millones de píxeles) con `clap` de 64 × 48: Pillow informa 64 × 48; carga correcta; pico de 370 MB en 0,5 s. Un tope aplicado al tamaño que informa Pillow lo habría dejado pasar.
+- Cambiar solo la `ispe` de un fichero pequeño (64 × 48) no obliga a reservar memoria: con 8 000 × 5 000 y 20 000 × 20 000 libheif falla con «Decoded image does not have the size signaled in the file» (menos de 1 MB), y con 40 000 × 40 000 y 70 000 × 70 000, con un límite de seguridad propio.
+- Con el código nuevo, un fichero así se rechaza en `identify`: su `ispe` (12 000 × 9 000) supera los 40 megapíxeles. Lo prueban los tests con la `ispe` cambiada a mano en ficheros pequeños y un espía que registra la descodificación; el fichero real de 12 000 × 9 000 no se ha vuelto a pasar por el código.
+- Límite de lo medido: son imágenes planas, que comprimen al mínimo y no son representativas del tiempo; el pico de una foto real de más de 32 000 px de lado (el límite de seguridad de libheif) sería de varios GB y no se ha medido. La medición del peor caso admitido (40 MP) es de la T10.
+
+### Pruebas de mecanismo
+Cada mutación se hizo sobre el fichero real, con una copia fuera del repositorio, y se restauró desde esa copia con el mismo sha256. Tras cada una se ejecutó `pytest -q apps/photos` completo.
+- `imaging.py`, original y restaurado, en las cuatro primeras (versión anterior al arreglo de TIFF): `b782f95e217317cc2305206bfe5b84eefd942bb3c20d0fe7d111fc04f9448737`.
+- `rules.py`, original y restaurado: `5d3633842ea2fb484071ffa7d106e3950c25530fe4d4c15f1a6c92e6a151499c`.
+- Pasar el `exif` del original al guardar (mutado `a907ef6a6e0a122d5f5bfa1050138872737e6de10c050cf023f44d02a2e58683`): 9 fallos, en `test_metadata.py`.
+- Pasar el `icc_profile` del original al guardar (mutado `7dc9e9ecb3bac1a6c11873907ea213f4d043af55b270784b353249c865b4857c`): 9 fallos, en `test_metadata.py`.
+- Guardar con canal alfa (mutado `e6fadb9a5aa85aac80c4d4d143d76cf971161eeb2090995619cede7ef5016fd2`): 5 fallos, en `test_imaging.py` (transparencia sobre blanco, paleta transparente y modos) y `test_metadata.py`.
+- Quitar la comprobación del tamaño declarado antes de descodificar (mutado `6d8b84611a313c293d892d882ffac1b2c110eda38923e69b55dcb6fed80d8d0a`): 1 fallo, el de los límites declarados con espía.
+- No leer las `ispe` del HEIF, sin aplicar el tope a cada una (mutado `a1d5e91a137f2e28f0b59bf559e679b327c8a89f435e8769fbaf28e81a19f345`): 9 fallos, en `test_rules.py` y `test_imaging.py`.
+- `imaging.py` tras el arreglo de TIFF, original y restaurado en las dos siguientes: `4b172d8604337122260f935082f58900f234fc1ccd0b805a368681eecb6c345c`.
+- `_orientation` devuelve siempre 1 (mutado `1b8834aea36734e213ab4f11256c09d8152e2f72aac8f35cd839cb8e67511058`): 19 fallos, todos en `test_imaging.py`: las siete orientaciones 2 a 8 de JPEG, las siete del recorte de esquina, WebP y PNG con 6 y 3 (4), y el test de que un fallo en `transpose` no sale como `file_corrupt` (necesita una orientación que transponga). No cae ningún test de TIFF ni de HEIC, porque en ellos la orientación ya es 1.
+- Vuelve la rama antigua de TIFF, `orientation_from_exif(data)` (mutado `2de7c4ba59096e435f74cb5f73936ce9ccda0eafa69ea29c73918489244ba38b`): 4 fallos, las cuatro variantes del test de TIFF (6 y 3, sin comprimir y LZW).
+- Ninguna mutación sobrevivió.
+
+### Hallazgos para las tareas siguientes
+- **T7, orden y descodificación:** `identify` no descodifica: la T7 la llama antes de reservar un hueco de descodificación, y `render_photo` es lo que va dentro de `DecodeSlots.reserve()`. `render_photo` recibe la forma que devolvió `check_crop` y cierra la imagen; un `MemoryError` sale sin traducir y la T7 lo convierte en `internal_error`.
+- **T7, errores de `PhotoInputError`:** `identify` y `render_photo` lanzan `file_format_unsupported`, `image_too_large` y `file_corrupt` con campo `file`; la T7 los pasa a `invalid_fields`.
+- **T8:** `render_preview` no está hecho y la T8 no nombra `imaging.py` entre sus ficheros.
+- **T10, memoria de un TIFF con orientación:** Pillow lo endereza después de descodificar y hace una copia, así que el pico de memoria puede ser casi el doble. La medición del peor caso debe incluir un TIFF comprimido de 40 MP con orientación 6.
+- **T10, color de HEIC:** un HEIC con color `nclx` (Display P3) sin perfil ICC no se convierte; solo se convierte el perfil ICC. Ya figuraba en los riesgos del plan; la prueba de punta a punta con un HEIC real lo revelaría.
+
+### Sin cubrir
+- **Orientación fuera de JPEG:** TIFF (sin comprimir y LZW), WebP y PNG con `eXIf` antes de los datos están probados con las orientaciones 6 y 3; quedan sin probar las otras seis orientaciones en esos formatos, APNG, MPO con orientación y WebP animado.
+- **Miniatura EXIF dentro de un JPEG (IFD1):** Pillow no la fabrica. Sí se prueba un HEIC con miniatura incrustada.
+- **Combinaciones de color:** no hay test de perfil con alfa, de CMYK con perfil ICC ni de un TIFF de 16 bits (el de 16 bits se prueba con PNG).
+- **Ficheros reales de móvil:** todos los de los tests son sintéticos. Se verá en la prueba de punta a punta de la T10.
+- **`DecompressionBombWarning`:** entre unos 89 y 179 millones de píxeles Pillow avisa antes de que el tope de 40 megapíxeles rechace el fichero; se deja el aviso como está.
+- **Animados:** se prueban el GIF de 3 fotogramas y el TIFF de 2 páginas; no un WebP ni un PNG animados.
+- **HEIC en el límite:** la `ispe` puede ser algo mayor que el tamaño visible por el relleno del codificador (los ficheros de 64 × 48 de `fixtures/` llevan una `ispe` de 64 × 64), así que un HEIC justo en el límite puede rechazarse con `image_too_large`. Es el lado prudente; no se ha probado con fotos reales.
+- **Imágenes derivadas (grid, iovl):** su lienzo también va escrito en los datos del elemento. No se ha verificado si libheif rechaza que no coincida con la `ispe` antes de reservar memoria; si no lo hace, la comprobación posterior a descodificar lo para, pero después de reservar. Queda para la auditoría de seguridad antes de lanzar.
+- **Modos poco comunes (F de TIFF, LAB, I de 32 bits):** sin probar. Un I de 32 bits se escala como si fuera de 16; si una conversión falla después de descodificar, sale tal cual (será `internal_error` en la T7), no `file_corrupt`.

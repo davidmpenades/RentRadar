@@ -96,7 +96,7 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
   - Hecho cuando: `test_rules.py` pasa, las funciones no importan Django ni la base de datos y `ruff` pasa.
   - Commit: `feat(photos): add pure photo rules`.
 
-- [ ] **T6. Procesado de imagen: identificación, límites declarados, descodificación, orientación, recorte, color, transparencia, relleno y WebP sin metadatos.**
+- [x] **T6. Procesado de imagen: identificación, límites declarados, descodificación, orientación, recorte, color, transparencia, relleno y WebP sin metadatos.**
   - Objetivo: convertir una imagen válida en las dos versiones WebP, sin metadatos ni canal alfa.
   - RF: RF-3, RF-4, RF-6, RF-7 y RF-9.
   - Ficheros: `backend/apps/photos/imaging.py`, `backend/apps/photos/rules.py` (se amplía con el lector de cajas de HEIF y `check_declared_size`), y en `backend/apps/photos/tests/`: `images.py` (fabricación de imágenes y de cajas ISOBMFF, lectores de RIFF y de segmentos JPEG), `test_rules.py` (se amplía), `test_imaging.py` y `test_metadata.py`.

@@ -4,6 +4,8 @@ import io
 import struct
 import zlib
 
+from PIL import Image
+
 CLEAR_CODE = 4
 END_CODE = 5
 D50_WHITE = (0.9642, 1.0, 0.8249)
@@ -136,3 +138,152 @@ def matrix_profile(red, green, blue, gamma):
     )
     assert len(header) == 128
     return header + table + body
+
+
+# --- Imágenes de cuadrantes y orientación
+
+# Arriba a la izquierda, arriba a la derecha, abajo a la izquierda y abajo a la derecha
+COLORS = ((230, 30, 30), (30, 200, 30), (30, 30, 230), (240, 220, 30))
+EXIF_ORIENTATION = 0x0112
+# Lo que hay que hacer al original para que, al aplicar la orientación, salga derecho
+UNDO_ORIENTATION = {
+    1: None,
+    2: Image.Transpose.FLIP_LEFT_RIGHT,
+    3: Image.Transpose.ROTATE_180,
+    4: Image.Transpose.FLIP_TOP_BOTTOM,
+    5: Image.Transpose.TRANSPOSE,
+    6: Image.Transpose.ROTATE_90,
+    7: Image.Transpose.TRANSVERSE,
+    8: Image.Transpose.ROTATE_270,
+}
+DISPLAY_P3_PRIMARIES = (
+    (0.5151, 0.2412, -0.0011),
+    (0.2920, 0.6922, 0.0419),
+    (0.1571, 0.0666, 0.7841),
+)
+
+
+def quadrants(size):
+    width, height = size
+    image = Image.new("RGB", size)
+    for index, color in enumerate(COLORS):
+        left, top = (index % 2) * (width // 2), (index // 2) * (height // 2)
+        image.paste(color, (left, top, left + width // 2, top + height // 2))
+    return image
+
+
+def quadrant_points(left, top, width, height):
+    """Un punto bien dentro de cada cuadrante de una región, en el orden de COLORS."""
+    xs = (left + width // 4, left + 3 * width // 4)
+    ys = (top + height // 4, top + 3 * height // 4)
+    return [(x, y) for y in ys for x in xs]
+
+
+def sampled(image, points):
+    rgb = image.convert("RGB")
+    return [rgb.getpixel(point) for point in points]
+
+
+def close_to(color, expected, tolerance):
+    return all(abs(a - b) <= tolerance for a, b in zip(color, expected, strict=True))
+
+
+def jpeg_with_orientation(upright, orientation, **options):
+    """JPEG que, con su orientación EXIF aplicada, se ve como ``upright``."""
+    undo = UNDO_ORIENTATION[orientation]
+    stored = upright if undo is None else upright.transpose(undo)
+    exif = Image.Exif()
+    exif[EXIF_ORIENTATION] = orientation
+    return encode(stored, "JPEG", exif=exif.tobytes(), quality=95, **options)
+
+
+def heic_with_orientation(upright, orientation, exif=None, **options):
+    """HEIC que, con la rotación y el espejo del contenedor, se ve como ``upright``."""
+    undo = UNDO_ORIENTATION[orientation]
+    stored = upright if undo is None else upright.transpose(undo)
+    if exif is None:
+        tags = Image.Exif()
+        tags[EXIF_ORIENTATION] = orientation
+        exif = tags.tobytes()
+    return encode(stored, "HEIF", exif=exif, quality=90, **options)
+
+
+def p3_profile():
+    return matrix_profile(*DISPLAY_P3_PRIMARIES, 2.2)
+
+
+# --- Cajas ISOBMFF armadas a mano (HEIC)
+
+
+def box(kind, body=b"", *, large=False, to_end=False):
+    if to_end:
+        return struct.pack(">I4s", 0, kind) + body
+    if large:
+        return struct.pack(">I4sQ", 1, kind, 16 + len(body)) + body
+    return struct.pack(">I4s", 8 + len(body), kind) + body
+
+
+def ispe(width, height):
+    return box(b"ispe", struct.pack(">III", 0, width, height))
+
+
+def ftyp(major=b"heic", compatible=(b"mif1", b"heic")):
+    return box(b"ftyp", major + b"\0\0\0\0" + b"".join(compatible))
+
+
+def heif_file(
+    *extents, major=b"heic", compatible=(b"mif1", b"heic"), properties=(), mdat=b""
+):
+    """ftyp, meta (con las ispe dadas y las propiedades extra) y mdat."""
+    inside = [ispe(*size) for size in extents] + list(properties)
+    ipco = box(b"ipco", b"".join(inside))
+    # Una caja de referencias como las de una grid, que el lector debe saltar
+    iref = box(b"iref", b"\0\0\0\0" + box(b"dimg", b"\0" * 12))
+    meta = box(b"meta", b"\0\0\0\0" + box(b"iprp", ipco) + iref)
+    return ftyp(major, compatible) + meta + box(b"mdat", mdat)
+
+
+def grid_file(canvas, tile, tiles=4):
+    """Una imagen grid: su lienzo y su tesela llevan cada una su ispe."""
+    return heif_file(canvas, *[tile] * tiles)
+
+
+def with_ispe(data, width, height, index=0):
+    """Cambia a mano la ispe número ``index`` de un fichero ya hecho."""
+    positions = [at for at in range(len(data)) if data.startswith(b"ispe", at)]
+    out = bytearray(data)
+    out[positions[index] + 8 : positions[index] + 16] = struct.pack(
+        ">II", width, height
+    )
+    return bytes(out)
+
+
+def without_ispe(data):
+    assert b"ispe" in data
+    return data.replace(b"ispe", b"xspe")
+
+
+def with_last_brand(data, brand):
+    size = struct.unpack(">I", data[:4])[0]
+    return data[: size - 4] + brand + data[size:]
+
+
+def with_exif_orientation(data, orientation):
+    """Cambia la orientación del EXIF que lleva el HEIC, sin tocar su contenedor."""
+    for header, order in (
+        (b"MM\x00*\x00\x00\x00\x08", ">"),
+        (b"II*\x00\x08\x00\x00\x00", "<"),
+    ):
+        start = data.find(header)
+        if start < 0:
+            continue
+        tag = struct.pack(order + "H", EXIF_ORIENTATION)
+        entries = start + 10
+        for position in range(entries, entries + 12 * 8, 12):
+            if data[position : position + 2] == tag:
+                out = bytearray(data)
+                out[position + 8 : position + 10] = struct.pack(
+                    order + "H", orientation
+                )
+                return bytes(out)
+    raise AssertionError("el fichero no lleva EXIF con orientación")

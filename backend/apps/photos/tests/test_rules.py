@@ -13,24 +13,40 @@ from apps.photos.errors import PhotoInputError
 from apps.photos.rules import (
     DEFAULT_PREVIEW_SIZE,
     LARGE_MAX_SIZE,
+    MAX_HEIF_BOXES,
+    MAX_LONG_SIDE,
+    MAX_PIXELS,
     MIN_HORIZONTAL_CROP,
     PREVIEW_SIZES,
     THUMB_SIZE,
     UPLOAD_WINDOW,
     UPLOADS_PER_WINDOW,
     CropBox,
+    HeifLayout,
     WindowDecision,
     canvas_size,
     check_crop,
+    check_declared_size,
+    check_heif_container,
     large_size,
     orientation_from_exif,
     oriented_size,
     parse_crop_fields,
     parse_preview_size,
     parse_public_id,
+    read_heif_layout,
     source_box,
     transpose_name,
     window_decision,
+)
+from apps.photos.tests.images import (
+    box as iso_box,
+)
+from apps.photos.tests.images import (
+    ftyp,
+    grid_file,
+    heif_file,
+    ispe,
 )
 
 START = datetime(2026, 11, 28, 10, 0, tzinfo=UTC)
@@ -759,3 +775,208 @@ def test_any_other_value_is_rejected(value):
 )
 def test_a_repeated_parameter_is_rejected(values):
     assert failure(parse_preview_size, values) == ("size", "size_invalid")
+
+
+# --- Tamaño declarado
+
+
+def test_the_input_limits_are_the_ones_of_the_spec():
+    assert MAX_PIXELS == 40_000_000
+    assert MAX_LONG_SIDE == 10_000
+
+
+@pytest.mark.parametrize(
+    "size", [(8000, 5000), (10_000, 4000), (10_000, 1), (1, 10_000), (1, 1)]
+)
+def test_a_declared_size_inside_the_limits_passes(size):
+    assert check_declared_size(size) is None
+
+
+@pytest.mark.parametrize(
+    "size",
+    [
+        (8001, 5000),
+        (10_000, 4001),
+        (5000, 8001),
+        (10_001, 1),
+        (1, 10_001),
+        (40_000_001, 1),
+        (20_000, 20_000),
+    ],
+)
+def test_a_declared_size_over_a_limit_is_too_large(size):
+    assert failure(check_declared_size, size) == ("file", "image_too_large")
+
+
+# --- Lector de cajas de HEIF
+
+FIXED_BOXES = 7
+
+
+def test_the_brands_and_every_ispe_are_read():
+    data = heif_file((4000, 3000), (160, 120), compatible=(b"mif1", b"heic"))
+
+    layout = read_heif_layout(data)
+
+    assert layout == HeifLayout(
+        brands=("heic", "mif1", "heic"), extents=((4000, 3000), (160, 120))
+    )
+
+
+def test_a_grid_gives_the_canvas_and_the_tiles():
+    layout = read_heif_layout(grid_file((6000, 4000), (1500, 1000), tiles=4))
+
+    assert layout.extents[0] == (6000, 4000)
+    assert set(layout.extents[1:]) == {(1500, 1000)}
+
+
+def test_a_box_with_a_64_bit_size_is_read():
+    meta = iso_box(
+        b"meta",
+        b"\0\0\0\0" + iso_box(b"iprp", iso_box(b"ipco", ispe(800, 600), large=True)),
+    )
+    data = ftyp() + meta
+
+    assert read_heif_layout(data).extents == ((800, 600),)
+
+
+def test_a_box_of_size_zero_reaches_the_end_and_is_valid():
+    data = heif_file((800, 600)) + iso_box(b"mdat", b"\x01" * 40, to_end=True)
+
+    assert read_heif_layout(data).extents == ((800, 600),)
+
+
+def test_a_last_box_of_size_zero_closes_the_container_that_holds_it():
+    ipco = iso_box(b"ipco", ispe(800, 600) + iso_box(b"free", b"\0" * 5, to_end=True))
+    meta = iso_box(b"meta", b"\0\0\0\0" + iso_box(b"iprp", ipco))
+
+    assert read_heif_layout(ftyp() + meta).extents == ((800, 600),)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"",
+        b"\0\0\0",
+        ftyp()[:-1],
+        iso_box(b"ftyp", b"heic\0\0\0"),
+        iso_box(b"free") + heif_file((800, 600)),
+        ftyp() + b"\0\0\0\x09mdat",
+        ftyp() + b"\0\0\0\x04meta",
+        ftyp() + iso_box(b"meta", b"\0\0\0\0" + b"\0\0\x10\0iprp"),
+    ],
+)
+def test_an_unreadable_structure_is_not_a_known_format(data):
+    assert failure(read_heif_layout, data) == ("file", "file_format_unsupported")
+
+
+def test_a_box_that_goes_past_the_bytes_is_unreadable():
+    data = heif_file((800, 600))
+    inside = data.replace(iso_box(b"ispe", b"\0" * 12)[:4], b"\0\0\x02\0", 1)
+
+    assert failure(read_heif_layout, inside) == ("file", "file_format_unsupported")
+
+
+def test_an_ispe_with_less_than_twelve_bytes_is_unreadable():
+    for body_length in (0, 8, 11):
+        short = iso_box(b"ispe", b"\0" * body_length)
+        data = heif_file((800, 600), properties=[short])
+
+        assert failure(read_heif_layout, data) == ("file", "file_format_unsupported")
+
+
+def test_an_ispe_with_exactly_twelve_bytes_is_read():
+    data = heif_file((800, 600), properties=[iso_box(b"ispe", b"\0" * 12)])
+
+    assert read_heif_layout(data).extents == ((800, 600), (0, 0))
+
+
+def test_a_file_without_ispe_is_not_a_known_format():
+    data = heif_file(properties=[iso_box(b"pixi", b"\0" * 4)])
+
+    assert failure(read_heif_layout, data) == ("file", "file_format_unsupported")
+
+
+def test_only_meta_iprp_and_ipco_are_read():
+    hidden = iso_box(b"free", ispe(30_000, 30_000))
+    ipco = iso_box(b"ipco", ispe(800, 600))
+    meta = iso_box(
+        b"meta",
+        b"\0\0\0\0"
+        + iso_box(b"iprp", ipco)
+        + hidden
+        + iso_box(b"iprp", iso_box(b"free", hidden)),
+    )
+    stray = ispe(30_000, 30_000)
+    data = ftyp() + meta + stray + iso_box(b"mdat", ispe(30_000, 30_000))
+
+    assert read_heif_layout(data).extents == ((800, 600),)
+
+
+def filler_file(boxes):
+    return heif_file(
+        (800, 600),
+        properties=[iso_box(b"pixi", b"\0\0\0\0")] * (boxes - FIXED_BOXES),
+    )
+
+
+def test_ten_thousand_boxes_are_read_and_one_more_is_not():
+    assert read_heif_layout(filler_file(MAX_HEIF_BOXES)).extents == ((800, 600),)
+    assert failure(read_heif_layout, filler_file(MAX_HEIF_BOXES + 1)) == (
+        "file",
+        "file_format_unsupported",
+    )
+
+
+def test_the_box_limit_is_ten_thousand():
+    assert MAX_HEIF_BOXES == 10_000
+
+
+def test_a_clean_container_passes_the_check():
+    assert check_heif_container(heif_file((4032, 3024), (320, 240))) is None
+
+
+@pytest.mark.parametrize("brand", [b"avif", b"avis"])
+def test_an_avif_brand_is_not_a_known_format(brand):
+    as_major = heif_file((800, 600), major=brand)
+    as_compatible = heif_file((800, 600), compatible=(b"mif1", brand))
+
+    for data in (as_major, as_compatible):
+        assert failure(check_heif_container, data) == (
+            "file",
+            "file_format_unsupported",
+        )
+
+
+def test_the_brand_is_judged_before_the_sizes():
+    data = heif_file((30_000, 30_000), major=b"avif")
+
+    assert failure(check_heif_container, data) == ("file", "file_format_unsupported")
+
+
+@pytest.mark.parametrize(
+    "extents",
+    [
+        [(8001, 5000)],
+        [(800, 600), (8001, 5000)],
+        [(20_000, 1)],
+        [(800, 600), (1, 10_001)],
+    ],
+)
+def test_every_ispe_goes_through_the_declared_size_limits(extents):
+    assert failure(check_heif_container, heif_file(*extents)) == (
+        "file",
+        "image_too_large",
+    )
+
+
+def test_a_grid_with_a_huge_canvas_or_a_huge_tile_is_too_large():
+    for data in (
+        grid_file((9000, 9000), (1000, 1000)),
+        grid_file((4000, 3000), (30_000, 30_000)),
+    ):
+        assert failure(check_heif_container, data) == ("file", "image_too_large")
+
+
+def test_a_grid_inside_the_limits_passes():
+    assert check_heif_container(grid_file((8000, 5000), (2000, 2500))) is None
