@@ -404,6 +404,7 @@ Cada mutación se hizo sobre el fichero real, con una copia fuera del repositori
   - en el nombre de un campo de texto: Django no puede leer la cabecera de esa parte y la ignora; no sale `field_unknown` y el resto del formulario se lee;
   - en el valor de un campo del rectángulo: llega con un U+FFFD por byte (`"\ufffd\ufffd"`); lo rechazará la T7b como `crop_not_integer`;
   - en el nombre del fichero o en el nombre de su campo: la parte se ignora y sale `file_required`.
+- Corrección hallada por la T7b: Django cierra los objetos de `FILES` cuando el analizador falla (`multipartparser.py:130`), y `_ReceivedFile` no tenía `close()`: 1001 campos de texto después de un fichero ya completo daban un `AttributeError` en vez de `invalid_request`. Ahora lo tiene y lo fija un test de `test_upload.py`.
 - El texto máximo de 2,5 MiB se cruza un poco antes de lo que dice la cifra (con 2 621 440 bytes de valor ya salta); el test usa 2 621 441 y no fija el límite exacto.
 
 ### Pruebas de mecanismo

@@ -346,6 +346,12 @@ def test_more_than_1000_text_fields_are_an_invalid_request(rf):
     assert invalid_request(rf, parts) == "invalid_request"
 
 
+def test_more_than_1000_text_fields_after_a_complete_file_are_an_invalid_request(rf):
+    parts = [upload(), *(text(f"field{index}", "v") for index in range(1001))]
+
+    assert invalid_request(rf, parts) == "invalid_request"
+
+
 def test_more_than_2_5_mib_of_text_is_an_invalid_request(rf):
     parts = [text("crop_left", "7" * 2_621_441), upload()]
 

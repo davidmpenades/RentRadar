@@ -26,6 +26,10 @@ class _ReceivedFile:
     file: io.BytesIO
     size: int
 
+    # Django cierra los ficheros ya entregados cuando el analizador falla
+    def close(self):
+        self.file.close()
+
 
 class SinglePhotoUploadHandler(FileUploadHandler):
     def __init__(self, request=None, *, max_bytes=MAX_FILE_BYTES):
