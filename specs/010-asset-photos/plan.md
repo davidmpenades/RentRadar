@@ -105,23 +105,23 @@ Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por
 | backend/apps/core/request_body.py | Modifica (T3) | `_declared_length` pasa a ser pública (`declared_length`) para el middleware | RF-4 |
 | backend/apps/core/csrf.py | Modifica (T3) | Atributo `csrf_before_authentication` en `CsrfEnforcedMixin`; `SessionAfterCsrfAuthentication` | RF-2, RF-11 |
 | backend/apps/core/api.py | Modifica (T3) | Códigos `not_authenticated` (401), `photo_limit_reached` (409), `service_busy` (503) e `internal_error` (500); el 401 de DRF pasa a `not_authenticated`; `ApiError` de 5xx con formato | RF-2, RF-5, RF-14 |
-| backend/apps/core/tests/ (test_api.py, test_csrf.py, csrf_views.py, csrf_urls.py, test_csrf_guard.py, test_body_limit.py) | Modifica y crea (T3, T7b, T8) | Tabla de códigos, atributo CSRF, guarda del URLconf, middleware | RF-2, RF-4, RF-14 |
+| backend/apps/core/tests/ (test_api.py, test_csrf.py, csrf_views.py, csrf_urls.py, test_csrf_guard.py, test_body_limit.py) | Modifica y crea (T3, T7b, T8a, T8b) | Tabla de códigos, atributo CSRF, guarda del URLconf, middleware | RF-2, RF-4, RF-14 |
 | backend/apps/assets/selectors.py | Modifica (T4) | `asset_access` (una consulta y tres resultados) y `lock_asset_row` | RF-2, RF-5, RF-11, RF-13 |
 | backend/apps/assets/tests/test_selectors.py | Modifica (T4) | Tests de los dos selectores | RF-2, RF-5 |
 | backend/apps/photos/__init__.py, apps.py | Crea (T1), modifica (T2) | `PhotosConfig` vacía (T1); `ready()` registra el abridor de `pillow_heif` con miniaturas, profundidad y auxiliares desactivadas y 2 hilos (T2) | RF-3, RF-6 |
 | backend/apps/photos/models.py, migrations/0001_initial.py | Crea (T4) | `Photo` y `PhotoUploadWindow`, con sus CHECK | RF-1, RF-5, RF-12, RF-13 |
 | backend/apps/photos/rules.py | Crea (T5), amplía (T6) | Funciones puras: constantes de la spec, identificadores, rectángulo, proporción, tamaños de salida, orientación EXIF, paso a coordenadas del original, parámetro de tamaño, tabla de modos, decisión de la ventana, lector de cajas de HEIF y `check_declared_size` | RF-4, RF-6, RF-7, RF-8, RF-11, RF-12 |
-| backend/apps/photos/imaging.py | Crea (T6) | Pillow: identificar con lista blanca, descodificar, normalizar y codificar WebP o JPEG sin metadatos | RF-3, RF-4, RF-6, RF-7, RF-9, RF-11 |
+| backend/apps/photos/imaging.py | Crea (T6), amplía (T8a) | Pillow: identificar con lista blanca, descodificar, normalizar y codificar WebP o JPEG sin metadatos | RF-3, RF-4, RF-6, RF-7, RF-9, RF-11 |
 | backend/apps/photos/upload.py | Crea (T7a) | `SinglePhotoUploadHandler` (memoria, un fichero, corte a 15 MiB) y `read_photo_form` | RF-4, RF-10 |
-| backend/apps/photos/errors.py | Crea (T5), amplía (T7b) | Errores de dominio de las fotos, sin valores | todos |
-| backend/apps/photos/services.py | Crea (T4, T7b, T8) | `count_upload` (T4); `upload_photo` y `DecodeSlots` (T7b); `preview_photo` y `delete_photo` (T8) | RF-1, RF-2, RF-5, RF-11 a RF-14 |
+| backend/apps/photos/errors.py | Crea (T5), amplía (T7b, T8b) | Errores de dominio de las fotos, sin valores | todos |
+| backend/apps/photos/services.py | Crea (T4, T7b, T8a, T8b) | `count_upload` (T4); `upload_photo` y `DecodeSlots` (T7b); `preview_photo` (T8a) y `delete_photo` (T8b) | RF-1, RF-2, RF-5, RF-11 a RF-14 |
 | backend/apps/photos/selectors.py | Crea (T4, T10) | `photo_count`; `existing_storage_keys` | RF-5, limpieza |
 | backend/apps/photos/storage.py | Crea (T7b) | `photo_storage()` y `file_names(key)` | RF-1, RF-13 |
-| backend/apps/photos/serializers.py | Crea (T7b, T8) | `PhotoSerializer` (`id`, `width`, `height`), `PhotoErrorSerializer` y los esquemas de petición | RF-1, RF-11 |
-| backend/apps/photos/views.py, urls.py | Crea (T7b, T8) | `AssetPhotoListView` (POST), `AssetPhotoPreviewView` (POST) y `AssetPhotoView` (DELETE); traducen errores de dominio a HTTP | RF-1, RF-2, RF-11, RF-13, RF-14 |
+| backend/apps/photos/serializers.py | Crea (T7b, T8a) | `PhotoSerializer` (`id`, `width`, `height`), `PhotoErrorSerializer` y los esquemas de petición | RF-1, RF-11 |
+| backend/apps/photos/views.py, urls.py | Crea (T7b, T8a, T8b) | `AssetPhotoListView` (POST), `AssetPhotoPreviewView` (POST) y `AssetPhotoView` (DELETE); traducen errores de dominio a HTTP | RF-1, RF-2, RF-11, RF-13, RF-14 |
 | backend/apps/photos/cleanup.py, management/commands/clean_orphan_photos.py | Crea (T10) | `find_orphans` (pura) y el comando | RF-14 (riesgo de huérfanos) |
 | backend/apps/photos/tests/ (fixtures/, images.py, containers.py y un módulo por capa o endpoint) | Crea (T1 a T10) | Fabricación de imágenes, lectores de RIFF y de segmentos JPEG (`images.py` se crea en la T1 y la T6 lo amplía), ficheros HEIC y AVIF sintéticos con su script | RF-1 a RF-14 |
-| backend/openapi.json, frontend/src/api/schema.gen.ts | Modifica (T7b, T8) | Contrato regenerado | RF-1, RF-11, RF-13 |
+| backend/openapi.json, frontend/src/api/schema.gen.ts | Modifica (T7b, T8a, T8b) | Contrato regenerado | RF-1, RF-11, RF-13 |
 | docs/architecture.md, docs/security.md | Modifica (T10) | App nueva, orden, almacenamiento y pendientes de la 011 | — |
 | specs/005-assets-and-location-privacy/spec.md | Modifica (T10) | La regla «fotos sin metadatos EXIF» queda marcada como resuelta por la 010 | Criterio de finalización |
 | specs/010-asset-photos/validation.md | Crea (T1), completa (hasta T10) | Plataforma, mutaciones, medición y validación RF por RF | todos |
@@ -240,7 +240,7 @@ Requiere visto bueno del usuario (T7b y T8): rutas nuevas, códigos nuevos, `ope
   - 413 por el tope;
   - 403 `csrf_failed`;
   - 401;
-  - 400 `invalid_fields` con `asset: asset_id_invalid` o `photo: photo_id_invalid`;
+  - 400 `invalid_fields` con `asset: asset_id_invalid` o `photo: photo_id_invalid` (con los dos mal formados, `asset_id_invalid` primero);
   - 404 si el bien no es visible, o si la foto no existe o es de otro bien;
   - 403 si ve el bien y no es su propietario (el permiso se decide antes de buscar la foto);
   - 500 `internal_error`, solo si falla el borrado del registro y no se ha borrado nada;
@@ -265,7 +265,7 @@ Requiere visto bueno del usuario (T7b y T8): rutas nuevas, códigos nuevos, `ope
   7. `check_crop(...)` con el tamaño orientado.
   8. `with decode_slots.reserve():` descodificar, normalizar y codificar las dos versiones. Si no hay hueco, `service_busy`.
   9. Guardar los dos ficheros y después, en `transaction.atomic(durable=True)`: `lock_asset_row`, recontar (si ya hay 10, se borran los ficheros y se responde `photo_limit_reached`) e insertar `Photo`.
-- `preview_photo(*, user_id, asset_ref, size_values, read_form, now, decode_slots) -> bytes`: pasos 1, 2, 3, 5 y 6; después el formato debe ser HEIF, BMP o TIFF; después `parse_preview_size`; después el paso 8 con `render_preview`. No usa el almacenamiento.
+- `preview_photo(*, user_id, asset_ref, size_values, read_form, now, decode_slots) -> bytes`: pasos 1, 2, 3 y 5; después `identify` con los formatos HEIF, BMP y TIFF, que da `file_format_unsupported`, `file_preview_unsupported` e `image_too_large`, en ese orden (formato antes que dimensiones declaradas): lanza `file_preview_unsupported` en cuanto detecta otro formato y antes de comprobar el tamaño declarado, y si `Image.open` lanza `DecompressionBombError` lo abre otra vez solo con esos formatos (si salta de nuevo, `image_too_large`; si Pillow no lo reconoce, `file_preview_unsupported`), sin descodificar ni tocar `MAX_IMAGE_PIXELS`; después `parse_preview_size`, el servicio ocupado y el paso 8 con `render_preview`. La subida llama a `identify` sin restringir los formatos y no cambia. No usa el almacenamiento.
 - `delete_photo(*, user_id, asset_ref, photo_ref, storage) -> None`:
   - valida los dos identificadores y después `asset_access`;
   - en `transaction.atomic(durable=True)`: `Photo.objects.select_for_update().filter(public_id=…, asset_id=…).first()`; si no hay ninguna, 404; si la hay, `delete()`;
@@ -335,7 +335,7 @@ Requiere visto bueno del usuario (T7b y T8): rutas nuevas, códigos nuevos, `ope
   - imagen siempre en RGB, así que no hay `alpha_quality`;
   - `exif=b""`, `xmp=b""` e `icc_profile=None` explícitos.
 - Vista previa:
-  - descodifica, reduce al lado largo pedido sin agrandar (sobre el original y con los ejes intercambiados si la orientación es de 5 a 8), orienta, pasa a sRGB y aplana sobre blanco;
+  - descodifica, reduce al lado largo pedido sin agrandar, pasa a sRGB y aplana sobre blanco; no orienta: los formatos con vista previa llegan con orientación 1 (HEIF y TIFF los endereza la biblioteca; BMP no tiene EXIF), y lo fijan tests con los `orientation-N.heic` y un TIFF con orientación 6;
   - JPEG `quality=85`, 4:2:0, sin progresivo ni optimizado, sin `exif` ni `icc_profile`.
 
 ### Contador horario
@@ -563,7 +563,8 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
 6. T6. Procesado de imagen: identificación, límites declarados, descodificación, orientación, recorte, color, transparencia, relleno y WebP sin metadatos. RF-3, RF-4, RF-6, RF-7, RF-9.
 7. T7a. Lectura del multipart en memoria. RF-4, RF-10.
    T7b. Subida de punta a punta: servicio, almacenamiento, vista, ruta, servicio ocupado y contrato. RF-1, RF-2, RF-4, RF-5, RF-10, RF-12, RF-14. Visto bueno: contrato.
-8. T8. Vista previa y borrado de punta a punta, con su contrato. RF-11, RF-13, RF-14. Visto bueno: contrato.
+8. T8a. Vista previa de punta a punta, con su contrato. RF-11, y RF-2, RF-4, RF-12 y RF-14 en lo que toca a la vista previa. Visto bueno: contrato.
+   T8b. Borrado de punta a punta, con su contrato. RF-13, y RF-2, RF-4 y RF-14 en lo que toca al borrado. Visto bueno: contrato.
 9. T9. Unida a la T10 el 30-11 (el comando de limpieza de ficheros huérfanos, RF-14, riesgo aceptado, pasa a la T10).
 10. T10. Limpieza de ficheros huérfanos, medición del peor caso, documentación, regla de la 005, prueba de punta a punta y validación. Todos. Visto bueno: `migrate` en la BD de desarrollo, prueba de punta a punta, `pip-audit` y edición de la 005.
 
