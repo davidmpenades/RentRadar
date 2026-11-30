@@ -81,7 +81,7 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
   - Hecho cuando: la migración está revisada y formateada, los tests de `assets` y `photos` pasan, `test_migrations.py` pasa y `ruff` pasa.
   - Commit: `feat(photos): add photo models, access selectors and upload window`.
 
-- [ ] **T5. Reglas puras: identificadores, rectángulo, tamaños de salida, orientación EXIF y coordenadas del original, parámetro de tamaño.**
+- [x] **T5. Reglas puras: identificadores, rectángulo, tamaños de salida, orientación EXIF y coordenadas del original, parámetro de tamaño.**
   - Objetivo: tener toda la aritmética de la spec en funciones puras y probadas.
   - RF: RF-6, RF-7, RF-8 y RF-11.
   - Ficheros: `backend/apps/photos/rules.py` (se amplía) y `backend/apps/photos/errors.py` (se amplía), con `backend/apps/photos/tests/test_rules.py`.

@@ -1,8 +1,8 @@
 # Validación 010 — Fotos de los bienes
-Estado: en curso (T1 a T3 hechas; T4 hecha, pendiente de visto bueno)
+Estado: en curso (T1 a T4 hechas; T5 hecha, pendiente de visto bueno)
 Spec: specs/010-asset-photos/spec.md · Plan: specs/010-asset-photos/plan.md · Tareas: specs/010-asset-photos/tasks.md
 
-Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3) y los modelos, los selectores de acceso y el contador horario (T4). Quedan para las tareas siguientes: las pruebas de mecanismo (T6, T7, T8, T9 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
+Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4) y las reglas puras (T5). Quedan para las tareas siguientes: las pruebas de mecanismo (T6, T7, T8, T9 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
 
 ## T1. Plataforma de imagen
 
@@ -242,3 +242,56 @@ Cada mutación se hizo sobre el fichero real, con una copia fuera del repositori
 ### Sin cubrir
 - **Concurrencia del contador:** solo se prueba por el orden del SQL (el `SELECT … FOR UPDATE` va antes del `UPDATE`, en la misma transacción), no con dos procesos. Los tests no pueden abrir una segunda conexión, así que la serialización real depende de que PostgreSQL bloquee la fila.
 - **Primera subida de una cuenta:** la carrera de `get_or_create` cuando dos peticiones crean a la vez la primera fila no tiene test. Se apoya en la unicidad de `user_id` y en que `get_or_create` recupera la fila tras el `IntegrityError`; ninguno de los dos está probado aquí.
+
+## T5. Reglas puras
+
+### Qué entra
+- `photos/errors.py`: `PhotoInputError(field, code)`, con solo el campo y el código. `super().__init__()` va sin argumentos, así que `str()` sale vacío y `args` es `()`.
+- `photos/rules.py`, sin Django ni Pillow (solo `re`, `uuid`, `math`, `dataclasses`, `datetime`, `typing`, `collections.abc` y `PhotoInputError`):
+  - constantes: `LARGE_MAX_SIZE` (1600 × 1200), `THUMB_SIZE` (400 × 300), `MIN_HORIZONTAL_CROP` (400 × 300), `PREVIEW_SIZES` (1024, 2048) y `DEFAULT_PREVIEW_SIZE` (1024);
+  - `parse_public_id`, `CropBox`, `parse_crop_fields` y `check_crop` (devuelve `"horizontal"` o `"vertical"`);
+  - `canvas_size`, `large_size` y la miniatura, que es siempre `THUMB_SIZE`;
+  - `orientation_from_exif`, `oriented_size`, `transpose_name` y `source_box`;
+  - `parse_preview_size`, que recibe una lista para distinguir «ausente» de «repetido».
+- `photos/tests/test_rules.py` pasa a 320 tests con sus parametrizaciones, sin base de datos; los de la T4 (`window_decision`) no cambian.
+- No se toca `models.py`: tasks.md no lo nombra para la T5. Sus CHECK siguen con los literales 400 a 1600 y 300 a 1200, y `rules.py` repite esas cifras en `LARGE_MAX_SIZE` y `THUMB_SIZE`. Un test las mantiene a la vista (ver abajo).
+
+### Decisiones que ni la spec ni el plan fijan
+1. **Orden de los errores de campo.** Manda el primer campo con problema, en el orden `crop_left`, `crop_top`, `crop_width`, `crop_height`; dentro de un campo, `crop_required`, `crop_not_integer` y `crop_negative`.
+2. **Cadena vacía.** `crop_left=""` da `crop_not_integer`; solo la clave ausente o con valor `None` da `crop_required`.
+3. **Enteros con formas raras.** `"-0"` se acepta como 0 y `"007"` como 7: la gramática del plan (`-?[0-9]{1,6}`) lo permite, y «negativo» significa menor que 0. Más de seis dígitos, signo `+`, espacios, saltos de línea, notación científica y dígitos no ASCII dan `crop_not_integer`.
+4. **Lector EXIF estricto.** La tabla de entradas del primer directorio debe caber entera, aunque la etiqueta esté antes del corte; la etiqueta debe ser un único SHORT; se ignora el puntero al siguiente directorio; con el prefijo `Exif\0\0` delante, la cabecera no se reconoce. Ante cualquier duda, 1.
+5. **`check_crop` y los negativos.** También rechaza `left` o `top` negativos con `crop_outside_image`, aunque `parse_crop_fields` ya los habría parado con `crop_negative`.
+6. **Test de pureza.** El de la T4 solo admitía `dataclasses`, `datetime` y `math`. Ahora mira los nombres completos de los módulos importados y admite además `re`, `uuid`, `typing`, `collections.abc` y `apps.photos.errors`; un test nuevo exige que `errors.py` no importe nada.
+7. **Tipo de error.** Una sola excepción con campo y código, y no una clase por código: es lo que la T7 copiará a `invalid_fields`.
+
+Además, una orientación fuera de 1 a 8 en `oriented_size`, `transpose_name` y `source_box` lanza `ValueError`: solo puede llegar por un error de programación, porque `orientation_from_exif` nunca la devuelve. `parse_public_id` solo acepta el UUID canónico en minúsculas con guiones; no mira la versión.
+
+### Qué fijan los tests
+- Identificadores: la forma canónica, el UUID nulo, y como `None` las mayúsculas (también una sola), sin guiones, con llaves, con `urn:uuid:`, con espacios o salto de línea, con una longitud distinta, con un carácter no hexadecimal, con dígitos árabes o de ancho completo y la cadena vacía.
+- Lectura del rectángulo: los tres códigos para cada uno de los cuatro campos, `"-0"`, `"007"`, y que manda el primer campo con problema.
+- Geometría: los casos del criterio de RF-8 (1601 × 1200 y 1200 × 1601 sí; 1602 × 1200 y 1200 × 1602 no; 399 × 299 y 299 × 399 demasiado pequeños; 400 × 300, 300 × 400 y la imagen entera sí), el orden «fuera de la imagen, proporción, tamaño», y que el mínimo depende de la forma.
+- Tamaños: el ancho del lienzo vertical (533, 535 y 536 para alturas de 400, 401 y 402; 1600 para 1200), que la versión grande no se agranda y que se lleva a 1600 × 1200 con 1601 o más de lado largo.
+- Recorrido completo: los 33 602 rectángulos válidos con lados de hasta 10 000 px (la misma cifra que contó la T4 a mano) pasan `check_crop` y su versión grande cae en 400 a 1600 de ancho y 300 a 1200 de alto, que son los CHECK de `Photo`; la miniatura nunca es una ampliación. Cumple lo que anotó la T4.
+- Orientación EXIF: las ocho en los dos órdenes de bytes, con otras etiquetas delante, con un hueco antes del directorio, los 0, 9, 255 y 65535, la etiqueta repetida (con el mismo valor y con otro), sin etiqueta, con un tipo o un contador distintos de un SHORT, todos los cortes de una tabla de dos entradas, un recuento enorme, desplazamientos fuera de los datos y cabeceras erróneas (incluido BigTIFF y el prefijo `Exif`). Los bytes que escribe Pillow (`Exif.tobytes()` sin sus 6 primeros bytes) dan las ocho orientaciones.
+- Coordenadas: contra `ImageOps.exif_transpose` como oráculo, en dos tamaños no cuadrados (6 × 4 y 3 × 5) y para las 8 orientaciones: el tamaño orientado, la imagen que deja la transposición y, para cada caja posible de la imagen orientada, que recortar el original con `source_box` y transponer da los mismos píxeles. Una tabla calculada a mano con las siete orientaciones que cambian algo comprueba además `source_box` con un tamaño asimétrico.
+- Tamaño de la vista previa: ausente, 1024 y 2048; 1536, 0, negativos, con ceros, con signo, con espacios, vacío y un dígito de ancho completo dan `size_invalid`, y un parámetro repetido también, aunque repita el mismo valor.
+
+### Por qué no hay pruebas de mecanismo
+tasks.md no fija ninguna para la T5 y las pruebas de mecanismo se reservan para lo que toca privacidad o seguridad. Las reglas puras de esta tarea no guardan ni protegen nada por sí solas: los mecanismos de RF-2, RF-4, RF-9, RF-10, RF-11 y RF-12 se prueban en las tareas que los montan. No hay mutaciones ni sha256 en esta sección.
+
+### Resultado
+- `test_rules.py`: 320 pasados. `apps/photos`: 440. Suite completa: 3200 pasados y 2 omitidos. `ruff check`, `ruff format --check` y `manage.py check` sin incidencias.
+- Primera ejecución de los tests nuevos, sin implementar: error de recolección por `ImportError: cannot import name 'PhotoInputError'`. Tras implementar, pasaron todos a la primera.
+
+### Hallazgos para las tareas siguientes
+- **T6, HEIC y orientación (b):** pillow-heif ya aplica la rotación del contenedor y deja la orientación EXIF que expone en 1 (T2). Los bytes de `info["exif"]` que quedan en un HEIC pueden conservar la orientación original (en los ficheros de la T2, el EXIF coincide con la rotación del contenedor), y no se ha comprobado aquí qué deja pillow-heif en ellos. La T6 debe comprobarlo antes de pasarlos por `orientation_from_exif`: si los bytes conservan la orientación, pasarlos giraría la imagen dos veces. El plan ya prevé 1 para HEIF sin leer el EXIF, y un test de la T6 debe fijarlo.
+- **T6, entrada de `orientation_from_exif`:** sin el prefijo `Exif\0\0`. `Exif.tobytes()` de Pillow lo antepone (comprobado en esta tarea) y en `info["exif"]` de JPEG se espera lo mismo (sin comprobar aquí); el llamador lo quita. Con el prefijo la función devuelve 1 sin avisar, y los tests de las ocho orientaciones en JPEG de la T6 lo detectarían.
+- **T6, nombre de la transposición:** `transpose_name` devuelve el nombre del miembro; la T6 hace `Image.Transpose[nombre]` y trata `None` como «sin transposición».
+- **T7, identificadores (c):** `asset_access` no valida el texto del identificador, y el ORM convierte con `uuid.UUID`, que acepta formas no canónicas (mayúsculas, llaves, sin guiones y `urn:uuid:`). La T7 debe llamar a `parse_public_id` antes de `asset_access` y no pasarle nunca el texto de la ruta; cuando devuelve `None`, la respuesta la fija el contrato del plan (400 `invalid_fields` con `asset: asset_id_invalid`, o `photo: photo_id_invalid` en el borrado). Hoy ninguna ruta lee un `public_id`, así que no cambia nada existente.
+- **T7, el rectángulo:** `parse_crop_fields` recibe un diccionario de textos y `check_crop` el tamaño orientado; la T7 los encadena y el error de dominio lleva el campo y el código que va a `params`.
+
+### Sin cubrir
+- **Orientación y navegador (a):** con un EXIF malformado, repetido o de un tipo distinto de SHORT, el servidor usa 1, y el navegador puede girar la imagen igualmente con su propio lector, más tolerante. El recorte que elija el propietario sobre esa imagen girada caería en otro sitio del original. La regla de la spec («se trata como sin orientación») es la del servidor, y el editor de la 021 debería mostrar la imagen tal como la verá el servidor (con la vista previa o sin la orientación del navegador).
+- **Constantes duplicadas con `models.py`:** los rangos de los CHECK y las constantes de `rules.py` no comparten código; solo el test del recorrido completo avisa si se separan.
+- **Lector EXIF:** solo se ha probado con bytes fabricados a mano y con los de Pillow; no con EXIF de móviles reales (se verá en la prueba de punta a punta de la T10). No lee BigTIFF ni sigue el segundo directorio: en ambos casos da 1.

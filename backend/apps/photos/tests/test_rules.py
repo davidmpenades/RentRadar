@@ -1,15 +1,35 @@
 import ast
 import dataclasses
+import struct
+import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from PIL import Image, ImageOps
 
-from apps.photos import rules
+from apps.photos import errors, rules
+from apps.photos.errors import PhotoInputError
 from apps.photos.rules import (
+    DEFAULT_PREVIEW_SIZE,
+    LARGE_MAX_SIZE,
+    MIN_HORIZONTAL_CROP,
+    PREVIEW_SIZES,
+    THUMB_SIZE,
     UPLOAD_WINDOW,
     UPLOADS_PER_WINDOW,
+    CropBox,
     WindowDecision,
+    canvas_size,
+    check_crop,
+    large_size,
+    orientation_from_exif,
+    oriented_size,
+    parse_crop_fields,
+    parse_preview_size,
+    parse_public_id,
+    source_box,
+    transpose_name,
     window_decision,
 )
 
@@ -97,13 +117,645 @@ def test_the_decision_is_an_immutable_value():
         decision.count = 99
 
 
-def test_the_rules_import_neither_django_nor_the_database():
-    tree = ast.parse(Path(rules.__file__).read_text())
+def imported_modules(module_file):
+    tree = ast.parse(Path(module_file).read_text())
     imported = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            imported |= {alias.name.split(".")[0] for alias in node.names}
+            imported |= {alias.name for alias in node.names}
         elif isinstance(node, ast.ImportFrom):
-            imported.add((node.module or "").split(".")[0])
+            imported.add(node.module or "")
+    return imported
 
-    assert imported <= {"dataclasses", "datetime", "math"}
+
+def test_the_rules_import_neither_django_nor_the_database():
+    assert imported_modules(rules.__file__) <= {
+        "collections.abc",
+        "dataclasses",
+        "datetime",
+        "math",
+        "re",
+        "typing",
+        "uuid",
+        "apps.photos.errors",
+    }
+
+
+def test_the_domain_errors_import_nothing():
+    assert imported_modules(errors.__file__) == set()
+
+
+def test_the_domain_error_carries_only_the_field_and_the_code():
+    error = PhotoInputError("crop", "crop_too_small")
+
+    assert (error.field, error.code) == ("crop", "crop_too_small")
+    assert error.args == ()
+    assert str(error) == ""
+
+
+# --- Identificadores
+
+PUBLIC_ID = "123e4567-e89b-42d3-a456-426614174000"
+
+
+def test_a_canonical_lowercase_identifier_is_parsed():
+    assert parse_public_id(PUBLIC_ID) == uuid.UUID(PUBLIC_ID)
+
+
+def test_only_the_format_is_checked_not_the_version():
+    nil = "00000000-0000-0000-0000-000000000000"
+
+    assert parse_public_id(nil) == uuid.UUID(int=0)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        PUBLIC_ID.upper(),
+        PUBLIC_ID[:-1] + "A",
+        PUBLIC_ID.replace("-", ""),
+        "{" + PUBLIC_ID + "}",
+        "urn:uuid:" + PUBLIC_ID,
+        PUBLIC_ID + "\n",
+        " " + PUBLIC_ID,
+        PUBLIC_ID + " ",
+        PUBLIC_ID + "0",
+        PUBLIC_ID[:-1],
+        "123e4567e-89b-42d3-a456-426614174000",
+        PUBLIC_ID.replace("e", "g", 1),
+        PUBLIC_ID.replace("1", chr(0x0661), 1),
+        PUBLIC_ID.replace("1", chr(0xFF11), 1),
+        "",
+        "not-a-uuid",
+        "0",
+    ],
+)
+def test_a_malformed_identifier_gives_none(value):
+    assert parse_public_id(value) is None
+
+
+# --- Rectángulo: lectura de los campos
+
+RAW_CROP = {
+    "crop_left": "10",
+    "crop_top": "20",
+    "crop_width": "400",
+    "crop_height": "300",
+}
+CROP_FIELDS = tuple(RAW_CROP)
+
+
+def raw_crop(**changes):
+    raw = dict(RAW_CROP)
+    raw.update(changes)
+    return raw
+
+
+def failure(call, *args):
+    with pytest.raises(PhotoInputError) as caught:
+        call(*args)
+    return caught.value.field, caught.value.code
+
+
+def test_the_crop_fields_are_read_as_integers():
+    assert parse_crop_fields(RAW_CROP) == CropBox(10, 20, 400, 300)
+
+
+def test_decimal_integers_with_leading_zeros_or_minus_zero_are_still_integers():
+    raw = raw_crop(crop_left="007", crop_top="-0", crop_width="999999")
+
+    assert parse_crop_fields(raw) == CropBox(7, 0, 999999, 300)
+
+
+@pytest.mark.parametrize("field", CROP_FIELDS)
+def test_an_absent_field_is_required(field):
+    raw = dict(RAW_CROP)
+    del raw[field]
+
+    assert failure(parse_crop_fields, raw) == (field, "crop_required")
+
+
+@pytest.mark.parametrize("field", CROP_FIELDS)
+def test_a_field_that_is_none_is_required(field):
+    assert failure(parse_crop_fields, raw_crop(**{field: None})) == (
+        field,
+        "crop_required",
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "",
+        " 1",
+        "1 ",
+        "1\n",
+        "1.5",
+        "1e3",
+        "+1",
+        "0x10",
+        "1_000",
+        "1234567",
+        "-1234567",
+        "-",
+        "--1",
+        "abc",
+        chr(0x0661),
+        chr(0xFF11),
+    ],
+)
+@pytest.mark.parametrize("field", CROP_FIELDS)
+def test_a_value_that_is_not_an_ascii_integer_is_rejected(field, value):
+    assert failure(parse_crop_fields, raw_crop(**{field: value})) == (
+        field,
+        "crop_not_integer",
+    )
+
+
+@pytest.mark.parametrize("field", CROP_FIELDS)
+def test_a_negative_value_is_rejected(field):
+    assert failure(parse_crop_fields, raw_crop(**{field: "-1"})) == (
+        field,
+        "crop_negative",
+    )
+
+
+def test_the_first_field_with_a_problem_decides_the_error():
+    raw = raw_crop(crop_top="-1", crop_width="x")
+    del raw["crop_left"]
+
+    assert failure(parse_crop_fields, raw) == ("crop_left", "crop_required")
+    assert failure(parse_crop_fields, raw_crop(crop_top="-1", crop_width="x")) == (
+        "crop_top",
+        "crop_negative",
+    )
+
+
+# --- Rectángulo: geometría
+
+
+def box(left, top, width, height):
+    return CropBox(left, top, width, height)
+
+
+def test_the_minimum_horizontal_crop_is_the_one_of_the_spec():
+    assert MIN_HORIZONTAL_CROP == (400, 300)
+
+
+@pytest.mark.parametrize(
+    ("crop", "image", "shape"),
+    [
+        (box(0, 0, 400, 300), (4000, 3000), "horizontal"),
+        (box(0, 0, 300, 400), (3000, 4000), "vertical"),
+        (box(0, 0, 3200, 2400), (3200, 2400), "horizontal"),
+        (box(0, 0, 400, 300), (400, 300), "horizontal"),
+        (box(2800, 2100, 400, 300), (3200, 2400), "horizontal"),
+        (box(0, 0, 1601, 1200), (3200, 2400), "horizontal"),
+        (box(0, 0, 1599, 1200), (3200, 2400), "horizontal"),
+        (box(0, 0, 1200, 1601), (2400, 3200), "vertical"),
+        (box(0, 0, 1200, 1599), (2400, 3200), "vertical"),
+        (box(5, 7, 900, 1200), (2400, 3200), "vertical"),
+    ],
+)
+def test_a_valid_crop_gives_its_shape(crop, image, shape):
+    assert check_crop(crop, image) == shape
+
+
+@pytest.mark.parametrize(
+    ("crop", "image", "code"),
+    [
+        (box(1, 0, 3200, 2400), (3200, 2400), "crop_outside_image"),
+        (box(0, 1, 3200, 2400), (3200, 2400), "crop_outside_image"),
+        (box(0, 0, 3201, 2400), (3200, 2400), "crop_outside_image"),
+        (box(0, 0, 400, 300), (399, 300), "crop_outside_image"),
+        (box(0, 0, 400, 300), (400, 299), "crop_outside_image"),
+        (box(-1, 0, 400, 300), (3200, 2400), "crop_outside_image"),
+        (box(0, -1, 400, 300), (3200, 2400), "crop_outside_image"),
+        (box(0, 0, 1602, 1200), (3200, 2400), "crop_aspect_invalid"),
+        (box(0, 0, 1198, 1200), (3200, 2400), "crop_aspect_invalid"),
+        (box(0, 0, 1200, 1602), (2400, 3200), "crop_aspect_invalid"),
+        (box(0, 0, 0, 300), (3200, 2400), "crop_aspect_invalid"),
+        (box(0, 0, 400, 400), (3200, 2400), "crop_aspect_invalid"),
+        (box(0, 0, 399, 299), (3200, 2400), "crop_too_small"),
+        (box(0, 0, 299, 399), (3200, 2400), "crop_too_small"),
+        (box(0, 0, 0, 0), (3200, 2400), "crop_too_small"),
+        (box(0, 0, 399, 299), (399, 299), "crop_too_small"),
+    ],
+)
+def test_an_invalid_crop_names_the_crop_and_the_reason(crop, image, code):
+    assert failure(check_crop, crop, image) == ("crop", code)
+
+
+def test_the_outside_check_comes_before_the_aspect_check():
+    assert failure(check_crop, box(0, 0, 5000, 300), (3200, 2400)) == (
+        "crop",
+        "crop_outside_image",
+    )
+
+
+def test_the_aspect_check_comes_before_the_size_check():
+    assert failure(check_crop, box(0, 0, 100, 100), (3200, 2400)) == (
+        "crop",
+        "crop_aspect_invalid",
+    )
+
+
+def test_a_vertical_crop_has_its_own_minimum():
+    # 350 x 450 es vertical y mayor que 300 x 400; 350 x 262 es horizontal y menor
+    assert check_crop(box(0, 0, 300, 400), (3000, 4000)) == "vertical"
+    assert failure(check_crop, box(0, 0, 350, 262), (3200, 2400)) == (
+        "crop",
+        "crop_too_small",
+    )
+
+
+# --- Tamaños de salida
+
+
+def test_the_output_sizes_are_the_ones_of_the_spec():
+    assert LARGE_MAX_SIZE == (1600, 1200)
+    assert THUMB_SIZE == (400, 300)
+
+
+@pytest.mark.parametrize(
+    ("crop", "shape", "canvas"),
+    [
+        (box(0, 0, 1600, 1200), "horizontal", (1600, 1200)),
+        (box(0, 0, 1601, 1200), "horizontal", (1601, 1200)),
+        (box(0, 0, 400, 300), "horizontal", (400, 300)),
+        (box(0, 0, 900, 1200), "vertical", (1600, 1200)),
+        (box(0, 0, 300, 400), "vertical", (533, 400)),
+        (box(0, 0, 301, 401), "vertical", (535, 401)),
+        (box(0, 0, 302, 402), "vertical", (536, 402)),
+        (box(0, 0, 3750, 5000), "vertical", (6667, 5000)),
+    ],
+)
+def test_the_canvas_of_a_vertical_crop_is_four_thirds_of_its_height(
+    crop, shape, canvas
+):
+    assert canvas_size(crop, shape) == canvas
+
+
+@pytest.mark.parametrize(
+    ("canvas", "large"),
+    [
+        ((3200, 2400), (1600, 1200)),
+        ((6667, 5000), (1600, 1200)),
+        ((1602, 1201), (1600, 1200)),
+        ((1601, 1200), (1600, 1200)),
+        ((1600, 1200), (1600, 1200)),
+        ((1599, 1199), (1599, 1199)),
+        ((800, 600), (800, 600)),
+        ((533, 400), (533, 400)),
+        ((400, 300), (400, 300)),
+    ],
+)
+def test_the_large_version_is_never_enlarged(canvas, large):
+    assert large_size(canvas) == large
+
+
+def valid_crop_sizes():
+    for height in range(300, 10_001):
+        for width in range((4 * height) // 3 - 2, (4 * height) // 3 + 3):
+            if 400 <= width <= 10_000 and abs(3 * width - 4 * height) <= 3:
+                yield width, height, "horizontal"
+    for width in range(300, 10_001):
+        for height in range((4 * width) // 3 - 2, (4 * width) // 3 + 3):
+            if 400 <= height <= 10_000 and abs(3 * height - 4 * width) <= 3:
+                yield width, height, "vertical"
+
+
+def test_every_valid_crop_stays_inside_the_ranges_the_photo_table_checks():
+    # Los CHECK de Photo admiten de 400 a 1600 de ancho y de 300 a 1200 de alto
+    count = 0
+    for width, height, shape in valid_crop_sizes():
+        crop = box(0, 0, width, height)
+        assert check_crop(crop, (10_000, 10_000)) == shape
+        large = large_size(canvas_size(crop, shape))
+        assert 400 <= large[0] <= 1600
+        assert 300 <= large[1] <= 1200
+        assert large[0] >= THUMB_SIZE[0]
+        assert large[1] >= THUMB_SIZE[1]
+        count += 1
+    assert count > 30_000
+
+
+# --- Orientación EXIF
+
+ORIENTATION_TAG = 0x0112
+SHORT, BYTE, ASCII, LONG = 3, 1, 2, 4
+
+
+def entry(byteorder, tag, kind, count, value):
+    return struct.pack(byteorder + "HHI", tag, kind, count) + value
+
+
+def orientation_entry(byteorder, number, kind=SHORT, count=1):
+    value = struct.pack(byteorder + "H", number) + b"\x00\x00"
+    return entry(byteorder, ORIENTATION_TAG, kind, count, value)
+
+
+def later_entry(byteorder):
+    return entry(byteorder, 0x0131, ASCII, 4, b"abc\x00")
+
+
+def exif_with(byteorder, *entries, gap=0):
+    head = b"II*\x00" if byteorder == "<" else b"MM\x00*"
+    offset = struct.pack(byteorder + "I", 8 + gap)
+    count = struct.pack(byteorder + "H", len(entries))
+    following = struct.pack(byteorder + "I", 0)
+    return head + offset + b"\x00" * gap + count + b"".join(entries) + following
+
+
+BYTE_ORDERS = pytest.mark.parametrize("byteorder", ["<", ">"])
+
+
+@BYTE_ORDERS
+@pytest.mark.parametrize("number", range(1, 9))
+def test_each_orientation_is_read_in_both_byte_orders(byteorder, number):
+    raw = exif_with(byteorder, orientation_entry(byteorder, number))
+
+    assert orientation_from_exif(raw) == number
+
+
+@BYTE_ORDERS
+def test_the_tag_is_found_among_other_tags(byteorder):
+    other = entry(byteorder, 0x010F, ASCII, 4, b"abc\x00")
+    raw = exif_with(
+        byteorder, other, orientation_entry(byteorder, 6), later_entry(byteorder)
+    )
+
+    assert orientation_from_exif(raw) == 6
+
+
+@BYTE_ORDERS
+def test_the_directory_can_start_after_a_gap(byteorder):
+    raw = exif_with(byteorder, orientation_entry(byteorder, 8), gap=4)
+
+    assert orientation_from_exif(raw) == 8
+
+
+@pytest.mark.parametrize("number", range(1, 9))
+def test_the_bytes_written_by_pillow_are_read_the_same(number):
+    exif = Image.Exif()
+    exif[ORIENTATION_TAG] = number
+    data = exif.tobytes()
+    assert data.startswith(b"Exif\x00\x00")
+
+    assert orientation_from_exif(data[6:]) == number
+
+
+@BYTE_ORDERS
+@pytest.mark.parametrize("number", [0, 9, 255, 65535])
+def test_a_value_outside_one_to_eight_means_no_orientation(byteorder, number):
+    raw = exif_with(byteorder, orientation_entry(byteorder, number))
+
+    assert orientation_from_exif(raw) == 1
+
+
+@BYTE_ORDERS
+@pytest.mark.parametrize("second", [6, 3])
+def test_a_repeated_tag_means_no_orientation(byteorder, second):
+    raw = exif_with(
+        byteorder,
+        orientation_entry(byteorder, 6),
+        orientation_entry(byteorder, second),
+    )
+
+    assert orientation_from_exif(raw) == 1
+
+
+@BYTE_ORDERS
+def test_without_the_tag_there_is_no_orientation(byteorder):
+    assert orientation_from_exif(exif_with(byteorder, later_entry(byteorder))) == 1
+    assert orientation_from_exif(exif_with(byteorder)) == 1
+
+
+@BYTE_ORDERS
+@pytest.mark.parametrize(("kind", "count"), [(BYTE, 1), (LONG, 1), (SHORT, 2)])
+def test_the_tag_must_be_one_short(byteorder, kind, count):
+    raw = exif_with(byteorder, orientation_entry(byteorder, 6, kind, count))
+
+    assert orientation_from_exif(raw) == 1
+
+
+@BYTE_ORDERS
+def test_a_truncated_entry_table_means_no_orientation(byteorder):
+    raw = exif_with(byteorder, orientation_entry(byteorder, 6), later_entry(byteorder))
+    table_end = 8 + 2 + 2 * 12
+
+    assert orientation_from_exif(raw) == 6
+    for cut in range(table_end):
+        assert orientation_from_exif(raw[:cut]) == 1
+
+
+@BYTE_ORDERS
+def test_the_pointer_to_the_next_directory_is_not_needed(byteorder):
+    raw = exif_with(byteorder, orientation_entry(byteorder, 6))
+
+    assert orientation_from_exif(raw[:-4]) == 6
+
+
+@BYTE_ORDERS
+def test_a_huge_entry_count_over_short_data_means_no_orientation(byteorder):
+    head = b"II*\x00" if byteorder == "<" else b"MM\x00*"
+    raw = (
+        head
+        + struct.pack(byteorder + "I", 8)
+        + struct.pack(byteorder + "H", 65535)
+        + orientation_entry(byteorder, 6)
+    )
+
+    assert orientation_from_exif(raw) == 1
+
+
+@pytest.mark.parametrize("offset", [0, 7, 0xFFFFFFFF, 1000])
+def test_a_directory_offset_outside_the_data_means_no_orientation(offset):
+    raw = bytearray(exif_with("<", orientation_entry("<", 6)))
+    raw[4:8] = struct.pack("<I", offset)
+
+    assert orientation_from_exif(bytes(raw)) == 1
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"",
+        b"II",
+        b"II*\x00",
+        b"XX*\x00\x08\x00\x00\x00\x00\x00",
+        b"II\x2b\x00\x08\x00\x00\x00\x00\x00",
+        b"MM*\x00\x00\x00\x00\x08\x00\x00",
+        b"\xff\xd8\xff\xe0JFIF",
+    ],
+)
+def test_a_wrong_header_means_no_orientation(raw):
+    assert orientation_from_exif(raw) == 1
+
+
+def test_the_exif_prefix_is_not_part_of_the_input():
+    raw = b"Exif\x00\x00" + exif_with("<", orientation_entry("<", 6))
+
+    assert orientation_from_exif(raw) == 1
+
+
+# --- Orientación sobre las coordenadas
+
+SOURCE_SIZES = [(6, 4), (3, 5)]
+
+
+def source_image(size):
+    image = Image.new("RGB", size)
+    for x in range(size[0]):
+        for y in range(size[1]):
+            image.putpixel((x, y), (x * 20 + 1, y * 30 + 2, x + y))
+    return image
+
+
+def upright_by_pillow(size, orientation):
+    image = source_image(size)
+    image.getexif()[ORIENTATION_TAG] = orientation
+    return ImageOps.exif_transpose(image)
+
+
+@pytest.mark.parametrize("size", SOURCE_SIZES)
+@pytest.mark.parametrize("orientation", range(1, 9))
+def test_the_oriented_size_is_the_one_pillow_gives(size, orientation):
+    expected = upright_by_pillow(size, orientation).size
+
+    assert oriented_size(size, orientation) == expected
+
+
+@pytest.mark.parametrize("orientation", [0, 9, -1])
+def test_an_orientation_outside_one_to_eight_is_a_programming_error(orientation):
+    with pytest.raises(ValueError):
+        oriented_size((6, 4), orientation)
+    with pytest.raises(ValueError):
+        transpose_name(orientation)
+    with pytest.raises(ValueError):
+        source_box(box(0, 0, 1, 1), orientation, (6, 4))
+
+
+def test_the_names_are_the_transpositions_of_pillow():
+    assert transpose_name(1) is None
+    assert {n: transpose_name(n) for n in range(2, 9)} == {
+        2: "FLIP_LEFT_RIGHT",
+        3: "ROTATE_180",
+        4: "FLIP_TOP_BOTTOM",
+        5: "TRANSPOSE",
+        6: "ROTATE_270",
+        7: "TRANSVERSE",
+        8: "ROTATE_90",
+    }
+
+
+def transposed(image, orientation):
+    name = transpose_name(orientation)
+    if name is None:
+        return image.copy()
+    return image.transpose(Image.Transpose[name])
+
+
+@pytest.mark.parametrize("size", SOURCE_SIZES)
+@pytest.mark.parametrize("orientation", range(1, 9))
+def test_the_transposition_gives_the_image_pillow_uprights(size, orientation):
+    expected = upright_by_pillow(size, orientation)
+
+    assert transposed(source_image(size), orientation).tobytes() == expected.tobytes()
+
+
+@pytest.mark.parametrize("size", SOURCE_SIZES)
+@pytest.mark.parametrize("orientation", range(1, 9))
+def test_every_box_of_the_oriented_image_maps_to_the_same_pixels(size, orientation):
+    source = source_image(size)
+    upright = upright_by_pillow(size, orientation)
+    width, height = upright.size
+
+    for left in range(width):
+        for top in range(height):
+            for box_width in range(1, width - left + 1):
+                for box_height in range(1, height - top + 1):
+                    oriented_box = box(left, top, box_width, box_height)
+                    original = source_box(oriented_box, orientation, size)
+                    cut = source.crop(
+                        (
+                            original.left,
+                            original.top,
+                            original.left + original.width,
+                            original.top + original.height,
+                        )
+                    )
+                    expected = upright.crop(
+                        (left, top, left + box_width, top + box_height)
+                    )
+
+                    assert transposed(cut, orientation).tobytes() == expected.tobytes()
+
+
+def test_an_upright_orientation_leaves_the_box_as_it_is():
+    assert source_box(box(1, 2, 3, 4), 1, (6, 6)) == box(1, 2, 3, 4)
+
+
+@pytest.mark.parametrize(
+    ("orientation", "expected"),
+    [
+        (2, box(6, 1, 3, 2)),
+        (3, box(6, 6, 3, 2)),
+        (4, box(1, 6, 3, 2)),
+        (5, box(1, 1, 2, 3)),
+        (6, box(1, 6, 2, 3)),
+        (7, box(6, 6, 2, 3)),
+        (8, box(6, 1, 2, 3)),
+    ],
+)
+def test_the_corner_of_the_oriented_image_maps_to_a_known_box(orientation, expected):
+    # Imagen orientada de 10 x 9 y un recorte de 3 x 2 en (1, 1)
+    size = (10, 9) if orientation < 5 else (9, 10)
+    assert source_box(box(1, 1, 3, 2), orientation, size) == expected
+
+
+# --- Parámetro de tamaño de la vista previa
+
+
+def test_the_preview_values_are_the_ones_of_the_spec():
+    assert PREVIEW_SIZES == (1024, 2048)
+    assert DEFAULT_PREVIEW_SIZE == 1024
+
+
+@pytest.mark.parametrize("values", [[], ()])
+def test_without_the_parameter_the_preview_is_1024(values):
+    assert parse_preview_size(values) == 1024
+
+
+@pytest.mark.parametrize(("value", "size"), [("1024", 1024), ("2048", 2048)])
+def test_the_two_allowed_values_are_read(value, size):
+    assert parse_preview_size([value]) == size
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "1536",
+        "0",
+        "-1024",
+        "4096",
+        "1024.0",
+        "01024",
+        "+1024",
+        " 1024",
+        "1024 ",
+        "1024\n",
+        "abc",
+        "",
+        chr(0xFF11) + "024",
+    ],
+)
+def test_any_other_value_is_rejected(value):
+    assert failure(parse_preview_size, [value]) == ("size", "size_invalid")
+
+
+@pytest.mark.parametrize(
+    "values", [["1024", "1024"], ["1024", "2048"], ["2048", "abc"], ["", ""]]
+)
+def test_a_repeated_parameter_is_rejected(values):
+    assert failure(parse_preview_size, values) == ("size", "size_invalid")
