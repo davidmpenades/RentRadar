@@ -1,3 +1,4 @@
+from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.cache import patch_cache_control
 from drf_spectacular.types import OpenApiTypes
@@ -22,10 +23,11 @@ from apps.photos.errors import (
 )
 from apps.photos.serializers import (
     PhotoErrorSerializer,
+    PhotoPreviewSerializer,
     PhotoSerializer,
     PhotoUploadSerializer,
 )
-from apps.photos.services import DecodeSlots, upload_photo
+from apps.photos.services import DecodeSlots, preview_photo, upload_photo
 from apps.photos.storage import photo_storage
 from apps.photos.upload import read_photo_form
 
@@ -47,6 +49,14 @@ ASSET_ID = OpenApiParameter(
     OpenApiTypes.STR,
     OpenApiParameter.PATH,
     description="Identificador público del bien: UUID en minúsculas con guiones.",
+)
+PREVIEW_SIZE = OpenApiParameter(
+    "size",
+    OpenApiTypes.INT,
+    OpenApiParameter.QUERY,
+    required=False,
+    enum=[1024, 2048],
+    description="Lado largo de la vista previa en píxeles; sin él, 1024.",
 )
 
 
@@ -128,5 +138,58 @@ class AssetPhotoListView(CsrfEnforcedMixin, APIView):
             raise translated
 
         response = Response(PhotoSerializer(photo).data, status=status.HTTP_201_CREATED)
+        patch_cache_control(response, no_store=True)
+        return response
+
+
+class AssetPhotoPreviewView(CsrfEnforcedMixin, APIView):
+    # El token se exige antes de autenticar y el cuerpo se lee con su propio lector
+    csrf_before_authentication = True
+    limits_request_body = True
+    authentication_classes = [SessionAfterCsrfAuthentication]
+    permission_classes = [IsAuthenticated]
+    parser_classes = []
+    http_method_names = ["post"]
+
+    @extend_schema(
+        operation_id="previewAssetPhoto",
+        tags=["photos"],
+        # La misma cookie de sesión que el resto; la clase propia no tiene esquema
+        auth=[{"cookieAuth": []}],
+        parameters=[ASSET_ID, CSRF_HEADER, PREVIEW_SIZE],
+        request={"multipart/form-data": PhotoPreviewSerializer},
+        responses={
+            (200, "image/jpeg"): OpenApiTypes.BINARY,
+            400: PhotoErrorSerializer,
+            401: ApiErrorSerializer,
+            403: ApiErrorSerializer,
+            404: ApiErrorSerializer,
+            413: ApiErrorSerializer,
+            429: ApiErrorSerializer,
+            500: ApiErrorSerializer,
+            503: ApiErrorSerializer,
+        },
+    )
+    def post(self, request, asset_id):
+        # DRF no conserva el boundary en content_type: el lector necesita la de Django
+        http_request = request._request
+        translated = None
+        try:
+            jpeg = preview_photo(
+                user_id=request.user.pk,
+                asset_ref=asset_id,
+                size_values=request.query_params.getlist("size"),
+                read_form=lambda: read_photo_form(http_request, field_names=()),
+                now=timezone.now(),
+                decode_slots=DECODE_SLOTS,
+            )
+        except DOMAIN_ERRORS as error:
+            translated = api_error_of(error)
+        # Se lanza fuera del except: el error de dominio no queda como contexto
+        if translated is not None:
+            raise translated
+
+        # Una HttpResponse y no una Response de DRF: aquí no se renderiza JSON
+        response = HttpResponse(jpeg, content_type="image/jpeg")
         patch_cache_control(response, no_store=True)
         return response

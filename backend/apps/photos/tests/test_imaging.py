@@ -14,6 +14,7 @@ from apps.photos.tests.images import (
     COLORS,
     EXIF_ORIENTATION,
     UNDO_ORIENTATION,
+    bmp_declaring,
     close_to,
     encode,
     heic_with_orientation,
@@ -668,3 +669,112 @@ def test_a_sixteen_bit_gray_is_scaled_to_eight_bits(value, expected):
     pixel = webp(process(data, CropBox(0, 0, 800, 600)).large).getpixel((400, 300))
 
     assert close_to(pixel, (expected,) * 3, 6)
+
+
+# --- identify con los formatos que admite la operación (T8a)
+
+PREVIEW_FORMATS = ("HEIF", "BMP", "TIFF")
+NOT_PREVIEWABLE = ("file", "file_preview_unsupported")
+TOO_LARGE = ("file", "image_too_large")
+IGNORE_BOMB_WARNING = pytest.mark.filterwarnings(
+    "ignore::PIL.Image.DecompressionBombWarning"
+)
+
+
+def identify_for_preview(data):
+    return identify(data, formats=PREVIEW_FORMATS)
+
+
+@pytest.mark.parametrize("image_format", ["JPEG", "PNG", "WEBP", "GIF"])
+def test_a_format_outside_the_ones_of_the_operation_is_not_supported_by_it(
+    image_format, decode_calls
+):
+    data = encode(quadrants((800, 600)), image_format)
+
+    assert failure(identify_for_preview, data) == NOT_PREVIEWABLE
+    assert decode_calls == []
+
+
+@pytest.mark.parametrize("name", ["bmp", "tiff", "heic"])
+def test_the_formats_of_the_operation_are_identified(name):
+    data = {
+        "bmp": lambda: encode(quadrants((800, 600)), "BMP"),
+        "tiff": lambda: encode(quadrants((800, 600)), "TIFF"),
+        "heic": lambda: fixture("orientation-1.heic"),
+    }[name]()
+
+    identified = identify_for_preview(data)
+
+    assert identified.format in PREVIEW_FORMATS
+
+
+def test_without_formats_the_operation_accepts_all_of_them():
+    for image_format in FORMATS:
+        data = encode(quadrants((800, 600)), image_format)
+
+        assert identify(data).format == image_format
+
+
+def test_what_is_not_an_image_is_a_format_error_and_not_a_preview_one():
+    assert failure(identify_for_preview, b"not an image") == (
+        "file",
+        "file_format_unsupported",
+    )
+
+
+def test_an_avif_is_a_format_error_and_not_a_preview_one():
+    assert failure(identify_for_preview, fixture("sample.avif")) == (
+        "file",
+        "file_format_unsupported",
+    )
+
+
+def test_the_format_is_decided_before_the_declared_size(decode_calls):
+    assert failure(identify_for_preview, png_declaring(10_001, 100)) == NOT_PREVIEWABLE
+    assert failure(identify, png_declaring(10_001, 100)) == TOO_LARGE
+    assert failure(identify_for_preview, bmp_declaring(10_001, 100)) == TOO_LARGE
+    assert decode_calls == []
+
+
+@IGNORE_BOMB_WARNING
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        (png_declaring(12_000, 9_000), NOT_PREVIEWABLE),
+        (png_declaring(20_000, 20_000), NOT_PREVIEWABLE),
+        (bmp_declaring(12_000, 9_000), TOO_LARGE),
+        (bmp_declaring(20_000, 20_000), TOO_LARGE),
+    ],
+    ids=["png 12000x9000", "png 20000x20000", "bmp 12000x9000", "bmp 20000x20000"],
+)
+def test_the_format_wins_over_the_bomb_check_of_pillow_too(
+    data, expected, decode_calls
+):
+    assert failure(identify_for_preview, data) == expected
+    assert decode_calls == []
+
+
+@IGNORE_BOMB_WARNING
+def test_without_formats_a_huge_png_is_still_too_large(decode_calls):
+    assert failure(identify, png_declaring(20_000, 20_000)) == TOO_LARGE
+    assert failure(identify, png_declaring(12_000, 9_000)) == TOO_LARGE
+    assert decode_calls == []
+
+
+@IGNORE_BOMB_WARNING
+def test_a_memory_error_in_the_second_opening_is_not_blamed_on_the_file(monkeypatch):
+    real_open = Image.open
+    calls = []
+
+    def open_then_fail(fp, mode="r", formats=None):
+        calls.append(tuple(formats))
+        if len(calls) == 2:
+            raise MemoryError
+        return real_open(fp, mode, formats)
+
+    monkeypatch.setattr(Image, "open", open_then_fail)
+
+    with pytest.raises(MemoryError):
+        identify_for_preview(bmp_declaring(20_000, 20_000))
+
+    assert calls[1] == PREVIEW_FORMATS

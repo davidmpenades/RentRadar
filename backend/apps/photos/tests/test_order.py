@@ -1,11 +1,12 @@
 import uuid
+from contextlib import ExitStack
 
 import pytest
 from PIL import Image
 
 from apps.photos.models import PhotoUploadWindow
 from apps.photos.tests.conftest import TOKEN, upload_file
-from apps.photos.tests.images import encode, png_declaring
+from apps.photos.tests.images import bmp_declaring, encode, png_declaring, quadrants
 
 pytestmark = pytest.mark.django_db
 
@@ -223,4 +224,239 @@ def test_nothing_is_stored_by_any_of_these_rejections(
     missing = post_photo(owner_client, str(uuid.uuid4()))
 
     assert (outside.status_code, missing.status_code) == (400, 404)
+    assert stored_names() == []
+
+
+# La vista previa (T8a): el mismo orden, sin el límite de 10 fotos ni el rectángulo,
+# y con el tamaño pedido en el lugar del rectángulo. Tras el lector:
+# file_format_unsupported, file_preview_unsupported, image_too_large, size_invalid,
+# service_busy y la descodificación.
+
+IGNORE_BOMB_WARNING = pytest.mark.filterwarnings(
+    "ignore::PIL.Image.DecompressionBombWarning"
+)
+UNSUPPORTED = fields_error("file", "file_preview_unsupported")
+TOO_LARGE = fields_error("file", "image_too_large")
+INVALID_SIZE = fields_error("size", "size_invalid")
+
+
+def hold(slots):
+    # Deja tomados los dos huecos, como dos descodificaciones en curso
+    stack = ExitStack()
+    for _ in range(2):
+        stack.enter_context(slots.reserve())
+    return stack
+
+
+def test_preview_the_body_cap_wins_over_csrf(owner_client, asset, storage_root):
+    response = owner_client.generic(
+        "POST",
+        f"/api/v1/assets/{ref(asset)}/photo-preview/",
+        data=bytes(15_745_025),
+        content_type="multipart/form-data; boundary=x",
+    )
+
+    assert_error(response, 413, {"code": "payload_too_large"})
+
+
+def test_preview_csrf_wins_over_authentication(
+    client_of, post_preview, asset, storage_root
+):
+    response = post_preview(client_of(), ref(asset), token=None)
+
+    assert_error(response, 403, {"code": "csrf_failed"})
+
+
+def test_preview_authentication_wins_over_a_malformed_id(
+    client_of, post_preview, storage_root
+):
+    response = post_preview(client_of(), "not-an-id")
+
+    assert_error(response, 401, {"code": "not_authenticated"})
+
+
+def test_preview_a_malformed_id_wins_over_the_permission_check(
+    stranger_client, post_preview, active_asset, storage_root
+):
+    response = post_preview(stranger_client, ref(active_asset).upper())
+
+    assert_error(response, 400, fields_error("asset", "asset_id_invalid"))
+
+
+def test_preview_the_permission_check_wins_over_the_hourly_limit(
+    stranger, stranger_client, post_preview, active_asset, storage_root, window_of
+):
+    window_of(30, user=stranger)
+
+    response = post_preview(stranger_client, ref(active_asset))
+
+    assert_error(response, 403, {"code": "forbidden"})
+    assert PhotoUploadWindow.objects.get(user=stranger).count == 30
+
+
+def test_preview_the_hourly_limit_wins_over_an_unreadable_body(
+    owner_client, asset, storage_root, window_of, clock
+):
+    window_of(30)
+
+    response = owner_client.post(
+        f"/api/v1/assets/{ref(asset)}/photo-preview/",
+        data="{}",
+        content_type="application/json",
+        headers={"X-CSRFToken": TOKEN},
+    )
+
+    assert response.status_code == 429
+
+
+def test_preview_an_unreadable_body_wins_over_the_field_errors(
+    owner_client, asset, storage_root
+):
+    response = owner_client.post(
+        f"/api/v1/assets/{ref(asset)}/photo-preview/",
+        data="{}",
+        content_type="application/json",
+        headers={"X-CSRFToken": TOKEN},
+    )
+
+    assert_error(response, 400, {"code": "invalid_request"})
+
+
+def test_preview_an_unknown_field_wins_over_a_format_without_preview(
+    owner_client, post_preview, asset, storage_root
+):
+    png = encode(quadrants((800, 600)), "PNG")
+
+    response = post_preview(
+        owner_client, ref(asset), {"owner": "1", "file": upload_file(png)}
+    )
+
+    assert_error(response, 400, fields_error("non_field", "field_unknown"))
+
+
+def test_preview_a_file_too_large_wins_over_its_format(
+    owner_client, post_preview, asset, storage_root
+):
+    response = post_preview(
+        owner_client, ref(asset), {"file": upload_file(bytes(15_728_641))}
+    )
+
+    assert_error(response, 400, fields_error("file", "file_too_large"))
+
+
+def test_preview_a_file_that_is_not_an_image_is_a_format_error_and_not_a_preview_one(
+    owner_client, post_preview, asset, storage_root
+):
+    response = post_preview(
+        owner_client, ref(asset), {"file": upload_file(b"not an image")}
+    )
+
+    assert_error(response, 400, fields_error("file", "file_format_unsupported"))
+
+
+# El formato manda sobre las dimensiones declaradas (spec, orden de las comprobaciones)
+
+FORMAT_BEFORE_DIMENSIONS = {
+    "a png of 12000 x 9000": (png_declaring(12_000, 9_000), UNSUPPORTED),
+    "a png of 20000 x 20000": (png_declaring(20_000, 20_000), UNSUPPORTED),
+    "a png with a side of 10001": (png_declaring(10_001, 100), UNSUPPORTED),
+    "a bmp of 12000 x 9000": (bmp_declaring(12_000, 9_000), TOO_LARGE),
+    "a bmp of 20000 x 20000": (bmp_declaring(20_000, 20_000), TOO_LARGE),
+    "a bmp with a side of 10001": (bmp_declaring(10_001, 100), TOO_LARGE),
+}
+
+
+@IGNORE_BOMB_WARNING
+@pytest.mark.parametrize("case", FORMAT_BEFORE_DIMENSIONS)
+def test_preview_the_format_wins_over_the_declared_size(
+    owner_client, post_preview, asset, storage_root, watch, case
+):
+    data, expected = FORMAT_BEFORE_DIMENSIONS[case]
+    renders = watch("apps.photos.services.render_preview")
+
+    response = post_preview(owner_client, ref(asset), {"file": upload_file(data)})
+
+    assert_error(response, 400, expected)
+    assert renders == []
+
+
+@IGNORE_BOMB_WARNING
+@pytest.mark.parametrize("case", ["a bmp of 12000 x 9000", "a bmp of 20000 x 20000"])
+def test_preview_the_declared_size_wins_over_the_size_asked(
+    owner_client, post_preview, asset, storage_root, case
+):
+    data, _ = FORMAT_BEFORE_DIMENSIONS[case]
+
+    response = post_preview(
+        owner_client, ref(asset), {"file": upload_file(data)}, size=1536
+    )
+
+    assert_error(response, 400, TOO_LARGE)
+
+
+def test_preview_a_format_without_preview_wins_over_the_size_asked(
+    owner_client, post_preview, asset, storage_root
+):
+    png = encode(quadrants((800, 600)), "PNG")
+
+    response = post_preview(
+        owner_client, ref(asset), {"file": upload_file(png)}, size=1536
+    )
+
+    assert_error(response, 400, UNSUPPORTED)
+
+
+def test_preview_the_size_asked_wins_over_a_busy_service(
+    owner_client, post_preview, asset, storage_root, decode_slots
+):
+    slots = decode_slots(2)
+
+    with hold(slots):
+        response = post_preview(owner_client, ref(asset), size=1536)
+
+    assert_error(response, 400, INVALID_SIZE)
+
+
+def test_preview_a_busy_service_wins_over_a_file_that_would_not_decode(
+    owner_client, post_preview, asset, storage_root, decode_slots, bmp
+):
+    slots = decode_slots(2)
+    truncated = bmp[: len(bmp) // 2]
+
+    with hold(slots):
+        response = post_preview(
+            owner_client, ref(asset), {"file": upload_file(truncated)}
+        )
+
+    assert_error(response, 503, {"code": "service_busy"})
+
+
+# La subida no cambia
+
+
+@IGNORE_BOMB_WARNING
+def test_the_upload_of_a_png_of_20000_x_20000_is_still_too_large(
+    owner_client, post_photo, asset, storage_root
+):
+    response = post_photo(
+        owner_client, ref(asset), {"file": upload_file(png_declaring(20_000, 20_000))}
+    )
+
+    assert_error(response, 400, TOO_LARGE)
+
+
+def test_preview_nothing_is_stored_by_any_of_these_rejections(
+    owner_client, post_preview, asset, storage_root, stored_names
+):
+    png = encode(quadrants((800, 600)), "PNG")
+
+    unsupported = post_preview(owner_client, ref(asset), {"file": upload_file(png)})
+    invalid_size = post_preview(owner_client, ref(asset), size=1536)
+    missing = post_preview(owner_client, str(uuid.uuid4()))
+
+    assert (unsupported.status_code, invalid_size.status_code, missing.status_code) == (
+        400,
+        400,
+        404,
+    )
     assert stored_names() == []

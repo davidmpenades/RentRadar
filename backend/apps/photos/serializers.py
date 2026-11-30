@@ -24,3 +24,7 @@ class PhotoUploadSerializer(serializers.Serializer):
     crop_top = serializers.IntegerField(min_value=0)
     crop_width = serializers.IntegerField(min_value=0)
     crop_height = serializers.IntegerField(min_value=0)
+
+
+class PhotoPreviewSerializer(serializers.Serializer):
+    file = serializers.FileField()

@@ -27,6 +27,12 @@ def png_declaring(width, height):
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", b"\x00")
 
 
+def bmp_declaring(width, height):
+    # Cabecera de 54 bytes y ningún píxel: a Pillow le basta para leer el tamaño
+    info = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, 0, 2835, 2835, 0, 0)
+    return b"BM" + struct.pack("<IHHI", 54, 0, 0, 54) + info
+
+
 def gif_with_frame(screen, frame, offset=(0, 0)):
     data = _lzw_of_zeros(frame[0] * frame[1])
     blocks = b"".join(

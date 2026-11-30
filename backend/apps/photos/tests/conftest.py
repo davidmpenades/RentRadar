@@ -1,6 +1,7 @@
 import importlib
 import secrets
 from datetime import timedelta
+from urllib.parse import urlencode
 
 import pytest
 from django.core.files.storage import FileSystemStorage
@@ -14,7 +15,7 @@ from apps.assets.services import create_asset
 from apps.assets.tests.conftest import NOW
 from apps.categories.models import Category
 from apps.photos.models import Photo, PhotoUploadWindow
-from apps.photos.tests.images import encode
+from apps.photos.tests.images import encode, quadrants
 from apps.users.models import User
 
 
@@ -260,3 +261,34 @@ def window_of(owner):
         )[0]
 
     return set_up
+
+
+# Fixtures de la vista previa (T8a)
+
+
+@pytest.fixture
+def bmp():
+    # Más de 2,5 MiB y con el lado largo por encima de 1024 px
+    return encode(quadrants((1200, 900)), "BMP")
+
+
+@pytest.fixture
+def post_preview(bmp):
+    # size: None sin parámetro, un valor o una lista (parámetro repetido)
+    def post(client, asset_ref, fields=None, *, size=None, token=TOKEN, **extra):
+        data = {"file": SimpleUploadedFile(SENTINEL_NAME, bmp, "image/bmp")}
+        for name, value in (fields or {}).items():
+            if value is None:
+                data.pop(name, None)
+            else:
+                data[name] = value
+        query = "" if size is None else "?" + urlencode({"size": size}, doseq=True)
+        headers = {} if token is None else {"X-CSRFToken": token}
+        return client.post(
+            f"/api/v1/assets/{asset_ref}/photo-preview/{query}",
+            data=data,
+            headers=headers,
+            **extra,
+        )
+
+    return post

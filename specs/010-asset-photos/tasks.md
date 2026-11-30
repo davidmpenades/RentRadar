@@ -157,7 +157,7 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
   - Hecho cuando: pytest, `ruff`, el control de desfase del contrato y `npm run api:check` pasan, y las mutaciones están anotadas en validation.md.
   - Commit: `feat(photos): add photo upload endpoint`.
 
-- [ ] **T8a. Vista previa de punta a punta, con su contrato.**
+- [x] **T8a. Vista previa de punta a punta, con su contrato.**
   - Objetivo: previsualizar HEIC, BMP y TIFF sin guardar nada.
   - RF: RF-11, y RF-2, RF-4, RF-12 y RF-14 en lo que toca a la vista previa.
   - Ficheros: `backend/apps/photos/imaging.py` (`render_preview`), `services.py` (`preview_photo`), `serializers.py`, `views.py` y `urls.py`; `backend/apps/core/tests/test_csrf_guard.py` (recorrido); `backend/openapi.json` y `frontend/src/api/schema.gen.ts`; y en `backend/apps/photos/tests/`: `test_preview_api.py`, `test_permissions_api.py`, `test_order.py`, `test_failures.py`, `test_contract.py` y `conftest.py` (se amplía).

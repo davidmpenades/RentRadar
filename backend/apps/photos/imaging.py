@@ -19,12 +19,15 @@ from apps.photos.rules import (
 )
 
 ALLOWED_FORMATS = ["JPEG", "PNG", "WEBP", "GIF", "HEIF", "BMP", "TIFF"]
+# Los formatos que el navegador no muestra y tienen vista previa
+PREVIEW_FORMATS = ("HEIF", "BMP", "TIFF")
 WHITE = (255, 255, 255)
 EXIF_PREFIX = b"Exif\x00\x00"
 ALPHA_MODES = ("RGBA", "LA", "PA", "RGBa", "La")
 SIXTEEN_BIT_MODES = ("I;16", "I;16L", "I;16B", "I;16N", "I")
 LARGE_QUALITY = 80
 THUMBNAIL_QUALITY = 75
+PREVIEW_QUALITY = 85
 
 
 @dataclass
@@ -46,11 +49,16 @@ class RenderedPhoto:
     height: int
 
 
-def identify(data: bytes) -> IdentifiedImage:
+def identify(data: bytes, *, formats: tuple[str, ...] | None = None) -> IdentifiedImage:
     image, code = _open(data)
+    if image is None and code == "image_too_large" and formats is not None:
+        image, code = _reopen_with(data, formats)
     if image is None:
         raise PhotoInputError("file", code)
     name = "JPEG" if image.format == "MPO" else image.format
+    # El formato manda sobre el tamaño declarado
+    if formats is not None and name not in formats:
+        raise PhotoInputError("file", "file_preview_unsupported")
     if name == "HEIF":
         check_heif_container(data)
     check_declared_size(image.size)
@@ -64,10 +72,20 @@ def identify(data: bytes) -> IdentifiedImage:
     )
 
 
-def _open(data: bytes):
+def _reopen_with(data: bytes, formats: tuple[str, ...]):
+    # Pillow rechaza una bomba antes de decir qué formato es. Con solo los formatos de
+    # la operación, otra bomba es un formato admitido y un fichero que no se reconoce,
+    # uno que no lo es
+    image, code = _open(data, list(formats))
+    if code == "file_format_unsupported":
+        code = "file_preview_unsupported"
+    return image, code
+
+
+def _open(data: bytes, formats: list[str] = ALLOWED_FORMATS):
     # Los errores se lanzan fuera del except: no arrastran nada del descodificador
     try:
-        return Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS), None
+        return Image.open(io.BytesIO(data), formats=formats), None
     except MemoryError:
         raise
     except Image.DecompressionBombError:
@@ -123,6 +141,27 @@ def render_photo(
     )
 
 
+def render_preview(identified: IdentifiedImage, long_side: int) -> bytes:
+    # HEIF, BMP y TIFF llegan con orientación 1: no hay nada que girar
+    image = identified.image
+    _decode(image, identified.size)
+    flat = _flatten_to_srgb(image, image.info.get("icc_profile"))
+    image.close()
+    target = _reduced(flat.size, long_side)
+    if target != flat.size:
+        flat = flat.resize(target, Image.Resampling.LANCZOS, reducing_gap=3.0)
+    return _jpeg(flat)
+
+
+def _reduced(size: tuple[int, int], long_side: int) -> tuple[int, int]:
+    # Sin agrandar: una imagen que ya cabe se queda como está
+    width, height = size
+    if max(width, height) <= long_side:
+        return size
+    scale = long_side / max(width, height)
+    return max(1, round(width * scale)), max(1, round(height * scale))
+
+
 def _decode(image: Image.Image, declared: tuple[int, int]) -> None:
     failed = False
     try:
@@ -176,6 +215,21 @@ def _on_canvas(image: Image.Image, crop: CropBox, shape: CropShape) -> Image.Ima
     canvas = Image.new("RGB", size, WHITE)
     canvas.paste(image, ((size[0] - image.width) // 2, 0))
     return canvas
+
+
+def _jpeg(image: Image.Image) -> bytes:
+    # Una imagen nueva, sin info: ni exif ni perfil ni comentarios del original
+    clean = Image.frombytes("RGB", image.size, image.tobytes())
+    buffer = io.BytesIO()
+    clean.save(
+        buffer,
+        "JPEG",
+        quality=PREVIEW_QUALITY,
+        subsampling="4:2:0",
+        progressive=False,
+        optimize=False,
+    )
+    return buffer.getvalue()
 
 
 def _webp(image: Image.Image, quality: int) -> bytes:

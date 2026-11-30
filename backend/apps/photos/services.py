@@ -17,11 +17,12 @@ from apps.photos.errors import (
     ServiceBusy,
     UploadWindowExceeded,
 )
-from apps.photos.imaging import identify, render_photo
+from apps.photos.imaging import PREVIEW_FORMATS, identify, render_photo, render_preview
 from apps.photos.models import Photo, PhotoUploadWindow
 from apps.photos.rules import (
     check_crop,
     parse_crop_fields,
+    parse_preview_size,
     parse_public_id,
     window_decision,
 )
@@ -89,6 +90,31 @@ def upload_photo(*, user_id, asset_ref, read_form, now, storage, decode_slots):
         return _save_photo(
             asset_id=access.asset_id, rendered=rendered, storage=storage, now=now
         )
+    finally:
+        form.file.close()
+
+
+def preview_photo(*, user_id, asset_ref, size_values, read_form, now, decode_slots):
+    public_id = parse_public_id(asset_ref)
+    if public_id is None:
+        raise PhotoInputError("asset", "asset_id_invalid")
+    access = asset_access(public_id=public_id, user_id=user_id)
+    if access.level is AccessLevel.NOT_VISIBLE:
+        raise AssetNotVisible
+    if access.level is not AccessLevel.OWNER:
+        raise NotTheOwner
+    # Nivel superior y antes de leer nada: la vista previa también cuenta
+    count_upload(user_id=user_id, now=now)
+
+    form = read_form()
+    try:
+        identified = _guarded(identify, form.file.getvalue(), formats=PREVIEW_FORMATS)
+        try:
+            long_side = parse_preview_size(size_values)
+            with decode_slots.reserve():
+                return _guarded(render_preview, identified, long_side)
+        finally:
+            identified.image.close()
     finally:
         form.file.close()
 

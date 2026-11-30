@@ -7,6 +7,7 @@ from django.urls import URLResolver, get_resolver
 from apps.photos.tests.conftest import TOKEN
 
 PATH = "/api/v1/assets/{asset_id}/photos/"
+PREVIEW_PATH = "/api/v1/assets/{asset_id}/photo-preview/"
 FORM_FIELDS = {"file", "crop_left", "crop_top", "crop_width", "crop_height"}
 ERROR_STATUSES = {"400", "401", "403", "404", "409", "413", "429", "500", "503"}
 
@@ -155,7 +156,10 @@ def test_no_media_route_is_mounted():
 
 
 def test_the_walk_finds_the_photo_views():
-    assert [cls.__name__ for cls in photo_views()] == ["AssetPhotoListView"]
+    assert sorted(cls.__name__ for cls in photo_views()) == [
+        "AssetPhotoListView",
+        "AssetPhotoPreviewView",
+    ]
 
 
 def test_every_photo_view_limits_the_request_body():
@@ -169,6 +173,88 @@ def test_the_upload_view_answers_413_to_a_body_over_the_cap(
     response = owner_client.generic(
         "POST",
         f"/api/v1/assets/{asset.public_id}/photos/",
+        data=bytes(15_745_025),
+        content_type="multipart/form-data; boundary=x",
+        headers={"X-CSRFToken": TOKEN},
+    )
+
+    assert response.status_code == 413
+    assert response.json() == {"code": "payload_too_large"}
+
+
+# La vista previa (T8a)
+
+PREVIEW_ERROR_STATUSES = {"400", "401", "403", "404", "413", "429", "500", "503"}
+
+
+def test_the_preview_path_has_only_a_post(spec):
+    assert set(spec["paths"][PREVIEW_PATH]) == {"post"}
+
+
+def test_the_preview_operation_id_and_the_tag(spec):
+    operation = spec["paths"][PREVIEW_PATH]["post"]
+
+    assert operation["operationId"] == "previewAssetPhoto"
+    assert operation["tags"] == ["photos"]
+
+
+def test_the_preview_parameters_are_the_asset_the_csrf_header_and_the_size(spec):
+    parameters = {
+        p["name"]: p for p in spec["paths"][PREVIEW_PATH]["post"]["parameters"]
+    }
+
+    assert set(parameters) == {"asset_id", "X-CSRFToken", "size"}
+    assert parameters["asset_id"]["in"] == "path"
+    assert parameters["asset_id"]["required"] is True
+    assert parameters["X-CSRFToken"]["in"] == "header"
+    assert parameters["X-CSRFToken"]["required"] is True
+    assert parameters["size"]["in"] == "query"
+    assert parameters["size"].get("required", False) is False
+    assert parameters["size"]["schema"]["type"] == "integer"
+    assert parameters["size"]["schema"]["enum"] == [1024, 2048]
+
+
+def test_the_preview_body_is_a_multipart_form_with_only_the_file(spec):
+    body = spec["paths"][PREVIEW_PATH]["post"]["requestBody"]
+
+    assert body["required"] is True
+    assert set(body["content"]) == {"multipart/form-data"}
+    schema = resolve(spec, body["content"]["multipart/form-data"]["schema"])
+    assert set(schema["properties"]) == {"file"}
+    assert schema["required"] == ["file"]
+    assert schema["properties"]["file"]["format"] == "binary"
+
+
+def test_the_preview_200_is_a_binary_jpeg_and_nothing_else(spec):
+    response = spec["paths"][PREVIEW_PATH]["post"]["responses"]["200"]
+
+    assert set(response["content"]) == {"image/jpeg"}
+    schema = response["content"]["image/jpeg"]["schema"]
+    assert schema == {"type": "string", "format": "binary"}
+
+
+def test_every_preview_error_status_is_documented_with_a_code(spec):
+    responses = spec["paths"][PREVIEW_PATH]["post"]["responses"]
+
+    assert set(responses) == PREVIEW_ERROR_STATUSES | {"200"}
+    assert "409" not in responses
+    for status in PREVIEW_ERROR_STATUSES:
+        schema = resolve(
+            spec, responses[status]["content"]["application/json"]["schema"]
+        )
+        assert "code" in schema["properties"]
+
+
+def test_the_preview_cookie_session_security_is_declared(spec):
+    assert spec["paths"][PREVIEW_PATH]["post"]["security"] == [{"cookieAuth": []}]
+
+
+def test_the_preview_view_answers_413_to_a_body_over_the_cap(
+    owner_client, asset, storage_root
+):
+    response = owner_client.generic(
+        "POST",
+        f"/api/v1/assets/{asset.public_id}/photo-preview/",
         data=bytes(15_745_025),
         content_type="multipart/form-data; boundary=x",
         headers={"X-CSRFToken": TOKEN},

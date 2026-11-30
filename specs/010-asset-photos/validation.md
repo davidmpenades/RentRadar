@@ -1,8 +1,8 @@
 # Validación 010 — Fotos de los bienes
-Estado: en curso (T1 a T7a hechas; T7b en este commit)
+Estado: en curso (T1 a T7b hechas; T8a en este commit)
 Spec: specs/010-asset-photos/spec.md · Plan: specs/010-asset-photos/plan.md · Tareas: specs/010-asset-photos/tasks.md
 
-Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4), las reglas puras (T5) el procesado de imagen (T6), la lectura del formulario en memoria (T7a) y la subida de punta a punta (T7b). Quedan para las tareas siguientes: las pruebas de mecanismo (T8 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
+Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4), las reglas puras (T5) el procesado de imagen (T6), la lectura del formulario en memoria (T7a), la subida de punta a punta (T7b) y la vista previa (T8a). Quedan para las tareas siguientes: las pruebas de mecanismo (T8b y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
 
 ## T1. Plataforma de imagen
 
@@ -490,3 +490,67 @@ Cada mutación se hizo sobre el fichero real, con una copia fuera del repositori
 ### Sin cubrir
 - Dos procesos reales, `Content-Length` que miente y gunicorn: sin cubrir, como en la 009.
 - Memoria y tiempo de una subida de 40 MP: se miden en la T10.
+
+## T8a. Vista previa de punta a punta
+
+### Qué entra
+- `photos/imaging.py`: `PREVIEW_FORMATS` (HEIF, BMP y TIFF); `identify(data, *, formats=None)`, que sin `formats` queda como estaba; `_reopen_with` (la segunda apertura); `render_preview(identified, long_side)`, con `_reduced` y `_jpeg`.
+- `photos/services.py`: `preview_photo`, con el orden de plan.md: identificador, `asset_access`, `count_upload` en el nivel superior, lector, `identify` con los formatos de la vista previa y fuera del hueco, `parse_preview_size`, y `reserve()` solo alrededor de `render_preview`. Reutiliza `_guarded`.
+- `photos/serializers.py` (`PhotoPreviewSerializer`, solo `file`), `views.py` (`AssetPhotoPreviewView`, con el `DECODE_SLOTS` de la subida y sus funciones de errores) y `urls.py` (`photo-preview/`).
+- Respuesta: `HttpResponse` de Django con `image/jpeg` y `Cache-Control: no-store`; `X-Content-Type-Options: nosniff` lo pone Django. JPEG de calidad 85, 4:2:0, sin progresivo ni optimizado, desde una imagen nueva sin `info`.
+- Tests: `test_preview_api.py` (nuevo) y ampliaciones de `test_permissions_api.py`, `test_order.py`, `test_failures.py`, `test_contract.py`, `test_imaging.py` y `apps/core/tests/test_csrf_guard.py`.
+- Resultado: `apps/photos`, 1015 pasados; suite completa, 3779 pasados y 2 omitidos; `ruff check`, `ruff format --check` y `manage.py check` sin incidencias.
+- Primera ejecución sin implementar: 124 fallos (123 tests nuevos y el recorrido de vistas, que cambia a propósito) y 914 pasados. Tres tests nuevos pasaban sin implementar porque fijan que la subida no cambia (la subida de un PNG de 20 000 × 20 000 y `identify` sin `formats`, dos veces). Cinco tests de rechazos pasaban por casualidad (aceptaban cualquier 400, 401, 403 o 404 y la ruta ausente da 404) y se endurecieron para exigir el estado exacto y `no-store`.
+- Contrato: `openapi.json` y `schema.gen.ts` no se tocan en esta sección; se regeneran con el visto bueno del diff.
+
+### Excepciones a la lista de ficheros de tasks.md
+- `photos/tests/test_imaging.py`: los tests del parámetro `formats` de `identify` y de la bomba de Pillow (17 casos).
+- `photos/tests/images.py`: la función `bmp_declaring`, un BMP de 54 bytes que declara un tamaño, como `png_declaring`; la usan `test_imaging.py` y `test_order.py`.
+- `photos/tests/conftest.py`: los fixtures `bmp` y `post_preview`. La T8a ya lo nombra, pero se anota igual: es la misma excepción de la T4 y la T7b («un módulo por capa»).
+
+### Decisiones
+- **Formato antes que dimensiones.** `spec.md:132` pone «formato» antes de «peso y dimensiones declaradas» y la vista previa sigue ese orden; `file_preview_unsupported` es un error de formato. Orden tras el lector: `file_format_unsupported`, `file_preview_unsupported`, `image_too_large`, `size_invalid`, `service_busy` y la descodificación. `identify` recibe los formatos de la operación y lanza `file_preview_unsupported` justo después de detectar el formato y antes de comprobar el tamaño, sin descodificar.
+- **Segunda apertura en el caso de la bomba.** Pillow comprueba la bomba dentro de `Image.open` (`PIL/Image.py`, `_open_core` llama a `_decompression_bomb_check`) y lanza con más de 178 956 970 píxeles antes de poder decir qué formato es. Con `formats`, `identify` vuelve a abrir solo con los formatos de la operación: si salta otra vez, el formato es admitido y el error es `image_too_large`; si Pillow no lo reconoce, es `file_preview_unsupported`. Solo se vuelve a leer la cabecera: no se descodifica nada ni se toca `MAX_IMAGE_PIXELS`. La subida no cambia (sin `formats` no hay segunda apertura). Casos fijados: PNG y BMP de 12 000 × 9 000 y de 20 000 × 20 000; un `MemoryError` en la segunda apertura sale tal cual.
+- **Sin orientación.** `render_preview` no orienta: HEIF, BMP y TIFF llegan con orientación 1 (HEIF y TIFF los endereza la biblioteca; BMP no tiene EXIF), y los demás formatos se rechazan antes. Lo fijan los ocho `orientation-N.heic` y un TIFF y un HEIC con orientación 6. plan.md se alineó en el mismo sentido.
+- **`HttpResponse`.** La vista previa devuelve una `HttpResponse` de Django y no una `Response` de DRF: el negociador del proyecto devuelve siempre JSON y una `Response` lo renderizaría. Los errores siguen saliendo como JSON por el manejador.
+- **Tamaño.** El cálculo de la reducción es `_reduced`, una función privada de `imaging.py`: `rules.py` no está en la lista de la T8a. No se agranda y redondea a entero con un mínimo de 1.
+- **Parámetro `size`.** Se lee con `request.query_params.getlist("size")` y `parse_preview_size` decide; el contrato lo publica como entero opcional con `enum` de 1024 y 2048, y cualquier otro valor da 400 `size_invalid`.
+- **Preámbulo repetido.** `preview_photo` repite los pasos de identificador, acceso y contador de `upload_photo`: es la segunda vez. El borrado (T8b) será la tercera y es el momento de extraerlo.
+
+### Los dos tests corregidos tras implementar
+Al pasar a verde fallaron dos tests propios, y los dos eran errores del test, no del código. Se cambiaron solo esos dos.
+- `test_the_jpeg_comes_out_upright_and_without_metadata[TIFF]`: el TIFF de entrada lleva un perfil Display P3 (para que el control de APP2 tenga mordiente) y la vista previa convierte a sRGB, como dice plan.md:338. El rojo (230, 30, 30) de P3 sale (252, 0, 0) en sRGB, y el test esperaba los colores sin convertir: contradecía plan.md:338 y su propia entrada. Ahora la esperada es `COLORS` convertida de Display P3 a sRGB con `ImageCms`, con la misma tolerancia.
+- `test_the_preview_parameters_are_the_asset_the_csrf_header_and_the_size`: esperaba `required: false` en el parámetro `size`, pero drf-spectacular no escribe `required` en un parámetro opcional, porque OpenAPI lo da por falso. Ahora comprueba `parameters["size"].get("required", False) is False`.
+
+### Cómo se comprueban el color y la orientación
+- **Color:** contra una conversión explícita con `ImageCms` (`p3_to_srgb` en `test_preview_api.py`): el test vigila que se convierta, no cómo convierte LittleCMS. Solo el TIFF lleva perfil; HEIC y BMP se comparan sin convertir.
+- **Orientación:** los ocho `orientation-N.heic` se comprueban contra una tabla escrita a mano (`DISPLAYED_CORNERS`: qué cuadrante de `COLORS` queda en cada esquina tras aplicar cada orientación EXIF) y contra los tamaños esperados (64 × 48 de la 1 a la 4 y 48 × 64 de la 5 a la 8), y no contra lo que Pillow saca del mismo fichero. El HEIC y el TIFF con orientación 6 se construyen girando los cuadrantes y se comparan con `COLORS`.
+
+### Pruebas de mutación
+Cada mutación se hizo sobre el fichero real, con una copia fuera del repositorio, y se restauró desde esa copia con el mismo sha256. Tras cada una se ejecutó `pytest -q apps/photos` completo (1015 tests).
+- `services.py`, original y restaurado, las cinco veces: `6fdcea13d3c103479067e93532e30a068399ce64669e6293731b386864f49ce8`.
+- `imaging.py`, original y restaurado, las cuatro veces: `3c0b7a1c1f405738ab3a8365c598a99e04f291102cf50b64aaf40a8e1f9a154b`.
+
+| Mutación | Mutado (sha256) | Fallos |
+|---|---|---|
+| P1. Abrir la vista previa a otro usuario: quitar la comprobación del propietario | `8aecf7d34c5f143f12ac9821f40f6bde99b1b4845849b09349aa4cefa337c6c4` | 6: el 403 de quien ve el bien (también staff y superusuario), el propietario que sale de la sesión, el rechazo que no lee ni cuenta y el permiso antes del límite horario |
+| P2. Guardar el fichero: `preview_photo` escribe los bytes en el almacenamiento | `e582ed209dec537c0fbed8b9ddb393fd9be26259b41f0fc039ecedc1ca345c1a` | 12: nada en el almacenamiento tras una vista previa correcta, tras un formato sin vista previa, tras un fallo, tras un fichero cortado y tras el 503, y los rechazos |
+| P3. Conservar los metadatos: el JPEG sale con el EXIF y el perfil del original | `0787e82b9434bf6288cc90cee028c2e8ca83c3f0d8d7c5fc268e1fdf4dafa916` | 2: HEIC (EXIF) y TIFF (perfil y EXIF); el BMP no lleva metadatos |
+| P4. La vista previa deja de contar en la ventana: quitar `count_upload` | `4fac97df9ae8473550d8559c5245986116479fce35ccb253b3ad0e2747e56683` | 6: cuenta como subida (también la rechazada), la 31, el límite horario antes del cuerpo ilegible, el servicio dentro de otra transacción y el 503 que cuenta |
+| P5. Quitar el guardián de descodificaciones en la vista previa | `6227416c6726120da95603dbe0f3a94aaddbcdae978e0086d9ecc1591f053261` | 3: el 503 con dos descodificaciones en curso, el 503 antes que un fichero que no descodifica y que solo `render_preview` va dentro del hueco |
+| P6. Comprobar el límite horario después de leer el formulario | `55b4164e4a32588b1010fbe25c2268fe48a9a0d519b99f99556d2ca1f109f4f7` | 3: la 31 sin leer el formulario, el límite horario antes del cuerpo ilegible y el servicio dentro de otra transacción |
+| P7. Quitar la comprobación de formato (`file_preview_unsupported`) | `e27d3aeab0b50a04edb6a4ae5e09cc746ad29cddadaf72dddd7c92ab3576896b` | 16: JPEG, PNG, WebP y GIF sin vista previa, los que cuentan y no guardan, y los de `identify` |
+| P8. Dimensiones antes que el formato en la vista previa | `a01c65889b70794417af830f6ff5fa4a47cbc4ee89d8721c1b96669f1c627146` | 4: el PNG de 12 000 × 9 000 y el de lado 10 001, en `test_order.py` y `test_imaging.py` |
+| P9. Quitar la segunda apertura en el caso de la bomba | `75f67677df4b0e24b9a87a6c6d4e94401b3a68105d7414775d11d2008d05cca0` | 3: el PNG de 20 000 × 20 000 (API y `identify`) y el `MemoryError` de la segunda apertura; el BMP de ese tamaño sigue dando `image_too_large` |
+
+- Ninguna mutación sobrevivió.
+
+### Hallazgos
+- **T2, prueba de plataforma:** `test_heif_platform.py:62-69` compara los `orientation-N.heic` con `ImageOps.exif_transpose` del `orientation-1.heic`, es decir con una referencia de Pillow. Es una prueba de plataforma y no se cambia. La T6 (`test_imaging.py`) no compara esos ficheros con Pillow: comprueba la orientación expuesta y usa ficheros fabricados al vuelo contra `COLORS`.
+- **T10, memoria de la vista previa:** `render_preview` descodifica la imagen entera, la pasa a sRGB y la aplana antes de reducirla, así que el pico de una imagen de 40 MP es el de la imagen completa más la copia. La medición del peor caso (HEIC, TIFF y BMP de 40 MP) es de la T10.
+- **Aviso de Pillow:** entre unos 89 y 179 millones de píxeles Pillow avisa (`DecompressionBombWarning`) antes de que se rechace por tamaño; los tests de 12 000 × 9 000 lo silencian con un filtro. Es lo anotado en la T6.
+
+### Sin cubrir
+- `Accept: image/jpeg`: con el negociador del proyecto no debería dar 406, pero no hay test.
+- Vista previa de un HEIC real de móvil y de un TIFF de varias páginas: se verá en la prueba de punta a punta de la T10.
+- Tiempo y memoria de una vista previa de 40 MP: T10.
