@@ -311,7 +311,7 @@ Requiere visto bueno del usuario (T7 y T8): rutas nuevas, códigos nuevos, `open
 
 ### Orientación y recorte (`rules.py` e `imaging.py`)
 - `orientation_from_exif(raw: bytes) -> int` es un lector propio y puro del primer directorio TIFF:
-  - entrada: los bytes EXIF de `info["exif"]` sin el prefijo `Exif\0\0` en JPEG, WebP y PNG, o el propio fichero en TIFF;
+  - entrada: los bytes EXIF de `info["exif"]` sin el prefijo `Exif\0\0` en JPEG, WebP y PNG; en TIFF la orientación es 1, como en HEIF, porque Pillow 13 informa el tamaño ya orientado al abrir y endereza los píxeles al descodificar (`TiffImagePlugin`, `_setup` y `load_end`); lo fija un test de imaging;
   - devuelve 1 si no hay orientación, si el valor no está entre 1 y 8, si la etiqueta 0x0112 aparece más de una vez o si la estructura está mal formada;
   - HEIF: 1, porque manda el contenedor y libheif lo aplica al descodificar (lo fija T2); GIF y BMP: 1;
   - no se usa `getexif()`: en PNG puede descodificar la imagen y además lee la orientación del XMP.
