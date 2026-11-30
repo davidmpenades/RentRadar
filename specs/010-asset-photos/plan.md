@@ -51,7 +51,7 @@ Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por
   1. Peso antes que formato.
   2. Conservar los primeros KiB para identificar el formato aunque el fichero se pase de peso. No sirve para TIFF, cuyo directorio de imagen puede ir al final del fichero.
 - En los dos casos es un error de entrada del campo `file`; solo cambia el código.
-- Recomendación: 1. Aceptado por el responsable el 27-11 (opción 1). Se aplica en T7.
+- Recomendación: 1. Aceptado por el responsable el 27-11 (opción 1). Se aplica en T7a y T7b.
 
 **(g) RF-4, criterio «un fichero cuya cabecera declara menos de lo que contiene se rechaza».**
 - Qué hace el plan: rechaza (`file_corrupt`) si el tamaño tras descodificar difiere del declarado o si el descodificador falla.
@@ -90,7 +90,7 @@ Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por
   - cuatro códigos nuevos y `ApiError` de 5xx en el formato JSON (D6).
 - **El original nunca toca el disco**: un manejador de subida propio lo guarda en memoria (D7), y Pillow lee un `BytesIO` sin nombre.
 - **Almacenamiento**: `FileSystemStorage` en `/var/lib/rentradar/photos`, en un volumen con nombre (D11). Nada va a `/app` y no hay variables de entorno nuevas.
-- **Contrato de la API**: `openapi.json` y `schema.gen.ts` se regeneran en T7 y T8. Sin pantalla.
+- **Contrato de la API**: `openapi.json` y `schema.gen.ts` se regeneran en T7b y T8. Sin pantalla.
 
 ## Archivos y responsabilidades
 | Archivo | Crea/Modifica | Responsabilidad | RF |
@@ -99,29 +99,29 @@ Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por
 | backend/Dockerfile | Modifica (T1) | Crea `/var/lib/rentradar/photos` (propietario 10001, 0700); `pip install --require-hashes --only-binary=:all:` | RF-1, RF-10 |
 | docker-compose.yml | Modifica (T1) | Volumen `photos-data` montado en `/var/lib/rentradar/photos` | RF-1 |
 | backend/config/settings/base.py | Modifica (T1, T3) | `apps.photos` en `INSTALLED_APPS` (T1); `RequestBodyLimitMiddleware` en `MIDDLEWARE[1]`, `PHOTO_REQUEST_MAX_BYTES` y `PHOTO_STORAGE_ROOT` (T3) | RF-1, RF-4 |
-| backend/config/urls.py | Modifica (T7) | Incluye `apps.photos.urls` bajo `api/v1/` | RF-1, RF-11, RF-13 |
+| backend/config/urls.py | Modifica (T7b) | Incluye `apps.photos.urls` bajo `api/v1/` | RF-1, RF-11, RF-13 |
 | backend/conftest.py | Modifica (T10) | Opción `--measurement-heic=<ruta>` para la medición | Medición |
 | backend/apps/core/middleware.py | Modifica (T3) | `RequestBodyLimitMiddleware`: `process_view` en vistas con `limits_request_body = True` | RF-4 |
 | backend/apps/core/request_body.py | Modifica (T3) | `_declared_length` pasa a ser pública (`declared_length`) para el middleware | RF-4 |
 | backend/apps/core/csrf.py | Modifica (T3) | Atributo `csrf_before_authentication` en `CsrfEnforcedMixin`; `SessionAfterCsrfAuthentication` | RF-2, RF-11 |
 | backend/apps/core/api.py | Modifica (T3) | Códigos `not_authenticated` (401), `photo_limit_reached` (409), `service_busy` (503) e `internal_error` (500); el 401 de DRF pasa a `not_authenticated`; `ApiError` de 5xx con formato | RF-2, RF-5, RF-14 |
-| backend/apps/core/tests/ (test_api.py, test_csrf.py, csrf_views.py, csrf_urls.py, test_csrf_guard.py, test_body_limit.py) | Modifica y crea (T3, T7, T8) | Tabla de códigos, atributo CSRF, guarda del URLconf, middleware | RF-2, RF-4, RF-14 |
+| backend/apps/core/tests/ (test_api.py, test_csrf.py, csrf_views.py, csrf_urls.py, test_csrf_guard.py, test_body_limit.py) | Modifica y crea (T3, T7b, T8) | Tabla de códigos, atributo CSRF, guarda del URLconf, middleware | RF-2, RF-4, RF-14 |
 | backend/apps/assets/selectors.py | Modifica (T4) | `asset_access` (una consulta y tres resultados) y `lock_asset_row` | RF-2, RF-5, RF-11, RF-13 |
 | backend/apps/assets/tests/test_selectors.py | Modifica (T4) | Tests de los dos selectores | RF-2, RF-5 |
 | backend/apps/photos/__init__.py, apps.py | Crea (T1), modifica (T2) | `PhotosConfig` vacía (T1); `ready()` registra el abridor de `pillow_heif` con miniaturas, profundidad y auxiliares desactivadas y 2 hilos (T2) | RF-3, RF-6 |
 | backend/apps/photos/models.py, migrations/0001_initial.py | Crea (T4) | `Photo` y `PhotoUploadWindow`, con sus CHECK | RF-1, RF-5, RF-12, RF-13 |
 | backend/apps/photos/rules.py | Crea (T5), amplía (T6) | Funciones puras: constantes de la spec, identificadores, rectángulo, proporción, tamaños de salida, orientación EXIF, paso a coordenadas del original, parámetro de tamaño, tabla de modos, decisión de la ventana, lector de cajas de HEIF y `check_declared_size` | RF-4, RF-6, RF-7, RF-8, RF-11, RF-12 |
 | backend/apps/photos/imaging.py | Crea (T6) | Pillow: identificar con lista blanca, descodificar, normalizar y codificar WebP o JPEG sin metadatos | RF-3, RF-4, RF-6, RF-7, RF-9, RF-11 |
-| backend/apps/photos/upload.py | Crea (T7) | `SinglePhotoUploadHandler` (memoria, un fichero, corte a 15 MiB) y `read_photo_form` | RF-4, RF-10 |
+| backend/apps/photos/upload.py | Crea (T7a) | `SinglePhotoUploadHandler` (memoria, un fichero, corte a 15 MiB) y `read_photo_form` | RF-4, RF-10 |
 | backend/apps/photos/errors.py | Crea (T5) | Errores de dominio de las fotos, sin valores | todos |
-| backend/apps/photos/services.py | Crea (T4, T7, T8) | `count_upload` (T4); `upload_photo` y `DecodeSlots` (T7); `preview_photo` y `delete_photo` (T8) | RF-1, RF-2, RF-5, RF-11 a RF-14 |
-| backend/apps/photos/selectors.py | Crea (T4, T9) | `photo_count`; `existing_storage_keys` | RF-5, limpieza |
-| backend/apps/photos/storage.py | Crea (T7) | `photo_storage()` y `file_names(key)` | RF-1, RF-13 |
-| backend/apps/photos/serializers.py | Crea (T7, T8) | `PhotoSerializer` (`id`, `width`, `height`), `PhotoErrorSerializer` y los esquemas de petición | RF-1, RF-11 |
-| backend/apps/photos/views.py, urls.py | Crea (T7, T8) | `AssetPhotoListView` (POST), `AssetPhotoPreviewView` (POST) y `AssetPhotoView` (DELETE); traducen errores de dominio a HTTP | RF-1, RF-2, RF-11, RF-13, RF-14 |
-| backend/apps/photos/cleanup.py, management/commands/clean_orphan_photos.py | Crea (T9) | `find_orphans` (pura) y el comando | RF-14 (riesgo de huérfanos) |
+| backend/apps/photos/services.py | Crea (T4, T7b, T8) | `count_upload` (T4); `upload_photo` y `DecodeSlots` (T7b); `preview_photo` y `delete_photo` (T8) | RF-1, RF-2, RF-5, RF-11 a RF-14 |
+| backend/apps/photos/selectors.py | Crea (T4, T10) | `photo_count`; `existing_storage_keys` | RF-5, limpieza |
+| backend/apps/photos/storage.py | Crea (T7b) | `photo_storage()` y `file_names(key)` | RF-1, RF-13 |
+| backend/apps/photos/serializers.py | Crea (T7b, T8) | `PhotoSerializer` (`id`, `width`, `height`), `PhotoErrorSerializer` y los esquemas de petición | RF-1, RF-11 |
+| backend/apps/photos/views.py, urls.py | Crea (T7b, T8) | `AssetPhotoListView` (POST), `AssetPhotoPreviewView` (POST) y `AssetPhotoView` (DELETE); traducen errores de dominio a HTTP | RF-1, RF-2, RF-11, RF-13, RF-14 |
+| backend/apps/photos/cleanup.py, management/commands/clean_orphan_photos.py | Crea (T10) | `find_orphans` (pura) y el comando | RF-14 (riesgo de huérfanos) |
 | backend/apps/photos/tests/ (fixtures/, images.py, containers.py y un módulo por capa o endpoint) | Crea (T1 a T10) | Fabricación de imágenes, lectores de RIFF y de segmentos JPEG (`images.py` se crea en la T1 y la T6 lo amplía), ficheros HEIC y AVIF sintéticos con su script | RF-1 a RF-14 |
-| backend/openapi.json, frontend/src/api/schema.gen.ts | Modifica (T7, T8) | Contrato regenerado | RF-1, RF-11, RF-13 |
+| backend/openapi.json, frontend/src/api/schema.gen.ts | Modifica (T7b, T8) | Contrato regenerado | RF-1, RF-11, RF-13 |
 | docs/architecture.md, docs/security.md | Modifica (T10) | App nueva, orden, almacenamiento y pendientes de la 011 | — |
 | specs/005-assets-and-location-privacy/spec.md | Modifica (T10) | La regla «fotos sin metadatos EXIF» queda marcada como resuelta por la 010 | Criterio de finalización |
 | specs/010-asset-photos/validation.md | Crea (T1), completa (hasta T10) | Plataforma, mutaciones, medición y validación RF por RF | todos |
@@ -156,7 +156,7 @@ No se tocan `env.py`, `.env.example`, `LOGGING`, `REST_FRAMEWORK`, `FILE_UPLOAD_
 - `migrate` en la BD de desarrollo solo en T10, con OK expreso en ese momento y desde la sesión principal.
 
 ## Contrato de API
-Requiere visto bueno del usuario (T7 y T8): rutas nuevas, códigos nuevos, `openapi.json` y `schema.gen.ts`.
+Requiere visto bueno del usuario (T7b y T8): rutas nuevas, códigos nuevos, `openapi.json` y `schema.gen.ts`.
 
 ### Común a las tres operaciones
 - **Rutas**: `asset_id` y `photo_id` se declaran con `<str:>` y se validan dentro de la vista: deben ser un UUID canónico en minúsculas con guiones. Así un identificador mal formado no acaba en el 404 HTML de Django.
@@ -380,7 +380,7 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
 - **Error**: objeto con `code` (texto), `params` opcional (objeto de listas de texto) y `retry_after` opcional (entero de 1 o más).
 - **Vista previa**: la respuesta solo se usa si es un 200 con `Content-Type: image/jpeg`. El tope de tamaño que acepte el cliente lo fija la 021.
 - **Borrado**: un 204 sin cuerpo.
-- Los tipos salen de `schema.gen.ts`, regenerado en T7 y T8. Los esquemas Zod son de la 021.
+- Los tipos salen de `schema.gen.ts`, regenerado en T7b y T8. Los esquemas Zod son de la 021.
 
 ## Decisiones
 | Decisión | Opciones | Elegida | Qué evita | Coste |
@@ -446,8 +446,8 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
 | `DEBUG=true` en desarrollo: la página técnica de un error inesperado podría intentar leer `request.FILES` | Solo desarrollo; los errores previstos responden JSON |
 | Licencias: GPLv2 de las ruedas de pillow-heif por x265, y LGPLv3 de libheif y libde265; patentes HEVC | A la revisión legal antes de lanzar (MEMORY.md) |
 | Actualizaciones frecuentes de pillow-heif y libheif, con avisos de seguridad | Versiones fijadas con hash; `pip-audit` a mano al cerrar la spec; el Dependabot de la 019 propone las nuevas |
-| Ficheros huérfanos (aceptados) | Comando de limpieza (T9); su aplicación es posterior |
-| T7 pasa de 30 minutos | La lectura del multipart se adelanta como tarea propia y el comando de limpieza se une a T10 |
+| Ficheros huérfanos (aceptados) | Comando de limpieza (T10); su aplicación es posterior |
+| La T7 pasaba de 30 minutos | Aplicado el 30-11: la lectura del multipart es la T7a, la subida de punta a punta es la T7b y el comando de limpieza se une a T10 |
 
 ## Estrategia de tests
 | RF | Cómo se verifica (pytest) |
@@ -560,10 +560,11 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
 4. T4. Modelos y migración de fotos y del contador, selectores de visibilidad y bloqueo, y servicio del contador horario. RF-5, RF-12. Visto bueno: migración.
 5. T5. Reglas puras: identificadores, rectángulo, tamaños de salida, orientación EXIF y coordenadas del original, parámetro de tamaño. RF-6, RF-7, RF-8, RF-11.
 6. T6. Procesado de imagen: identificación, límites declarados, descodificación, orientación, recorte, color, transparencia, relleno y WebP sin metadatos. RF-3, RF-4, RF-6, RF-7, RF-9.
-7. T7. Subida de punta a punta: lectura del multipart en memoria, servicio, vista, ruta, servicio ocupado y contrato. RF-1, RF-2, RF-4, RF-5, RF-10, RF-12, RF-14. Visto bueno: contrato.
+7. T7a. Lectura del multipart en memoria. RF-4, RF-10.
+   T7b. Subida de punta a punta: servicio, almacenamiento, vista, ruta, servicio ocupado y contrato. RF-1, RF-2, RF-4, RF-5, RF-10, RF-12, RF-14. Visto bueno: contrato.
 8. T8. Vista previa y borrado de punta a punta, con su contrato. RF-11, RF-13, RF-14. Visto bueno: contrato.
-9. T9. Comando de limpieza de ficheros huérfanos. RF-14 (riesgo aceptado).
-10. T10. Medición del peor caso, documentación, regla de la 005, prueba de punta a punta y validación. Todos. Visto bueno: `migrate` en la BD de desarrollo, prueba de punta a punta, `pip-audit` y edición de la 005.
+9. T9. Unida a la T10 el 30-11 (el comando de limpieza de ficheros huérfanos, RF-14, riesgo aceptado, pasa a la T10).
+10. T10. Limpieza de ficheros huérfanos, medición del peor caso, documentación, regla de la 005, prueba de punta a punta y validación. Todos. Visto bueno: `migrate` en la BD de desarrollo, prueba de punta a punta, `pip-audit` y edición de la 005.
 
 ## Hallazgos de los revisores que el plan no resuelve
 - **Seguridad, 16 (límite por IP antes del CSRF)**: no se añade, porque cambiaría el orden de la spec. Un anónimo puede enviar cuerpos de hasta el tope que no se leen. Queda para la 011 (proxy y WAF).
@@ -579,7 +580,7 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
 - **Docs, 2 (`DECODE_THREADS`)**: se propone fijarlo a 2, pero el nombre de la opción no está verificado (T2).
 
 ## Decisiones aprobadas el 27-11
-El lock de dependencias, Docker, la migración, `migrate`, el contrato y `pip-audit` se confirman en su tarea (T1, T2, T4, T7, T8 y T10), con el visto bueno que AGENTS.md exige en cada una.
+El lock de dependencias, Docker, la migración, `migrate`, el contrato y `pip-audit` se confirman en su tarea (T1, T2, T4, T7b, T8 y T10), con el visto bueno que AGENTS.md exige en cada una.
 
 1. Interpretación del tope del cuerpo como middleware con una constante en settings (conflicto a), con 15 745 024 bytes.
 2. Transparencia: toda la imagen se aplana sobre blanco y la salida no tiene canal alfa (conflicto d, D15; cambio de la spec).
@@ -593,7 +594,7 @@ El lock de dependencias, Docker, la migración, `migrate`, el contrato y `pip-au
    - contenedor desechable con la imagen reconstruida (lleva pillow-heif) para generar los ficheros de prueba (T2);
    - `pip-audit` en un contenedor desechable (T10).
 9. Migración `photos/0001` (T4) y `migrate` en la BD de desarrollo (T10).
-10. Cambios de contrato: `openapi.json` y `schema.gen.ts` (T7 y T8).
+10. Cambios de contrato: `openapi.json` y `schema.gen.ts` (T7b y T8).
 11. Ruta de almacenamiento como constante, sin variable de entorno (D11), y antigüedad mínima de 24 h en el comando de limpieza.
 12. Calidad de compresión (D18) y la política de umbral del tiempo máximo (10 s de objetivo, techo de 20 s).
 13. Marcar como resuelta la regla de la 005 en `specs/005-assets-and-location-privacy/spec.md` (T10).

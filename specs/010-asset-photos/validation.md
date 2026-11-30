@@ -2,7 +2,7 @@
 Estado: en curso (T1 a T5 hechas; T6 hecha, pendiente de visto bueno)
 Spec: specs/010-asset-photos/spec.md · Plan: specs/010-asset-photos/plan.md · Tareas: specs/010-asset-photos/tasks.md
 
-Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4), las reglas puras (T5) y el procesado de imagen (T6). Quedan para las tareas siguientes: las pruebas de mecanismo (T7, T8, T9 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
+Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4), las reglas puras (T5) y el procesado de imagen (T6). Quedan para las tareas siguientes: las pruebas de mecanismo (T7, T8 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
 
 ## T1. Plataforma de imagen
 

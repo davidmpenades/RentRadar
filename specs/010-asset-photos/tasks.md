@@ -116,26 +116,45 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
   - Hecho cuando: los tests pasan, las mutaciones están anotadas en validation.md con sha256 y `ruff` pasa. Si el orden entre conversión de color y aplanado cambia lo previsto, se anota. validation.md anota también la medición de un HEIC real de 12 000 × 9 000 con una `clap` de 64 × 48 (sin fixture).
   - Commit: `feat(photos): add image processing`.
 
-- [ ] **T7. Subida de punta a punta: lectura del multipart en memoria, servicio, vista, ruta, servicio ocupado y contrato.**
-  - Objetivo: que un propietario suba una foto por la API y quede guardada, con todos los límites y permisos.
+- [ ] **T7a. Lectura del multipart en memoria: manejador de subida, lector del formulario y original fuera del disco.**
+  - Objetivo: leer el cuerpo de una subida sin que el fichero original llegue nunca al disco, con un solo fichero y el corte de peso, y devolver los campos ya comprobados. Sin vista, ruta ni servicio.
+  - RF: RF-4 (un solo fichero y peso) y RF-10 (a nivel del lector).
+  - Ficheros: `backend/apps/photos/upload.py` (`SinglePhotoUploadHandler` y `read_photo_form`) y, en `backend/apps/photos/tests/`: `test_upload.py` y `test_temp_files.py`.
+  - Tests primero (fallan porque `upload.py` no existe):
+    - el lector exige `multipart/form-data`; un multipart mal formado, más de 1000 campos o más de 2,5 MiB de campos de texto dan `invalid_request`;
+    - un campo fuera de la lista, o un fichero en un campo que no es `file`, da `field_unknown`; un campo repetido, `field_repeated`; dos ficheros, `file_too_many`; sin fichero o con un nombre vacío, `file_required`; y se devuelve solo el primer error, en ese orden;
+    - 15 728 640 bytes se aceptan y 15 728 641 dan `file_too_large`; al pasar del máximo el manejador deja de guardar bytes;
+    - los campos del rectángulo se devuelven en crudo, sin validar;
+    - el nombre original del fichero no aparece en el objeto que se devuelve ni en ningún error;
+    - el original no queda en el directorio temporal: con `tempfile.tempdir` y `FILE_UPLOAD_TEMP_DIR` dirigidos a una carpeta de prueba y un fichero de más de 2,5 MiB, el lector la deja vacía durante y después de la lectura, y como control el mismo cuerpo con los manejadores por defecto de Django sí deja en ella un fichero con el contenido.
+  - Mecanismo: restaurar los manejadores de subida por defecto hace fallar un test. Las otras mutaciones de la antigua T7 van en la T7b.
+  - Para y pide visto bueno: ninguno (sin migración, contrato, ruta ni Docker).
+  - Hecho cuando: los tests pasan, ninguna vista ni ruta usa aún el lector, `ruff` pasa y la mutación está anotada en validation.md con sha256.
+  - Nota: aplicada el 30-11. La lectura del multipart se adelantó como tarea propia y el comando de limpieza (T9) se unió a la T10, con un máximo de 10 tareas.
+  - Commit: `feat(photos): add in-memory upload reader`.
+
+- [ ] **T7b. Subida de punta a punta: servicio, almacenamiento, serializers, vista, ruta, servicio ocupado y contrato.**
+  - Objetivo: que un propietario suba una foto por la API y quede guardada, con todos los límites y permisos, usando el lector de la T7a.
   - RF: RF-1, RF-2, RF-4, RF-5, RF-10, RF-12 y RF-14.
-  - Ficheros: `backend/apps/photos/upload.py`, `services.py` (`upload_photo` y `DecodeSlots`), `storage.py`, `serializers.py`, `views.py` y `urls.py`; `backend/config/urls.py`; `backend/apps/core/tests/` (recorridos de la guarda del URLconf); `backend/openapi.json` y `frontend/src/api/schema.gen.ts`; y en `backend/apps/photos/tests/`: `test_upload_api.py`, `test_serializers.py`, `test_permissions_api.py`, `test_limits.py`, `test_concurrency.py`, `test_window.py`, `test_temp_files.py`, `test_failures.py`, `test_busy.py`, `test_order.py` y `test_contract.py`.
+  - Ficheros: `backend/apps/photos/errors.py` (se amplía con los errores de dominio, sin HTTP: bien no visible, no propietario, límite de 10 fotos, servicio ocupado y fallo interno), `services.py` (`upload_photo` y `DecodeSlots`), `storage.py`, `serializers.py`, `views.py` y `urls.py`; `backend/config/urls.py`; `backend/apps/core/tests/` (recorridos de la guarda del URLconf); `backend/openapi.json` y `frontend/src/api/schema.gen.ts`; y en `backend/apps/photos/tests/`: `test_upload_api.py`, `test_serializers.py`, `test_permissions_api.py`, `test_limits.py`, `test_concurrency.py`, `test_window.py`, `test_temp_files.py` (se amplía), `test_failures.py`, `test_busy.py`, `test_order.py` y `test_contract.py`.
   - Tests primero (fallan porque la ruta no existe):
     - un JPEG válido a un bien propio da 201 con exactamente `{id, width, height}` y los dos ficheros se leen del almacenamiento inyectado;
     - permisos, uno por caso, con el bien `paused` y `active`: sin token CSRF, anónimo, ajeno que ve el bien, inexistente y ajeno pausado con el mismo 404 comparado byte a byte, y propietario; el staff y el superusuario, como cualquier usuario;
     - 15 728 640 bytes se aceptan y 15 728 641 dan `file_too_large`; un cuerpo mayor que el tope da 413; dos ficheros dan `file_too_many`;
     - la décima foto se acepta y la undécima da 409; con 10 fotos y un fichero corrupto, 409 sin leer el formulario; el `FOR UPDATE` del bien va antes del `COUNT` y del `INSERT`;
     - la 31 de la ventana da 429 con `retry_after`; una subida con fichero corrupto cuenta;
-    - el original no queda en el directorio temporal, con un fichero de más de 2,5 MiB y en cuatro casos (correcta, formato, rectángulo y fallo forzado);
+    - `count_upload` se llama en el nivel superior del servicio, antes de abrir ninguna `atomic`, y la vista no se envuelve en una transacción; con `django_db(transaction=True, serialized_rollback=True)`, si la subida falla después de contar, la fila del contador queda confirmada;
+    - `parse_public_id` va antes de `asset_access`: un identificador mal formado da 400 `invalid_fields` con `asset: asset_id_invalid`, sin contar la subida, y a `asset_access` nunca le llega el texto de la ruta;
+    - el original no queda en el directorio temporal en cuatro casos de punta a punta (correcta, formato, rectángulo y fallo forzado), con un fichero de más de 2,5 MiB;
     - fallos con almacenamientos sustitutos: sin foto a medias, sin ficheros nuevos y con reintento posible;
+    - `identify` se llama antes de reservar un hueco y solo `render_photo` va dentro de `DecodeSlots.reserve()`; `PhotoInputError` da 400 `invalid_fields` con su campo y `MemoryError` da 500 `internal_error`;
     - con dos reservas tomadas, la tercera da 503 `service_busy`, sin descodificar y contando como subida;
     - el orden de las comprobaciones, por pares consecutivos;
     - un nombre de fichero centinela no aparece en respuestas, registros ni nombres guardados;
-    - el contrato: rutas, `operationId`, cabecera CSRF y esquema de `Photo`.
-  - Mecanismo: quitar la comprobación del propietario o moverla después de leer el formulario, restaurar los manejadores de subida por defecto, quitar el límite horario o quitar el guardián de descodificaciones hace fallar un test.
+    - el contrato: rutas, `operationId`, cabecera CSRF y esquema de `Photo`; la vista de subida lleva `limits_request_body = True`, su 413 se comprueba, y un recorrido del URLconf exige esa marca a toda vista de `apps.photos.views`.
+  - Mecanismo: quitar la comprobación del propietario o moverla después de leer el formulario, quitar el límite horario o quitar el guardián de descodificaciones hace fallar un test. La de los manejadores por defecto va en la T7a.
   - Para y pide visto bueno: con las rutas, los códigos y el diff de `openapi.json` y `schema.gen.ts`, antes de regenerarlos (AGENTS.md: cambios de contrato).
   - Hecho cuando: pytest, `ruff`, el control de desfase del contrato y `npm run api:check` pasan, y las mutaciones están anotadas en validation.md.
-  - Nota: si T7 pasa de 30 minutos, la lectura del multipart (`upload.py` y `test_temp_files.py`) se adelanta como tarea propia y el comando de limpieza (T9) se une a T10, siempre con un máximo de 10 tareas.
   - Commit: `feat(photos): add photo upload endpoint`.
 
 - [ ] **T8. Vista previa y borrado de punta a punta, con su contrato.**
@@ -152,31 +171,29 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
   - Hecho cuando: pytest, `ruff`, el control de desfase y `npm run api:check` pasan.
   - Commit: `feat(photos): add photo preview and delete endpoints`.
 
-- [ ] **T9. Comando de limpieza de ficheros huérfanos.**
-  - Objetivo: poder encontrar y borrar, con garantías, los ficheros que ningún registro referencia.
-  - RF: RF-14 (riesgo aceptado de los huérfanos).
-  - Ficheros: `backend/apps/photos/cleanup.py`, `backend/apps/photos/management/commands/clean_orphan_photos.py`, `backend/apps/photos/selectors.py` (`existing_storage_keys`) y `backend/apps/photos/tests/test_cleanup_command.py`.
-  - Tests primero (fallan porque el comando no existe), sobre un directorio temporal:
+- **T9. Unida a la T10 el 30-11.** Sin contenido: el comando de limpieza de ficheros huérfanos pasa a la T10, con su commit propio.
+
+- [ ] **T10. Limpieza de ficheros huérfanos, medición del peor caso, documentación, regla de la 005, prueba de punta a punta y validación.**
+  - Objetivo: poder encontrar y borrar, con garantías, los ficheros que ningún registro referencia, y cerrar la spec con mediciones, documentación y la comprobación real.
+  - RF: todos (la limpieza cubre el riesgo aceptado de los huérfanos de RF-14).
+  - Orden y commits: primero la limpieza, con su commit propio y sin marca; después el cierre, con la marca [x] de la T10 en su commit. Entre los dos se para y se espera la aprobación.
+  - Limpieza, ficheros: `backend/apps/photos/cleanup.py`, `backend/apps/photos/management/commands/clean_orphan_photos.py`, `backend/apps/photos/selectors.py` (`existing_storage_keys`) y `backend/apps/photos/tests/test_cleanup_command.py`.
+  - Limpieza, tests primero (fallan porque el comando no existe), sobre un directorio temporal:
     - el modo de prueba no borra, y `--delete` borra solo los huérfanos antiguos;
     - conserva los referenciados, los recientes, los nombres que no cumplen el patrón y las subcarpetas;
     - un enlace simbólico, también uno con nombre válido, no se sigue ni se borra;
     - se niega con una raíz que es un enlace simbólico, que no es absoluta o que no es un directorio;
     - un registro que aparece entre la lista y la consulta conserva su fichero;
     - los registros sin fichero solo se cuentan.
-  - Mecanismo: borrar sin repetir la comprobación antes del borrado, o consultar la base de datos antes de listar el directorio, hace fallar un test.
-  - Para y pide visto bueno: ninguno. El comando no se ejecuta fuera de los tests en esta spec.
-  - Hecho cuando: los tests pasan y `ruff` pasa.
-  - Commit: `feat(photos): add orphan photo cleanup command`.
-
-- [ ] **T10. Medición del peor caso, documentación, regla de la 005, prueba de punta a punta y validación.**
-  - Objetivo: cerrar la spec con mediciones, documentación y la comprobación real.
-  - RF: todos.
-  - Ficheros: `backend/conftest.py` (opción `--measurement-heic`), `backend/apps/photos/tests/test_measurement.py`, `docs/architecture.md`, `docs/security.md`, `specs/005-assets-and-location-privacy/spec.md` (la regla «fotos sin metadatos EXIF» queda marcada como resuelta) y `specs/010-asset-photos/validation.md` (se completa).
-  - Tests primero: `test_measurement.py` con el umbral como aserción; falla hasta que se fija el valor medido.
-  - Para y pide visto bueno, en este orden:
+  - Limpieza, mecanismo: borrar sin repetir la comprobación antes del borrado, o consultar la base de datos antes de listar el directorio, hace fallar un test.
+  - Limpieza, visto bueno: ninguno. El comando no se ejecuta fuera de los tests en esta spec.
+  - Limpieza, hecho cuando: los tests pasan, `ruff` pasa y las mutaciones están anotadas en validation.md.
+  - Cierre, ficheros: `backend/conftest.py` (opción `--measurement-heic`), `backend/apps/photos/tests/test_measurement.py`, `docs/architecture.md`, `docs/security.md`, `specs/005-assets-and-location-privacy/spec.md` (la regla «fotos sin metadatos EXIF» queda marcada como resuelta) y `specs/010-asset-photos/validation.md` (se completa).
+  - Cierre, tests primero: `test_measurement.py` con el umbral como aserción; falla hasta que se fija el valor medido.
+  - Cierre, para y pide visto bueno, en este orden:
     - `migrate` en la base de datos de desarrollo, con OK expreso en ese momento y desde la sesión principal;
     - la prueba de punta a punta con sesión real en el servidor de desarrollo: vista previa y subida de un HEIC real con GPS, y subida de un JPEG real, con su rectángulo; la salida se inspecciona dentro del contenedor, sin metadatos, en WebP, 4:3 y del tamaño esperado; después se borra. Los ficheros reales no se versionan y su carpeta la nombra el responsable;
     - `pip-audit` en un contenedor desechable;
     - la edición de la spec 005.
-  - Hecho cuando: el tiempo máximo y la memoria están medidos y anotados (objetivo de 10 s y techo de 20 s), las mutaciones de RF-2, RF-4, RF-9, RF-10, RF-11 y RF-12 y del guardián están registradas con sha256, validation.md recorre los 14 RF con su veredicto, y pytest, `ruff`, el contrato, vitest, el build y `eslint` de `schema.gen.ts` pasan. MEMORY.md se actualiza al cerrar la spec.
-  - Commit: `docs(spec-010): add validation, measurements and docs`.
+  - Cierre, hecho cuando: el tiempo máximo y la memoria están medidos y anotados (objetivo de 10 s y techo de 20 s), las mutaciones de RF-2, RF-4, RF-9, RF-10, RF-11 y RF-12 y del guardián están registradas con sha256, validation.md recorre los 14 RF con su veredicto, y pytest, `ruff`, el contrato, vitest, el build y `eslint` de `schema.gen.ts` pasan. MEMORY.md se actualiza al cerrar la spec.
+  - Commits, en este orden: `feat(photos): add orphan photo cleanup command` y `docs(spec-010): add validation, measurements and docs`.
