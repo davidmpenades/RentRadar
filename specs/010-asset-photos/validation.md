@@ -1,8 +1,8 @@
 # Validación 010 — Fotos de los bienes
-Estado: en curso (T1 y T2 hechas; T3 hecha, pendiente de visto bueno)
+Estado: en curso (T1 a T3 hechas; T4 hecha, pendiente de visto bueno)
 Spec: specs/010-asset-photos/spec.md · Plan: specs/010-asset-photos/plan.md · Tareas: specs/010-asset-photos/tasks.md
 
-Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3). Quedan para las tareas siguientes: las pruebas de mecanismo (T6, T7, T8, T9 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
+Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3) y los modelos, los selectores de acceso y el contador horario (T4). Quedan para las tareas siguientes: las pruebas de mecanismo (T6, T7, T8, T9 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
 
 ## T1. Plataforma de imagen
 
@@ -180,3 +180,65 @@ Cada mutación se hizo sobre el fichero real, con una copia fuera del repositori
 - **Orden con límites de tasa:** con `csrf_before_authentication` el token se comprueba antes que cualquier límite de DRF, al revés que en el orden por defecto, donde un 429 gana al 403. Las vistas de fotos no usan límites de DRF (el contador es propio, T4), así que no cambia nada hoy.
 - **5xx y transacciones:** el manejador llama a `set_rollback()` también con un 5xx. Hoy `ATOMIC_REQUESTS` no está activo, así que no tiene efecto; las vistas de fotos abren sus propias transacciones.
 - **Sin cubrir:** no hay prueba con gunicorn ni con un cuerpo troceado real: bajo WSGI de prueba se simula con la cabecera, como en la 009.
+
+## T4. Modelos, selectores de acceso y contador horario
+
+### Qué entra
+- `photos.Photo` y `photos.PhotoUploadWindow`, con la migración `0001_initial` (solo `CREATE`, sin tocar `assets` ni `users`). El SQL de `sqlmigrate photos 0001` sobre la configuración de test se revisó y aprobó antes de probar nada con BD. No se ha ejecutado `migrate` en ninguna base de datos del stack.
+- `asset_access` y `lock_asset_row` en `assets/selectors.py`, y `photo_count` en `photos/selectors.py`.
+- `window_decision` (pura), `UploadWindowExceeded` y `count_upload`, con transacción propia y duradera.
+- El resultado final: `apps/photos` y `apps/assets`, 1363 pasados y 2 omitidos; `apps/core`, 397 pasados; suite completa, 2903 pasados y 2 omitidos; `ruff check`, `ruff format --check` y `manage.py check` sin incidencias.
+
+### Excepción a la lista de ficheros de tasks.md
+- La T4 crea en `backend/apps/photos/tests/` cinco ficheros que `tasks.md` no nombra: `conftest.py`, `test_models.py`, `test_rules.py`, `test_upload_counter.py` y `test_selectors.py`. La tabla de archivos del plan cubre esa carpeta con «un módulo por capa». Queda como excepción acordada a la regla de tocar solo los ficheros que nombra la tarea.
+- `test_rules.py` nace aquí con los tests de `window_decision`; la T5 lo amplía con las reglas puras restantes.
+
+### Plataforma: `atomic(durable=True)` dentro de `django_db`
+- Comprobado con un test temporal, ya borrado: en un test con `django_db`, `transaction.atomic(durable=True)` se abre sin error en el nivel superior del test y falla con `RuntimeError` si se anida dentro de otro `atomic`.
+- Implica que `count_upload` se puede probar sin transacciones reales y que el test de «no se puede anidar» detecta que se deje de abrir una transacción propia.
+
+### Rangos de los CHECK de `Photo` frente a la spec
+- La spec fija el tamaño de salida en la tabla de valores («Lado largo máximo de la versión grande: 1600 px (1600 × 1200), sin agrandar», con el mínimo de recorte de 400 × 300 en horizontal y 300 × 400 en vertical) y en RF-9. `width` y `height` guardan el tamaño de la versión grande, así que los CHECK son 400 a 1600 y 300 a 1200.
+- Comprobado por recorrido exhaustivo, sin la BD: los 33 602 rectángulos válidos con la imagen de entrada de hasta 10 000 px de lado largo (tolerancia de un píxel incluida), con el relleno de los verticales a `(8h + 3) // 6` y la reducción a 1600 × 1200 cuando el lado largo pasa de 1600. Los anchos de salida van de 400 a 1600 y los altos de 300 a 1200; ninguno cae fuera. El caso más pequeño, un recorte vertical de 300 × 400, sale de 533 × 400.
+- La comprobación usa las fórmulas del plan, aún sin implementar (T5 y T6): cuando existan, sus tests deben seguir dentro de estos rangos.
+
+### Hallazgos para las tareas siguientes
+- **`count_upload` no puede llamarse dentro de otro `atomic` (T7):** abre su propia transacción con `durable=True`, así que dentro de otra `atomic` lanza `RuntimeError`; lo fija `test_the_counter_has_its_own_transaction_and_cannot_be_nested`. La T7 debe llamarlo en el nivel superior del servicio, antes de abrir ninguna `atomic`, y no envolver el servicio ni la vista en una (hoy `ATOMIC_REQUESTS` no está activo). Ese orden coincide con el del plan: el contador (paso 3) se confirma antes de leer el formulario y el bloqueo del bien (paso 9) va en otra transacción. Un test con `django_db` no lo detecta por sí solo, porque la transacción del test no cuenta como anidada.
+- **Corrección de un test de redondeo (T4):** el caso `(3598 s, 999 999 µs)` de `test_the_wait_is_rounded_up_to_whole_seconds` esperaba una espera de 1 segundo y era un error del test, no del código. El tiempo transcurrido es 3598,999999 s, así que quedan 3600 − 3598,999999 = 1,000001 s, y el redondeo hacia arriba da 2. Se corrigió la expectativa a 2. El caso que quería probar, con 1 µs restante, es `(3599 s, 999 999 µs)` (quedan 0,000001 s y se espera 1 s) y ya estaba en la tabla. El código de `window_decision` no cambió.
+
+### Qué fija cada grupo de tests
+- `assets/tests/test_selectors.py`:
+  - `asset_access` da tres resultados: propietario (con el bien `active` o `paused`), visible sin ser propietario y no visible;
+  - cada resultado cuesta una sola consulta, y un bien inexistente, uno ajeno y pausado, y uno activo de un propietario desactivado son el mismo valor;
+  - el resultado solo lleva el nivel y el id interno, este último solo para el propietario;
+  - `lock_asset_row` emite un único `SELECT … FOR UPDATE` sobre `assets_asset`, sin uniones, y dice si la fila existe.
+- `photos/tests/test_models.py`:
+  - campos exactos, sin nulos ni valores por defecto salvo el id público;
+  - los cuatro CHECK con su nombre, y cada violación probada contra la restricción concreta (clave en mayúsculas, de 31 o 33 caracteres, no hexadecimal, vacía, con espacio inicial o con salto de línea final; anchos 399 y 1601; altos 299 y 1201; contador negativo);
+  - unicidad de la clave y del id público, FK al bien protegida, contador borrado en cascada con la cuenta, una sola ventana por cuenta.
+- `photos/tests/test_rules.py`: `window_decision` con 3599, 3600 y 3601 s, el redondeo de la espera hacia arriba con mínimo de 1, la ventana que se reinicia sea cual sea su contador, y que el módulo solo importe `dataclasses`, `datetime` y `math`.
+- `photos/tests/test_upload_counter.py`:
+  - `count_upload` con reloj inyectado: la 30 se acepta y la 31 se rechaza sin tocar la ventana;
+  - a 3599 s sigue rechazada y a 3600 s abre otra ventana; otra cuenta no se ve afectada;
+  - un `now` sin zona horaria o que no es una fecha da `ValueError` y no crea fila;
+  - el rechazo se lanza sin contexto;
+  - orden del SQL: savepoint, bloqueo, `UPDATE` y liberación; en la primera subida, `INSERT` antes del bloqueo; un rechazo bloquea y no escribe;
+  - no se puede llamar dentro de otra `atomic`.
+- `photos/tests/test_selectors.py`: `photo_count` cuenta solo las fotos del bien, con una sola lectura y sin bloqueo.
+
+### Pruebas de mecanismo
+Cada mutación se hizo sobre el fichero real, con una copia fuera del repositorio, y se restauró desde esa copia con el mismo sha256. Se ejecutó `pytest -q apps/photos` tras cada una.
+
+| Mutación | Fichero | Tests que fallan |
+|---|---|---|
+| Quitar `select_for_update` del contador | `apps/photos/services.py` | 3: el bloqueo antes del `UPDATE`, el `INSERT` antes del bloqueo en la primera subida y el rechazo que bloquea sin escribir |
+| Quitar `durable=True` de la transacción propia | `apps/photos/services.py` | 1: `test_the_counter_has_its_own_transaction_and_cannot_be_nested` |
+
+- Original y restaurado, los dos: `eb1fa6462ad76c9f90e97982ee6498cb6ca727ddff471a82f023b4530fb2f916`.
+- Mutado sin `select_for_update`: `51789035799b3689f5e26d86750926e4043dadec76c9f856549ef963780e6219`.
+- Mutado sin `durable=True`: `5326923c976bc1f688d2ecd563f69a15a4452c3286a946a7aab82eb47d3bae23`.
+- Ninguna mutación sobrevivió.
+
+### Sin cubrir
+- **Concurrencia del contador:** solo se prueba por el orden del SQL (el `SELECT … FOR UPDATE` va antes del `UPDATE`, en la misma transacción), no con dos procesos. Los tests no pueden abrir una segunda conexión, así que la serialización real depende de que PostgreSQL bloquee la fila.
+- **Primera subida de una cuenta:** la carrera de `get_or_create` cuando dos peticiones crean a la vez la primera fila no tiene test. Se apoya en la unicidad de `user_id` y en que `get_or_create` recupera la fila tras el `IntegrityError`; ninguno de los dos está probado aquí.

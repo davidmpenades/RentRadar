@@ -63,7 +63,7 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
   - Hecho cuando: los tests de `core` y de la 009 pasan, la guarda del URLconf exige el atributo a toda vista con esa autenticación y `ruff` pasa.
   - Commit: `feat(core): add body limit, csrf before auth and new error codes`.
 
-- [ ] **T4. Modelos y migración de fotos y del contador, selectores de visibilidad y bloqueo, y servicio del contador horario.**
+- [x] **T4. Modelos y migración de fotos y del contador, selectores de visibilidad y bloqueo, y servicio del contador horario.**
   - Objetivo: dejar los datos, el permiso por objeto y el límite horario listos y probados.
   - RF: RF-5 y RF-12.
   - Ficheros: `backend/apps/photos/models.py` y `migrations/0001_initial.py`, `backend/apps/assets/selectors.py` (`asset_access` y `lock_asset_row`), `backend/apps/assets/tests/test_selectors.py`, `backend/apps/photos/services.py` (`count_upload`), `backend/apps/photos/selectors.py` (`photo_count`), `backend/apps/photos/rules.py` (solo `window_decision`) y `backend/apps/photos/errors.py` (solo lo del contador).
