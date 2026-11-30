@@ -157,19 +157,43 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
   - Hecho cuando: pytest, `ruff`, el control de desfase del contrato y `npm run api:check` pasan, y las mutaciones están anotadas en validation.md.
   - Commit: `feat(photos): add photo upload endpoint`.
 
-- [ ] **T8. Vista previa y borrado de punta a punta, con su contrato.**
-  - Objetivo: previsualizar HEIC, BMP y TIFF y borrar una foto propia.
-  - RF: RF-11, RF-13 y RF-14.
-  - Ficheros: `backend/apps/photos/services.py` (`preview_photo` y `delete_photo`), `serializers.py`, `views.py` y `urls.py`; `backend/openapi.json` y `frontend/src/api/schema.gen.ts`; y en `backend/apps/photos/tests/`: `test_preview_api.py`, `test_delete_api.py`, `test_failures.py`, `test_permissions_api.py`, `test_order.py` y `test_contract.py`.
-  - Tests primero (fallan porque las rutas no existen):
-    - vista previa: con 2048, lado largo 2048; sin parámetro, 1024; con 1536 o repetido, `size_invalid` sin descodificar; anónimo, no propietario y no visible; el propietario recibe un JPEG derecho sin APP1, APP2 ni COM y sin centinelas para HEIC, BMP y TIFF, con `no-store`; JPEG y PNG dan `file_preview_unsupported`; no queda ningún fichero nuevo en el almacenamiento ni en el temporal; cuenta para el límite horario;
-    - borrado: tras borrar no quedan el registro ni los dos ficheros y se puede subir otra con el bien en 10; el segundo borrado da 404; una foto de otro bien da 404 y no se borra; un no propietario recibe 403 aunque la foto no exista; el `FOR UPDATE` de la foto va antes del `DELETE`;
-    - si falla el borrado de un fichero con el registro ya borrado, la respuesta es 204, el hueco queda libre y el registro solo contiene la clase de la excepción;
-    - el contrato de las dos operaciones nuevas.
-  - Mecanismo: abrir la vista previa a otro usuario, guardar el fichero o conservar los metadatos hace fallar un test.
+- [ ] **T8a. Vista previa de punta a punta, con su contrato.**
+  - Objetivo: previsualizar HEIC, BMP y TIFF sin guardar nada.
+  - RF: RF-11, y RF-2, RF-4, RF-12 y RF-14 en lo que toca a la vista previa.
+  - Ficheros: `backend/apps/photos/imaging.py` (`render_preview`), `services.py` (`preview_photo`), `serializers.py`, `views.py` y `urls.py`; `backend/apps/core/tests/test_csrf_guard.py` (recorrido); `backend/openapi.json` y `frontend/src/api/schema.gen.ts`; y en `backend/apps/photos/tests/`: `test_preview_api.py`, `test_permissions_api.py`, `test_order.py`, `test_failures.py`, `test_contract.py` y `conftest.py` (se amplía).
+  - Tests primero (fallan porque la ruta no existe):
+    - con 2048, lado largo 2048; sin parámetro, 1024; con 1536 o repetido, `size_invalid` sin descodificar; una imagen más pequeña que el tamaño pedido no se agranda;
+    - permisos, uno por caso y con el bien `paused` y `active`: sin token CSRF, anónimo, no propietario que ve el bien (también staff y superusuario) y no visible (el mismo 404 de la subida, comparado byte a byte); un identificador mal formado da 400 `asset_id_invalid` sin llamar a `asset_access` con el texto;
+    - el propietario recibe un JPEG derecho sin APP1, APP2 ni COM y sin centinelas para HEIC, BMP y TIFF, con `Cache-Control: no-store` y `X-Content-Type-Options: nosniff`; JPEG, PNG, WebP y GIF dan `file_preview_unsupported`; un campo de texto en el formulario da `field_unknown`;
+    - no queda ningún fichero nuevo en el almacenamiento ni en el temporal;
+    - cuenta para el límite horario (la 31 da 429), y `preview_photo` se llama en el nivel superior, antes de abrir ninguna `atomic`;
+    - con dos reservas tomadas, la tercera da 503 `service_busy` sin descodificar y cuenta; `identify` va fuera del hueco y solo `render_preview` dentro;
+    - fallos forzados: `MemoryError` o cualquier excepción al descodificar dan 500 `internal_error`, sin ficheros nuevos;
+    - el orden de las comprobaciones por pares, con `size_invalid` en el lugar del rectángulo;
+    - un cuerpo mayor que el tope da 413 también en esta vista;
+    - el contrato: ruta, `operationId`, etiqueta, cabecera CSRF, parámetro `size`, cuerpo multipart solo con `file`, y el 200 `image/jpeg`; el recorrido de `test_contract.py` y el de la guarda del URLconf alcanzan la vista nueva (el primero hoy fija la lista exacta de vistas y cambia).
+  - Mecanismo: abrir la vista previa a otro usuario, guardar el fichero, conservar los metadatos, quitar su cuenta en la ventana horaria, comprobar el límite horario después de leer el formulario, quitar el guardián de descodificaciones o quitar la comprobación de formato hace fallar un test.
   - Para y pide visto bueno: con el diff del contrato, antes de regenerar `openapi.json` y `schema.gen.ts`.
-  - Hecho cuando: pytest, `ruff`, el control de desfase y `npm run api:check` pasan.
-  - Commit: `feat(photos): add photo preview and delete endpoints`.
+  - Hecho cuando: pytest, `ruff`, el control de desfase y `npm run api:check` pasan, y las mutaciones están anotadas en validation.md con sha256.
+  - Commit: `feat(photos): add photo preview endpoint`.
+
+- [ ] **T8b. Borrado de punta a punta, con su contrato.**
+  - Objetivo: borrar una foto propia.
+  - RF: RF-13, y RF-2, RF-4 y RF-14 en lo que toca al borrado.
+  - Ficheros: `backend/apps/photos/errors.py` (foto inexistente), `services.py` (`delete_photo`), `views.py` y `urls.py`; `backend/apps/core/tests/test_csrf_guard.py` (recorrido); `backend/openapi.json` y `frontend/src/api/schema.gen.ts`; y en `backend/apps/photos/tests/`: `test_delete_api.py`, `test_permissions_api.py`, `test_order.py`, `test_failures.py`, `test_contract.py` y `conftest.py` (se amplía).
+  - Tests primero (fallan porque la ruta no existe):
+    - tras borrar no quedan el registro ni los dos ficheros y se puede subir otra con el bien en 10; el segundo borrado da 404; una foto de otro bien da 404 y no se borra; la foto inexistente y el bien no visible dan el mismo 404, comparado byte a byte;
+    - permisos, uno por caso y con el bien `paused` y `active`: sin token CSRF, anónimo, no propietario (403 aunque la foto no exista, también staff y superusuario) y propietario;
+    - `parse_public_id` va antes de `asset_access`: un identificador de bien mal formado da 400 `asset: asset_id_invalid` y uno de foto, 400 `photo: photo_id_invalid`, también con un bien que no se ve, y a `asset_access` nunca le llega el texto de la ruta;
+    - el `FOR UPDATE` de la foto va antes del `DELETE`, y `delete_photo` se llama en el nivel superior, antes de abrir ninguna `atomic`;
+    - el borrado no cuenta en la ventana horaria;
+    - si falla el borrado de un fichero con el registro ya borrado, la respuesta es 204, el hueco queda libre y el registro solo contiene la clase de la excepción; si falla el borrado del registro, 500 `internal_error` y no se ha borrado nada;
+    - un método distinto de `DELETE` da 405 tras autenticar; un cuerpo mayor que el tope da 413;
+    - el contrato de la operación y los recorridos de `test_contract.py` y de la guarda.
+  - Mecanismo: quitar la comprobación del propietario, validar el identificador de la foto después de `asset_access`, no filtrar la foto por su bien, quitar el bloqueo de la foto, contar el borrado en la ventana horaria o dejar pasar el fallo del fichero hace fallar un test.
+  - Para y pide visto bueno: con el diff del contrato, antes de regenerar `openapi.json` y `schema.gen.ts`.
+  - Hecho cuando: pytest, `ruff`, el control de desfase y `npm run api:check` pasan, y las mutaciones están anotadas en validation.md con sha256.
+  - Commit: `feat(photos): add photo delete endpoint`.
 
 - **T9. Unida a la T10 el 30-11.** Sin contenido: el comando de limpieza de ficheros huérfanos pasa a la T10, con su commit propio.
 
