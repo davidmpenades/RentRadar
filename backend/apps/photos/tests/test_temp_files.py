@@ -1,14 +1,20 @@
 import tempfile
+import types
+import uuid
 
 import pytest
 from django.core.files.uploadhandler import (
     MemoryFileUploadHandler,
     TemporaryFileUploadHandler,
 )
+from django.http import HttpRequest
 from django.http.multipartparser import MultiPartParser
+from PIL import Image
 
 from apps.core.api import ApiError
 from apps.photos.errors import PhotoInputError
+from apps.photos.tests.conftest import TOKEN, upload_file
+from apps.photos.tests.images import encode
 from apps.photos.upload import SinglePhotoUploadHandler, read_photo_form
 
 BOUNDARY = "testboundary"
@@ -218,3 +224,206 @@ def test_the_reading_does_not_use_the_handlers_of_the_settings(rf, scratch, sett
     read_photo_form(request, field_names=CROP_FIELDS)
 
     assert files_in(scratch) == []
+
+
+# La subida por la API, con ficheros de más de 2,5 MiB (T7b)
+
+API_FILE_BYTES = 3_000_000
+
+
+def large_png(size=API_FILE_BYTES):
+    # Un PNG válido cuyo relleno final repite el fragmento centinela
+    data = encode(Image.new("RGB", (800, 600), (30, 30, 200)), "PNG")
+    return data + (FRAGMENT * (size // len(FRAGMENT) + 1))[: size - len(data)]
+
+
+def ref(asset):
+    return str(asset.public_id)
+
+
+def nothing_of_the_original(storage_root):
+    stored = [path for path in storage_root.rglob("*") if path.is_file()]
+    return all(FRAGMENT not in path.read_bytes() for path in stored)
+
+
+@pytest.fixture
+def no_body_parsing(monkeypatch):
+    # Django analiza el cuerpo con los manejadores por defecto al leer POST o FILES
+    def forbidden(self):
+        raise AssertionError(
+            "la petición se ha analizado con los manejadores por defecto"
+        )
+
+    monkeypatch.setattr(HttpRequest, "_load_post_and_files", forbidden)
+
+
+@pytest.fixture
+def listing_while_rendering(monkeypatch, scratch):
+    listings = []
+    from apps.photos import services
+
+    real = services.render_photo
+
+    def render(*args, **kwargs):
+        listings.append(files_in(scratch))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(services, "render_photo", render)
+    return listings
+
+
+@pytest.mark.django_db
+def test_a_correct_upload_of_a_large_file_writes_nothing_in_the_temp_dir(
+    owner_client,
+    post_photo,
+    asset,
+    storage_root,
+    stored_names,
+    scratch,
+    listing_while_rendering,
+    no_body_parsing,
+):
+    response = post_photo(owner_client, ref(asset), {"file": upload_file(large_png())})
+
+    assert response.status_code == 201
+    assert listing_while_rendering == [[]]
+    assert files_in(scratch) == []
+    assert len(stored_names()) == 2
+    assert nothing_of_the_original(storage_root)
+
+
+@pytest.mark.django_db
+def test_a_file_rejected_by_its_format_leaves_nothing_anywhere(
+    owner_client,
+    post_photo,
+    asset,
+    storage_root,
+    stored_names,
+    scratch,
+    no_body_parsing,
+):
+    fields = {"file": upload_file(original_of(API_FILE_BYTES))}
+
+    response = post_photo(owner_client, ref(asset), fields)
+
+    assert response.status_code == 400
+    assert files_in(scratch) == []
+    assert stored_names() == []
+
+
+@pytest.mark.django_db
+def test_a_file_rejected_by_its_crop_leaves_nothing_anywhere(
+    owner_client,
+    post_photo,
+    asset,
+    storage_root,
+    stored_names,
+    scratch,
+    listing_while_rendering,
+    no_body_parsing,
+):
+    fields = {"file": upload_file(large_png()), "crop_left": "500"}
+
+    response = post_photo(owner_client, ref(asset), fields)
+
+    assert response.status_code == 400
+    assert listing_while_rendering == []
+    assert files_in(scratch) == []
+    assert stored_names() == []
+
+
+@pytest.mark.django_db
+def test_a_forced_failure_leaves_nothing_anywhere(
+    owner_client,
+    post_photo,
+    asset,
+    storage_root,
+    stored_names,
+    scratch,
+    failing_storage,
+    no_body_parsing,
+):
+    failing_storage()
+
+    response = post_photo(owner_client, ref(asset), {"file": upload_file(large_png())})
+
+    assert response.status_code == 500
+    assert files_in(scratch) == []
+    assert stored_names() == []
+
+
+# Los rechazos anteriores a la lectura no tocan el cuerpo ni el disco
+
+REJECTED_BEFORE_READING = {
+    "no csrf token": (lambda env: dict(client=env.owner_client, token=None), 403),
+    "a wrong csrf token": (
+        lambda env: dict(client=env.owner_client, token="z9Y8x7W6" * 4),
+        403,
+    ),
+    "the anonymous": (lambda env: dict(client=env.client_of()), 401),
+    "a stranger who sees the asset": (
+        lambda env: dict(client=env.stranger_client, active=True),
+        403,
+    ),
+    "a stranger and a paused asset": (
+        lambda env: dict(client=env.stranger_client),
+        404,
+    ),
+    "a missing asset": (
+        lambda env: dict(client=env.owner_client, ref=str(uuid.uuid4())),
+        404,
+    ),
+    "a malformed id": (lambda env: dict(client=env.owner_client, ref="not-an-id"), 400),
+    "ten photos already": (lambda env: dict(client=env.owner_client, photos=10), 409),
+    "the hourly window used up": (
+        lambda env: dict(client=env.owner_client, window=30),
+        429,
+    ),
+}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("case", REJECTED_BEFORE_READING)
+def test_a_rejection_before_reading_writes_nothing_and_never_parses_the_body(
+    owner_client,
+    stranger_client,
+    client_of,
+    post_photo,
+    asset,
+    storage_root,
+    stored_names,
+    scratch,
+    no_body_parsing,
+    make_photo,
+    window_of,
+    clock,
+    case,
+):
+    build, expected = REJECTED_BEFORE_READING[case]
+    spec = build(
+        types.SimpleNamespace(
+            owner_client=owner_client,
+            stranger_client=stranger_client,
+            client_of=client_of,
+        )
+    )
+    if spec.get("active"):
+        from apps.assets.models import Asset, AssetStatus
+
+        Asset.objects.filter(pk=asset.pk).update(status=AssetStatus.ACTIVE)
+    for _ in range(spec.get("photos", 0)):
+        make_photo()
+    if "window" in spec:
+        window_of(spec["window"])
+
+    response = post_photo(
+        spec["client"],
+        spec.get("ref", ref(asset)),
+        {"file": upload_file(large_png())},
+        token=spec.get("token", TOKEN),
+    )
+
+    assert response.status_code == expected
+    assert files_in(scratch) == []
+    assert holding_the_original(scratch) == []
+    assert stored_names() == []

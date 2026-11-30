@@ -11,3 +11,24 @@ class PhotoInputError(Exception):
         super().__init__()
         self.field = field
         self.code = code
+
+
+# Errores del servicio de subida: sin HTTP y sin valores recibidos
+class AssetNotVisible(Exception):
+    pass
+
+
+class NotTheOwner(Exception):
+    pass
+
+
+class PhotoLimitReached(Exception):
+    pass
+
+
+class ServiceBusy(Exception):
+    pass
+
+
+class InternalPhotoError(Exception):
+    pass

@@ -1,0 +1,178 @@
+import json
+
+import pytest
+from django.core.management import call_command
+from django.urls import URLResolver, get_resolver
+
+from apps.photos.tests.conftest import TOKEN
+
+PATH = "/api/v1/assets/{asset_id}/photos/"
+FORM_FIELDS = {"file", "crop_left", "crop_top", "crop_width", "crop_height"}
+ERROR_STATUSES = {"400", "401", "403", "404", "409", "413", "429", "500", "503"}
+
+
+@pytest.fixture
+def spec(tmp_path):
+    destination = tmp_path / "openapi.json"
+    call_command(
+        "spectacular",
+        "--validate",
+        "--fail-on-warn",
+        "--format",
+        "openapi-json",
+        "--lang",
+        "en",
+        "--file",
+        str(destination),
+    )
+    return json.loads(destination.read_text())
+
+
+def resolve(spec, node):
+    while "$ref" in node:
+        target = spec
+        for part in node["$ref"].removeprefix("#/").split("/"):
+            target = target[part]
+        node = target
+    return node
+
+
+def callbacks(patterns):
+    for pattern in patterns:
+        if isinstance(pattern, URLResolver):
+            yield from callbacks(pattern.url_patterns)
+        else:
+            yield pattern.callback
+
+
+def photo_views():
+    classes = {
+        getattr(callback, "view_class", None)
+        for callback in callbacks(get_resolver("config.urls").url_patterns)
+    }
+    return [cls for cls in classes if cls and cls.__module__ == "apps.photos.views"]
+
+
+# La operación
+
+
+def test_the_upload_path_has_only_a_post(spec):
+    assert set(spec["paths"][PATH]) == {"post"}
+
+
+def test_the_operation_id_and_the_tag(spec):
+    operation = spec["paths"][PATH]["post"]
+
+    assert operation["operationId"] == "uploadAssetPhoto"
+    assert operation["tags"] == ["photos"]
+
+
+def test_the_asset_id_and_the_csrf_header_are_required_parameters(spec):
+    parameters = {p["name"]: p for p in spec["paths"][PATH]["post"]["parameters"]}
+
+    assert parameters["asset_id"]["in"] == "path"
+    assert parameters["asset_id"]["required"] is True
+    assert parameters["X-CSRFToken"]["in"] == "header"
+    assert parameters["X-CSRFToken"]["required"] is True
+
+
+def test_the_request_body_is_a_multipart_form_with_the_five_fields(spec):
+    body = spec["paths"][PATH]["post"]["requestBody"]
+
+    assert body["required"] is True
+    assert set(body["content"]) == {"multipart/form-data"}
+    schema = resolve(spec, body["content"]["multipart/form-data"]["schema"])
+    assert set(schema["properties"]) == FORM_FIELDS
+    assert set(schema["required"]) == FORM_FIELDS
+    assert schema["properties"]["file"]["format"] == "binary"
+
+
+def test_the_multipart_schema_is_called_photo_upload_request(spec):
+    body = spec["paths"][PATH]["post"]["requestBody"]
+
+    assert body["content"]["multipart/form-data"]["schema"] == {
+        "$ref": "#/components/schemas/PhotoUploadRequest"
+    }
+    stray = [
+        name
+        for name in spec["components"]["schemas"]
+        if name.startswith("PhotoUpload") and name != "PhotoUploadRequest"
+    ]
+    assert stray == []
+
+
+def test_the_429_uses_the_api_error_that_already_has_retry_after(spec):
+    response = spec["paths"][PATH]["post"]["responses"]["429"]
+
+    assert response["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ApiError"
+    }
+    assert "retry_after" in spec["components"]["schemas"]["ApiError"]["properties"]
+
+
+def test_the_201_is_a_photo_with_three_required_keys(spec):
+    response = spec["paths"][PATH]["post"]["responses"]["201"]
+
+    schema = resolve(spec, response["content"]["application/json"]["schema"])
+    assert set(schema["properties"]) == {"id", "width", "height"}
+    assert set(schema["required"]) == {"id", "width", "height"}
+    assert schema["properties"]["id"]["format"] == "uuid"
+    assert schema["properties"]["width"]["type"] == "integer"
+    assert schema["properties"]["height"]["type"] == "integer"
+    assert spec["paths"][PATH]["post"]["responses"]["201"]["content"][
+        "application/json"
+    ]["schema"] == {"$ref": "#/components/schemas/Photo"}
+
+
+def test_every_error_status_is_documented_with_a_code(spec):
+    responses = spec["paths"][PATH]["post"]["responses"]
+
+    assert set(responses) >= ERROR_STATUSES
+    for status in ERROR_STATUSES:
+        schema = resolve(
+            spec, responses[status]["content"]["application/json"]["schema"]
+        )
+        assert "code" in schema["properties"]
+
+
+def test_the_cookie_session_security_is_declared(spec):
+    assert "cookieAuth" in str(spec["paths"][PATH]["post"]["security"])
+
+
+# Lo que no debe existir
+
+
+def test_no_media_route_is_mounted():
+    routes = [
+        str(getattr(pattern, "pattern", ""))
+        for pattern in get_resolver("config.urls").url_patterns
+    ]
+
+    assert not any("media" in route for route in routes)
+
+
+# El tope del cuerpo en cada vista de fotos
+
+
+def test_the_walk_finds_the_photo_views():
+    assert [cls.__name__ for cls in photo_views()] == ["AssetPhotoListView"]
+
+
+def test_every_photo_view_limits_the_request_body():
+    assert photo_views()
+    assert all(cls.limits_request_body is True for cls in photo_views())
+
+
+def test_the_upload_view_answers_413_to_a_body_over_the_cap(
+    owner_client, asset, storage_root
+):
+    response = owner_client.generic(
+        "POST",
+        f"/api/v1/assets/{asset.public_id}/photos/",
+        data=bytes(15_745_025),
+        content_type="multipart/form-data; boundary=x",
+        headers={"X-CSRFToken": TOKEN},
+    )
+
+    assert response.status_code == 413
+    assert response.json() == {"code": "payload_too_large"}

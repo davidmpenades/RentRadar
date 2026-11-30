@@ -133,7 +133,7 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
   - Nota: aplicada el 30-11. La lectura del multipart se adelantó como tarea propia y el comando de limpieza (T9) se unió a la T10, con un máximo de 10 tareas.
   - Commit: `feat(photos): add in-memory upload reader`.
 
-- [ ] **T7b. Subida de punta a punta: servicio, almacenamiento, serializers, vista, ruta, servicio ocupado y contrato.**
+- [x] **T7b. Subida de punta a punta: servicio, almacenamiento, serializers, vista, ruta, servicio ocupado y contrato.**
   - Objetivo: que un propietario suba una foto por la API y quede guardada, con todos los límites y permisos, usando el lector de la T7a.
   - RF: RF-1, RF-2, RF-4, RF-5, RF-10, RF-12 y RF-14.
   - Ficheros: `backend/apps/photos/errors.py` (se amplía con los errores de dominio, sin HTTP: bien no visible, no propietario, límite de 10 fotos, servicio ocupado y fallo interno), `services.py` (`upload_photo` y `DecodeSlots`), `storage.py`, `serializers.py`, `views.py` y `urls.py`; `backend/config/urls.py`; `backend/apps/core/tests/` (recorridos de la guarda del URLconf); `backend/openapi.json` y `frontend/src/api/schema.gen.ts`; y en `backend/apps/photos/tests/`: `test_upload_api.py`, `test_serializers.py`, `test_permissions_api.py`, `test_limits.py`, `test_concurrency.py`, `test_window.py`, `test_temp_files.py` (se amplía), `test_failures.py`, `test_busy.py`, `test_order.py` y `test_contract.py`.

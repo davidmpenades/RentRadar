@@ -1,8 +1,8 @@
 # Validación 010 — Fotos de los bienes
-Estado: en curso (T1 a T6 hechas; T7a pendiente de visto bueno)
+Estado: en curso (T1 a T7a hechas; T7b en este commit)
 Spec: specs/010-asset-photos/spec.md · Plan: specs/010-asset-photos/plan.md · Tareas: specs/010-asset-photos/tasks.md
 
-Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4), las reglas puras (T5) y el procesado de imagen (T6). Quedan para las tareas siguientes: las pruebas de mecanismo (T7, T8 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
+Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4), las reglas puras (T5) el procesado de imagen (T6), la lectura del formulario en memoria (T7a) y la subida de punta a punta (T7b). Quedan para las tareas siguientes: las pruebas de mecanismo (T8 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
 
 ## T1. Plataforma de imagen
 
@@ -431,3 +431,62 @@ Cada mutación se hizo sobre `upload.py`, con una copia fuera del repositorio, y
 - Cuerpo troceado real, `Content-Length` que miente y gunicorn: sin cubrir, como en la 009.
 - Memoria: el original ocupa su tamaño en el `BytesIO`; la copia que haga después `getvalue()` y el pico de `Image.open` se miden en la T10.
 - Un cuerpo vacío (`Content-Length` 0): sin test propio.
+
+## T7b. Subida de punta a punta
+
+### Qué entra
+- `photos/errors.py` (se amplía): `AssetNotVisible`, `NotTheOwner`, `PhotoLimitReached`, `ServiceBusy` e `InternalPhotoError`, clases vacías, sin HTTP ni valores.
+- `photos/services.py` (se amplía): `DecodeSlots` (un `BoundedSemaphore` cuyo `reserve()` no espera) y `upload_photo`, con el orden del plan: identificador, `asset_access`, `count_upload` en el nivel superior, recuento rápido, lectura del formulario, `identify` fuera del hueco, rectángulo, `render_photo` dentro del hueco y, en `atomic(durable=True)`, `lock_asset_row`, recuento e inserción. El `BytesIO` se cierra en un `finally`, y los ficheros se borran si no llega a haber foto.
+- `photos/storage.py`: `photo_storage()` (`FileSystemStorage` con la raíz de settings leída al llamar, ficheros 0600 y directorios 0700) y `file_names(key)`.
+- `photos/serializers.py`: `PhotoSerializer` (`id`, `width`, `height`; `Serializer`, no `ModelSerializer`), `PhotoErrorSerializer` (400 de `invalid_fields`, con `params` como lista de códigos) y `PhotoUploadSerializer` (solo documenta el multipart; el esquema sale como `PhotoUploadRequest`). El 429 usa `ApiError`, que ya lleva `retry_after`.
+- `photos/views.py` y `urls.py`: `AssetPhotoListView`, solo `POST`, en `POST /api/v1/assets/<asset_id>/photos/` (`asset-photo-list`). La ruta usa `<str:>`: un identificador mal formado llega a la vista y da su 400. `config/urls.py` incluye `apps.photos.urls`.
+- Tests: once módulos de `photos/tests/` (`test_upload_api`, `test_serializers`, `test_permissions_api`, `test_limits`, `test_concurrency`, `test_window`, `test_temp_files` ampliado, `test_failures`, `test_busy`, `test_order` y `test_contract`) y dos tests del recorrido de la guarda en `core/tests/test_csrf_guard.py`.
+- Resultado: `apps/photos`, 889 pasados; suite completa, 3651 pasados y 2 omitidos; `ruff check`, `ruff format --check` y `manage.py check` sin incidencias.
+- Primera ejecución sin implementar: 179 fallos y 2 errores de preparación por la ruta ausente; 25 tests que pasaban por casualidad (comprobaban «no se guarda nada») se endurecieron para exigir también el estado y el cuerpo de la respuesta.
+- Contrato: `openapi.json` y `schema.gen.ts` no se tocan en esta sección; se regeneran con el visto bueno del diff.
+
+### Decisiones
+- **`_guarded`.** Envuelve solo la llamada arriesgada (`identify`, `render_photo` y la escritura con la inserción). Deja pasar tal cual `PhotoInputError`, `ServiceBusy` y `PhotoLimitReached`; cualquier otra excepción, `MemoryError` incluida, se registra solo por su clase y sale como `InternalPhotoError`, lanzado fuera del `except`. `ServiceBusy` sale de `reserve()`, que queda fuera de `_guarded`; `PhotoLimitReached` sale de una devolución `None`, no de una excepción.
+- **`cookieAuth` en la operación.** El plan daba por bueno, sin verificar, que una subclase de `SessionAuthentication` se publica como `cookieAuth`. No es así: drf-spectacular avisa («could not resolve authenticator») y, si se registra una extensión con el mismo nombre, avisa de dos componentes `cookieAuth` con distinta identidad; la CI usa `--fail-on-warn`. Se declara la seguridad en la operación con `extend_schema(auth=[{"cookieAuth": []}])`, que reutiliza el esquema que ya publica la 009. Sin extensión nueva. Lo que sí se cumple: `parser_classes = []` no genera avisos.
+- **Cortes del JPEG en los tests.** Cuatro tests cortaban el JPEG de 800 × 600 en 300 bytes (`test_busy` dos veces, `test_order` y `test_upload_api`). Ese JPEG pesa 8229 bytes y su cabecera llega hasta el marcador SOS en el byte 609: con 300, 400 o 500 bytes `Image.open` ya falla y el servicio responde, con razón, `file_format_unsupported`, no `file_corrupt`. Con 700 bytes o más (también la mitad) abre y falla `load()`. Era un error de los tests, no del código; se cortan a la mitad (`[:len(data)//2]`) y ninguna expectativa cambia. Dos tests parametrizados que usan el mismo caso pasaban solo porque comprobaban 400 a secas.
+- **El 409 por diez fotos cuenta como subida.** El servicio llama a `count_upload` antes de contar las fotos del bien. Lo fija el orden de `spec.md:132` («permiso sobre el bien o la foto, límite horario (RF-12), límite de 10 fotos (RF-5), formato…») y la definición de «subida contada» de `spec.md:43` («toda subida de un usuario con sesión que supera la comprobación de permisos, aunque después se rechace o falle»). La spec no nombra el 409 en esa frase: se entiende como un rechazo posterior a los permisos. Lo prueba `test_the_attempt_over_the_limit_still_counts_as_an_upload` (`test_limits.py`).
+- **Solo `POST`.** `http_method_names = ["post"]`: cualquier otro método da 405 tras autenticar, y el anónimo recibe antes el 401.
+
+### El camino del CSRF y el cuerpo
+Comprobado en el código de Django 5.2.18 de la imagen y en DRF, sin ejecutar nada:
+- `RequestBodyLimitMiddleware` solo mira `META`. El `CsrfViewMiddleware` global sale en `process_view` por `csrf_exempt` antes de `_check_token`, porque toda vista de DRF lo es (`as_view`).
+- La línea que podría leer el cuerpo es `request.POST.get("csrfmiddlewaretoken", "")` en `_check_token` (`csrf.py:368` de Django, solo en un `POST`). Aquí la ejecuta únicamente la comprobación propia: `CsrfEnforcedMixin.initial` llama a `enforce_csrf(request._request)`, que asigna `http_request.POST = QueryDict()` antes de `CSRFCheck`. Con `_post` ya fijado, el getter no entra en `_load_post_and_files` y la línea 368 lee un `QueryDict` vacío y pasa a la cabecera `X-CSRFToken`. No se analiza el multipart ni se crea un temporal.
+- `SessionAfterCsrfAuthentication` anula `enforce_csrf` de DRF, así que la autenticación tampoco llama a `CSRFCheck`. El resto de `initial` de DRF (negociación, versión, autenticación por sesión, permisos) no toca `POST`, `FILES` ni `data`, y la vista no usa `request.data` (`parser_classes = []`).
+- Fuera de los tests, solo `apps/core/csrf.py` menciona `request.POST`, y nadie usa `request.FILES` ni `request.body`.
+- **Cómo llega la petición al lector.** Con `request._request`, como ya hace `users/views.py`. El `content_type` de la petición de DRF devuelve la cabecera entera, con el boundary; el de `HttpRequest` solo `multipart/form-data`, que es lo que compara `read_photo_form`. Con la de DRF fallaría siempre; una subida correcta que da 201 lo ata.
+- **Lo que lo fija.** `test_temp_files.py` sustituye `HttpRequest._load_post_and_files` por una función que falla, con un fichero de más de 2,5 MiB y la carpeta temporal en una carpeta de prueba: ningún rechazo anterior a la lectura (sin token, token erróneo, anónimo, ajeno que ve el bien, ajeno con el bien pausado, inexistente, identificador mal formado, diez fotos y ventana agotada) ni la subida correcta llaman a esa carga ni dejan nada en disco. La mutación 5 de abajo lo comprueba.
+
+### Excepción a la lista de ficheros de tasks.md
+- La T7b toca `photos/tests/conftest.py`, que `tasks.md` no nombra: fixtures comunes (raíz de almacenamiento en una carpeta de prueba, cliente con sesión y CSRF, imágenes, espías del lector y del reloj, guardián, almacenamiento que falla, ventana horaria y segundo bien). Es la misma excepción de la T4 («un módulo por capa» del plan); la alternativa era repetir esos fixtures en once módulos.
+- Antes de la T7b se corrigió `upload.py` (T7a) en su propio commit: ver «Corrección hallada por la T7b» en la T7a.
+
+### Pruebas de mutación
+Cada mutación se hizo sobre el fichero real, con una copia fuera del repositorio, y se restauró desde esa copia con el mismo sha256. Tras cada una se ejecutó `pytest -q apps/photos` completo (889 tests).
+- `services.py`, original y restaurado, las cuatro veces: `3f4ee6fb7a2c91154346823cbbf2d8dafe72f7e146df92b092be5b39fc4fc213`.
+- `csrf.py`, original y restaurado: `8904d391cbd7231b0fee8c5fedae85ce13530c1706bff2433fc20244acaa7bca`.
+
+| Mutación | Mutado (sha256) | Fallos |
+|---|---|---|
+| 1. Quitar la comprobación del propietario | `ef833c69db8959ad9a56eb1bd9e9eeddc3490716bbd896331ed8c01dd516bdab` | 8: el 403 de quien ve el bien (también staff y superusuario), el propietario que sale de la sesión y no del formulario, el rechazo que no lee, guarda ni cuenta, el permiso antes del límite horario, el temporal del ajeno y el contador del ajeno |
+| 2. Moverla después de leer el formulario | `5aedeaca1ea357c3068302151f02a2b960eb9b45e30ce5751286afaa6cb99595` | 4: el propietario que sale de la sesión, el rechazo que no lee ni cuenta, el permiso antes del límite horario y el contador del ajeno |
+| 3. Quitar el límite horario (la llamada a `count_upload`) | `681d8fe79dc10756755445d573d7147174d7c0f4007e289209bd7d50e3312b16` | 14: diez de `test_window.py` (la 31, la espera, 3599 y 3600 s, el rechazo que no lee, la corrupta que cuenta, el bloqueo del contador, el servicio dentro de otra transacción y el contador confirmado tras un fallo, dos veces), más los de `test_busy`, `test_limits`, `test_order` y `test_temp_files` |
+| 4. Quitar el guardián de descodificaciones (`reserve()` solo hace `yield`) | `254bb45282fdbc551c56b95e5397703d6bfd6b66ca2a45150df8d04ccc91b0fa` | 5, todos de `test_busy.py`: las dos reservas y la tercera ocupada, el error de dominio sin valores, el 503 con dos descodificaciones en curso, la misma petición con los huecos libres y el 503 antes que un fichero que no descodifica |
+| 5. En `apps/core/csrf.py`, quitar la línea que vacía `http_request.POST` antes de `CSRFCheck` | `b4ed2f3d24fb29b17ab59a1a418522ad15e57e2ee0a26f924e8c73103eaf9c4f` | 80: los de `test_temp_files.py` que sustituyen `_load_post_and_files` (nueve rechazos, la subida correcta de un fichero grande y los tres casos de punta a punta) y todas las subidas con un token válido, porque la comprobación consume el cuerpo antes de que lo lea el lector |
+
+- La mutación 5 se aplicó solo durante la prueba y `csrf.py` volvió a su sha256 original; la T7b no cambia el código de `apps/core` (sí cambia `apps/core/tests/test_csrf_guard.py`).
+- Ninguna mutación sobrevivió.
+
+### Hallazgos para las tareas siguientes
+- **Para la spec que sirva las fotos (011, 021, 022 o 023):** los ficheros se guardan con modo 0600 y el directorio con 0700, del UID 10001. Un proceso del mismo UID (el backend) los lee; otro contenedor o usuario (un proxy con un volumen compartido) no podría. Hoy el volumen `photos-data` solo está montado en el servicio `backend`. Esa spec debe elegir entre servirlas desde Django (el modo vale tal cual) o cambiar el modo y el volumen si las sirve otro proceso.
+- **Para la 011, el tope del cuerpo no cubre las rutas que no existen:** un `POST` con la cookie `csrftoken` bien formada a una URL que no existe (la cookie la elige el propio cliente, así que no hace falta sesión: un anónimo puede provocarlo) hace que la vista 404 de Django (`page_not_found`, con `@requires_csrf_token`) ejecute `_check_token`, que lee `request.POST` antes de mirar la cabecera; eso analiza el multipart con los manejadores por defecto (con más de 2,5 MiB, un temporal en disco). El tope de la T3 solo actúa en las vistas marcadas con `limits_request_body`. Se resuelve con el tope del cuerpo del proxy en todas las rutas o con una vista 404 propia. No comprobado con una petición real.
+- **`request._request`:** la vista usa este atributo no documentado de DRF para dar al lector la `HttpRequest` de Django; es la deuda ya anotada en MEMORY.md (con `CSRFCheck`), a revisar al actualizar DRF.
+- **T8:** la vista previa y el borrado reutilizan `_guarded`, `DecodeSlots` y la traducción de errores de `views.py`; la vista previa llama a `read_photo_form` con `field_names=()`.
+
+### Sin cubrir
+- Dos procesos reales, `Content-Length` que miente y gunicorn: sin cubrir, como en la 009.
+- Memoria y tiempo de una subida de 40 MP: se miden en la T10.

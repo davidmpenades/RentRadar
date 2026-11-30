@@ -1,0 +1,132 @@
+from django.utils import timezone
+from django.utils.cache import patch_cache_control
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import status
+from rest_framework.exceptions import NotFound, PermissionDenied, Throttled
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.core.api import ApiError
+from apps.core.csrf import CsrfEnforcedMixin, SessionAfterCsrfAuthentication
+from apps.core.serializers import ApiErrorSerializer
+from apps.photos.errors import (
+    AssetNotVisible,
+    InternalPhotoError,
+    NotTheOwner,
+    PhotoInputError,
+    PhotoLimitReached,
+    ServiceBusy,
+    UploadWindowExceeded,
+)
+from apps.photos.serializers import (
+    PhotoErrorSerializer,
+    PhotoSerializer,
+    PhotoUploadSerializer,
+)
+from apps.photos.services import DecodeSlots, upload_photo
+from apps.photos.storage import photo_storage
+from apps.photos.upload import read_photo_form
+
+CROP_FIELDS = ("crop_left", "crop_top", "crop_width", "crop_height")
+DECODINGS_AT_ONCE = 2
+
+# Una sola instancia por proceso: los tests ponen otra
+DECODE_SLOTS = DecodeSlots(DECODINGS_AT_ONCE)
+
+CSRF_HEADER = OpenApiParameter(
+    "X-CSRFToken",
+    OpenApiTypes.STR,
+    OpenApiParameter.HEADER,
+    required=True,
+    description="Igual al valor de la cookie csrftoken.",
+)
+ASSET_ID = OpenApiParameter(
+    "asset_id",
+    OpenApiTypes.STR,
+    OpenApiParameter.PATH,
+    description="Identificador público del bien: UUID en minúsculas con guiones.",
+)
+
+
+DOMAIN_ERRORS = (
+    AssetNotVisible,
+    NotTheOwner,
+    UploadWindowExceeded,
+    PhotoLimitReached,
+    ServiceBusy,
+    InternalPhotoError,
+    PhotoInputError,
+)
+
+
+def api_error_of(error):
+    if isinstance(error, AssetNotVisible):
+        return NotFound()
+    if isinstance(error, NotTheOwner):
+        return PermissionDenied()
+    if isinstance(error, UploadWindowExceeded):
+        return Throttled(wait=error.wait_seconds)
+    if isinstance(error, PhotoLimitReached):
+        return ApiError("photo_limit_reached")
+    if isinstance(error, ServiceBusy):
+        return ApiError("service_busy")
+    if isinstance(error, PhotoInputError):
+        return ApiError("invalid_fields", {error.field: [error.code]})
+    return ApiError("internal_error")
+
+
+class AssetPhotoListView(CsrfEnforcedMixin, APIView):
+    # El token se exige antes de autenticar y el cuerpo se lee con su propio lector
+    csrf_before_authentication = True
+    limits_request_body = True
+    authentication_classes = [SessionAfterCsrfAuthentication]
+    permission_classes = [IsAuthenticated]
+    parser_classes = []
+    http_method_names = ["post"]
+
+    @extend_schema(
+        operation_id="uploadAssetPhoto",
+        tags=["photos"],
+        # La misma cookie de sesión que el resto; la clase propia no tiene esquema
+        auth=[{"cookieAuth": []}],
+        parameters=[ASSET_ID, CSRF_HEADER],
+        request={"multipart/form-data": PhotoUploadSerializer},
+        responses={
+            201: PhotoSerializer,
+            400: PhotoErrorSerializer,
+            401: ApiErrorSerializer,
+            403: ApiErrorSerializer,
+            404: ApiErrorSerializer,
+            409: ApiErrorSerializer,
+            413: ApiErrorSerializer,
+            429: ApiErrorSerializer,
+            500: ApiErrorSerializer,
+            503: ApiErrorSerializer,
+        },
+    )
+    def post(self, request, asset_id):
+        # DRF no conserva el boundary en content_type: el lector necesita la de Django
+        http_request = request._request
+        translated = None
+        try:
+            photo = upload_photo(
+                user_id=request.user.pk,
+                asset_ref=asset_id,
+                read_form=lambda: read_photo_form(
+                    http_request, field_names=CROP_FIELDS
+                ),
+                now=timezone.now(),
+                storage=photo_storage(),
+                decode_slots=DECODE_SLOTS,
+            )
+        except DOMAIN_ERRORS as error:
+            translated = api_error_of(error)
+        # Se lanza fuera del except: el error de dominio no queda como contexto
+        if translated is not None:
+            raise translated
+
+        response = Response(PhotoSerializer(photo).data, status=status.HTTP_201_CREATED)
+        patch_cache_control(response, no_store=True)
+        return response
