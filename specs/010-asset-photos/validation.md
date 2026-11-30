@@ -1,5 +1,5 @@
 # Validación 010 — Fotos de los bienes
-Estado: en curso (T1 a T5 hechas; T6 hecha, pendiente de visto bueno)
+Estado: en curso (T1 a T6 hechas; T7a pendiente de visto bueno)
 Spec: specs/010-asset-photos/spec.md · Plan: specs/010-asset-photos/plan.md · Tareas: specs/010-asset-photos/tasks.md
 
 Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4), las reglas puras (T5) y el procesado de imagen (T6). Quedan para las tareas siguientes: las pruebas de mecanismo (T7, T8 y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
@@ -365,3 +365,68 @@ Cada mutación se hizo sobre el fichero real, con una copia fuera del repositori
 - **HEIC en el límite:** la `ispe` puede ser algo mayor que el tamaño visible por el relleno del codificador (los ficheros de 64 × 48 de `fixtures/` llevan una `ispe` de 64 × 64), así que un HEIC justo en el límite puede rechazarse con `image_too_large`. Es el lado prudente; no se ha probado con fotos reales.
 - **Imágenes derivadas (grid, iovl):** su lienzo también va escrito en los datos del elemento. No se ha verificado si libheif rechaza que no coincida con la `ispe` antes de reservar memoria; si no lo hace, la comprobación posterior a descodificar lo para, pero después de reservar. Queda para la auditoría de seguridad antes de lanzar.
 - **Modos poco comunes (F de TIFF, LAB, I de 32 bits):** sin probar. Un I de 32 bits se escala como si fuera de 16; si una conversión falla después de descodificar, sale tal cual (será `internal_error` en la T7), no `file_corrupt`.
+
+## T7a. Lectura del formulario en memoria
+
+### Qué entra
+- `photos/upload.py`:
+  - `SinglePhotoUploadHandler`: manejador de subida de Django que guarda el fichero en un `BytesIO`, sin nombre, con un solo fichero y un tope de 15 728 640 bytes;
+  - `PhotoForm`: el `BytesIO` del original, su tamaño y los campos de texto en crudo;
+  - `read_photo_form(http_request, *, field_names)`: llama directamente a `MultiPartParser` con ese único manejador. No usa `request.POST`, `request.FILES` ni los manejadores de `settings`.
+- Errores: un cuerpo que no se puede leer (no es `multipart/form-data`, multipart roto, más de 1000 campos, más de 2,5 MiB de texto, cabecera de parte enorme) da `ApiError("invalid_request")`. El resto da `PhotoInputError(campo, código)`, en este orden: `field_unknown`, `field_repeated`, `file_too_many`, `file_too_large` y `file_required`. Todo se lanza fuera de cualquier `except`.
+- Tests: `test_upload.py` (64 casos) y `test_temp_files.py` (15). Sin vista, ruta, servicio ni contrato: nada usa todavía el lector.
+- Resultado: `apps/photos`, 707 pasados; suite completa, 3467 pasados y 2 omitidos; `ruff check`, `ruff format --check` y `manage.py check` sin incidencias.
+- Primera ejecución sin implementar: error de recolección por `ModuleNotFoundError: apps.photos.upload`, así que todo cayó por importación. Tras implementar, los 79 pasaron a la primera.
+
+### Opción B: los campos que vienen después de un fichero rechazado se leen
+- Decisión del 30-11, recogida en el plan (commit 6e22ca4). El plan original cortaba con `StopUpload`.
+- Comprobado en `multipartparser.py` de Django 5.2.18 (imagen del backend) y con un manejador mínimo en un contenedor sin red:
+  - `SkipFile`, lanzado en `new_file` o en `receive_data_chunk`, lo captura el bucle de partes: cierra los ficheros de los manejadores, vacía solo esa parte y sigue con la siguiente. `file_complete` no se llama para la parte saltada;
+  - `StopUpload` sale del bucle y vacía el cuerpo, así que los campos siguientes no se leen. Por eso se descartó.
+- Se usa `SkipFile` en el segundo fichero (`new_file`) y al pasar el máximo (`receive_data_chunk`). Con un fichero de 15 728 641 bytes y después un campo desconocido o repetido, sale `field_unknown` o `field_repeated`, y lo mismo después de un segundo fichero.
+- Consecuencias:
+  - el manejador anota el nombre del campo de cada fichero que llega, también del saltado: un fichero en un campo que no es `file` da `field_unknown` aunque sea el segundo;
+  - con un fichero demasiado grande y un segundo fichero sale `file_too_many`, que es el orden de la tabla del plan;
+  - al saltar, Django cierra `handler.file`: con un segundo fichero cierra el búfer del primero. No importa, porque el resultado es un error y el búfer no se usa;
+  - el manejador libera el búfer al pasar el máximo, y el resto de la parte se lee y se descarta sin guardarlo.
+
+### Qué hace el manejador por defecto de Django (lo que evita este lector)
+- Los manejadores por defecto son `MemoryFileUploadHandler` y `TemporaryFileUploadHandler`, con `FILE_UPLOAD_MAX_MEMORY_SIZE` en 2 621 440 bytes.
+- El de memoria decide por el tamaño de todo el cuerpo de la petición, no por el del fichero: solo se activa si el cuerpo mide 2 621 440 bytes o menos.
+- Pasado ese umbral, el fichero entero se escribe en `tempfile.NamedTemporaryFile(suffix=".upload" + extensión del nombre original, dir=FILE_UPLOAD_TEMP_DIR)` y se queda en disco mientras viva el objeto. La extensión del nombre original viaja en el nombre del temporal.
+- Medido en un contenedor sin red, con el fichero «foto-secreta.jpg»: 2 000 000 bytes, nada en disco; 3 000 000 bytes, un fichero `….upload.jpg`; 2 621 440 bytes (justo 2,5 MiB), un fichero, porque el cuerpo con sus cabeceras ya pasa del umbral.
+- Lo fijan tres tests de control de `test_temp_files.py`. Los del lector comprueban que con el mismo fichero el directorio está vacío mientras se lee (un espía en `receive_data_chunk` lo lista en cada trozo) y después, con el formulario vivo, y que tampoco queda nada tras un rechazo.
+
+### Nombre de fichero vacío y excepciones del analizador
+- Con `filename=""` Django no entrega un fichero, sino un campo de texto llamado `file`. El lector lo trata como «sin fichero» (`file_required`) y no como `field_unknown`. Tampoco cuenta para `TooManyFilesSent`: 101 partes así se leen sin excepción (comprobado).
+- `TooManyFilesSent` queda cubierta por `SuspiciousOperation`, la clase base que se captura junto con `MultiPartParserError`. Con este lector no se puede provocar: el segundo fichero se salta antes de llegar a 100 y los de nombre vacío no cuentan como ficheros.
+- `UnicodeDecodeError` no se captura: ningún caso con bytes inválidos lo provoca, y capturarlo sería código muerto. Lo que fijan los tests con `\xff`:
+  - en el nombre de un campo de texto: Django no puede leer la cabecera de esa parte y la ignora; no sale `field_unknown` y el resto del formulario se lee;
+  - en el valor de un campo del rectángulo: llega con un U+FFFD por byte (`"\ufffd\ufffd"`); lo rechazará la T7b como `crop_not_integer`;
+  - en el nombre del fichero o en el nombre de su campo: la parte se ignora y sale `file_required`.
+- El texto máximo de 2,5 MiB se cruza un poco antes de lo que dice la cifra (con 2 621 440 bytes de valor ya salta); el test usa 2 621 441 y no fija el límite exacto.
+
+### Pruebas de mecanismo
+Cada mutación se hizo sobre `upload.py`, con una copia fuera del repositorio, y se restauró desde esa copia con el mismo sha256. Tras cada una se ejecutó `pytest -q apps/photos` completo.
+- `upload.py`, original y restaurado, las tres veces: `0c350a5183fa1a278ed9e5a1d8e68501f9f7a6373dd16efbbaded2f5761ebc48`.
+- a) El lector usa los manejadores por defecto de Django (`request.POST` y `request.FILES`; mutado `1d19c7cd65a18e030b4682385db5b749021cc227275f46f6c4a190e85d784711`): 19 fallos. Ocho son del directorio temporal: el espía mientras se lee, el fichero con el formulario vivo, el de justo 2,5 MiB, los cuatro rechazos y el de los manejadores de `settings`. Los otros once son de `test_upload.py`, porque ese lector no aplica los topes ni cuenta los ficheros.
+- b) El corte en 15 728 641 en lugar de 15 728 640 (mutado `d93fd133a6383b00e06715e905193a163de192e51445f98eccdab76242f4e103`): 4 fallos, entre ellos `test_one_byte_over_the_maximum_is_too_large`.
+- c) Se intercambian las comprobaciones de `field_unknown` y `field_repeated` (mutado `2a3fb2a45d715554b34110c1d56aaf51a63cb07bf27b4eaa26e09064dc8b4072`): 1 fallo, `test_with_several_errors_the_first_in_the_list_wins[unknown over repeated]`.
+- Un primer intento de (a) (mutado `12e948002eeeddc2f6d16531df54453396ce93d2735a6b8b6a7aa689429874c9`) dejaba el fichero temporal en el manejador, que se libera al volver, así que el test del formulario vivo no cayó. No era una mutación fiel: se restauró y se rehízo con `request.POST` y `request.FILES`, que viven con la petición, como en Django.
+- Ninguna mutación sobrevivió.
+
+### Hallazgos para las tareas siguientes
+- **T7b, el búfer:** `PhotoForm.file` es un `BytesIO` sin cerrar; el servicio lo cierra en su `finally`. `identify` recibe bytes: `form.file.getvalue()`.
+- **T7b, errores:** el lector ya lanza `PhotoInputError` con el campo (`non_field`, `crop_*` o `file`) y el código, y `ApiError("invalid_request")` para un cuerpo ilegible. Un `MemoryError` sale sin traducir.
+- **T8, vista previa:** se llama con `field_names=()`: cualquier campo de texto es `field_unknown`.
+- **021, orden del formulario:** con la opción B ya no importa el orden de los campos del `FormData`.
+- **Partes ilegibles:** Django ignora en silencio una parte cuya cabecera no puede leer (bytes no UTF-8 en el nombre del campo o del fichero). No se puede avisar de ello con este lector.
+- **T7b, CSRF y el cuerpo (sin comprobar):** la comprobación CSRF de Django, en un POST, puede leer `request.POST` para buscar `csrfmiddlewaretoken` antes de mirar la cabecera. Eso analizaría el multipart con los manejadores por defecto (temporal en disco con más de 2,5 MiB) y consumiría el cuerpo antes que el lector. La T7b debe comprobarlo en el código de Django de la imagen y en `CsrfEnforcedMixin`, y probarlo con un fichero de más de 2,5 MiB también en los rechazos.
+- **T7b, la petición:** `read_photo_form` recibe la `HttpRequest` de Django. El `content_type` de una petición de DRF lleva el boundary y no pasaría la comprobación.
+
+### Sin cubrir
+- Bytes no UTF-8 en otras cabeceras de la parte (`Content-Type` de la parte u otras): se comprobó a mano que no cambian nada, pero no hay test.
+- Una parte con `Content-Transfer-Encoding: base64`: Django la decodifica por trozos y el peso que se cuenta es el decodificado; sin probar.
+- Cuerpo troceado real, `Content-Length` que miente y gunicorn: sin cubrir, como en la 009.
+- Memoria: el original ocupa su tamaño en el `BytesIO`; la copia que haga después `getvalue()` y el pico de `Image.open` se miden en la T10.
+- Un cuerpo vacío (`Content-Length` 0): sin test propio.

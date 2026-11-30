@@ -116,7 +116,7 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
   - Hecho cuando: los tests pasan, las mutaciones están anotadas en validation.md con sha256 y `ruff` pasa. Si el orden entre conversión de color y aplanado cambia lo previsto, se anota. validation.md anota también la medición de un HEIC real de 12 000 × 9 000 con una `clap` de 64 × 48 (sin fixture).
   - Commit: `feat(photos): add image processing`.
 
-- [ ] **T7a. Lectura del multipart en memoria: manejador de subida, lector del formulario y original fuera del disco.**
+- [x] **T7a. Lectura del multipart en memoria: manejador de subida, lector del formulario y original fuera del disco.**
   - Objetivo: leer el cuerpo de una subida sin que el fichero original llegue nunca al disco, con un solo fichero y el corte de peso, y devolver los campos ya comprobados. Sin vista, ruta ni servicio.
   - RF: RF-4 (un solo fichero y peso) y RF-10 (a nivel del lector).
   - Ficheros: `backend/apps/photos/upload.py` (`SinglePhotoUploadHandler` y `read_photo_form`) y, en `backend/apps/photos/tests/`: `test_upload.py` y `test_temp_files.py`.
