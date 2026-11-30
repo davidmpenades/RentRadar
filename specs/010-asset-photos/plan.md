@@ -113,7 +113,7 @@ Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por
 | backend/apps/photos/rules.py | Crea (T5), amplía (T6) | Funciones puras: constantes de la spec, identificadores, rectángulo, proporción, tamaños de salida, orientación EXIF, paso a coordenadas del original, parámetro de tamaño, tabla de modos, decisión de la ventana, lector de cajas de HEIF y `check_declared_size` | RF-4, RF-6, RF-7, RF-8, RF-11, RF-12 |
 | backend/apps/photos/imaging.py | Crea (T6) | Pillow: identificar con lista blanca, descodificar, normalizar y codificar WebP o JPEG sin metadatos | RF-3, RF-4, RF-6, RF-7, RF-9, RF-11 |
 | backend/apps/photos/upload.py | Crea (T7a) | `SinglePhotoUploadHandler` (memoria, un fichero, corte a 15 MiB) y `read_photo_form` | RF-4, RF-10 |
-| backend/apps/photos/errors.py | Crea (T5) | Errores de dominio de las fotos, sin valores | todos |
+| backend/apps/photos/errors.py | Crea (T5), amplía (T7b) | Errores de dominio de las fotos, sin valores | todos |
 | backend/apps/photos/services.py | Crea (T4, T7b, T8) | `count_upload` (T4); `upload_photo` y `DecodeSlots` (T7b); `preview_photo` y `delete_photo` (T8) | RF-1, RF-2, RF-5, RF-11 a RF-14 |
 | backend/apps/photos/selectors.py | Crea (T4, T10) | `photo_count`; `existing_storage_keys` | RF-5, limpieza |
 | backend/apps/photos/storage.py | Crea (T7b) | `photo_storage()` y `file_names(key)` | RF-1, RF-13 |
@@ -281,10 +281,10 @@ Requiere visto bueno del usuario (T7b y T8): rutas nuevas, códigos nuevos, `ope
   - crea `SinglePhotoUploadHandler(max_bytes=15 728 640)` y llama a `django.http.multipartparser.MultiPartParser(META, http_request, [handler], encoding).parse()` directamente. No usa `request.data`; la vista declara `parser_classes = []`.
   - captura `MultiPartParserError`, `SuspiciousOperation` (`RequestDataTooBig`, `TooManyFieldsSent`, `TooManyFilesSent`) y `UnicodeDecodeError`, y lanza `invalid_request` fuera del `except`.
 - El manejador:
-  - `new_file` ignora el nombre original, crea un `BytesIO` como `self.file` y anota el nombre del campo. Si ya había un fichero, marca `too_many` y lanza `StopUpload()`.
-  - `receive_data_chunk` lanza `StopUpload()` con la marca `too_large` en cuanto el total pasa del máximo, y suelta el búfer.
+  - `new_file` ignora el nombre original y anota el nombre del campo de cada fichero que llega. Con el primero crea un `BytesIO` como `self.file`; si ya había un fichero, marca `too_many` y lanza `SkipFile()`, que salta solo esa parte.
+  - `receive_data_chunk` marca `too_large` y lanza `SkipFile()` en cuanto el total pasa del máximo, y suelta el búfer.
   - `file_complete` devuelve un objeto propio con el búfer y el tamaño, sin nombre.
-  - Django vacía el resto del cuerpo, que el tope deja en 15 745 024 bytes como mucho, y cierra el fichero.
+  - Django descarta el resto de esa parte, cuyo cuerpo el tope deja en 15 745 024 bytes como mucho, y sigue leyendo las siguientes: los campos que vienen después del fichero se leen y el orden de los errores no depende de dónde esté el fichero.
 - Después de leer:
   - `field_unknown` si hay campos fuera de `field_names` o un fichero en un campo que no es `file`;
   - `field_repeated`;
