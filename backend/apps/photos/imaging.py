@@ -14,6 +14,7 @@ from apps.photos.rules import (
     large_size,
     orientation_from_exif,
     oriented_size,
+    png_exif,
     source_box,
     transpose_name,
 )
@@ -62,7 +63,7 @@ def identify(data: bytes, *, formats: tuple[str, ...] | None = None) -> Identifi
     if name == "HEIF":
         check_heif_container(data)
     check_declared_size(image.size)
-    orientation = _orientation(image, name)
+    orientation = _orientation(image, name, data)
     return IdentifiedImage(
         image=image,
         format=name,
@@ -94,11 +95,11 @@ def _open(data: bytes, formats: list[str] = ALLOWED_FORMATS):
         return None, "file_format_unsupported"
 
 
-def _orientation(image: Image.Image, name: str) -> int:
+def _orientation(image: Image.Image, name: str, data: bytes) -> int:
     # En HEIF manda el contenedor; el TIFF lo endereza Pillow al descodificar
     if name not in ("JPEG", "PNG", "WEBP"):
         return 1
-    raw = image.info.get("exif")
+    raw = png_exif(data) if name == "PNG" else image.info.get("exif")
     if not raw:
         return 1
     if raw.startswith(EXIF_PREFIX):

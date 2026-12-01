@@ -293,3 +293,26 @@ def with_exif_orientation(data, orientation):
                 )
                 return bytes(out)
     raise AssertionError("el fichero no lleva EXIF con orientación")
+
+
+def with_png_chunks_after_the_data(png, *chunks):
+    """Mete los chunks en bruto tras el último IDAT, en lugar del IEND."""
+    end = png.rindex(b"IEND") - 4
+    return png[:end] + b"".join(chunks)
+
+
+def png_chunk(kind, data):
+    return (
+        struct.pack(">I", len(data))
+        + kind
+        + data
+        + struct.pack(">I", zlib.crc32(kind + data))
+    )
+
+
+def with_png_exif_after_the_data(png, exif):
+    """Mete el chunk eXIf tras el último IDAT, donde Pillow no lo ve al abrir."""
+    if exif.startswith(b"Exif\x00\x00"):
+        exif = exif[6:]
+    end = png.rindex(b"IEND") - 4
+    return png[:end] + png_chunk(b"eXIf", exif) + png[end:]

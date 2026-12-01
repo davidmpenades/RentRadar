@@ -20,6 +20,7 @@ from apps.photos.tests.images import (
     heic_with_orientation,
     jpeg_with_orientation,
     p3_profile,
+    png_chunk,
     png_declaring,
     quadrant_points,
     quadrants,
@@ -27,6 +28,8 @@ from apps.photos.tests.images import (
     with_exif_orientation,
     with_ispe,
     with_last_brand,
+    with_png_chunks_after_the_data,
+    with_png_exif_after_the_data,
     without_ispe,
 )
 
@@ -450,6 +453,130 @@ def test_a_png_exif_before_the_data_comes_out_upright(orientation):
     assert names.index("eXIf") < names.index("IDAT")
 
     assert_comes_out_upright(data, orientation)
+
+
+def png_exif_after_the_data(orientation):
+    stored = stored_for(quadrants((800, 600)), orientation)
+    data = with_png_exif_after_the_data(encode(stored, "PNG"), exif_bytes(orientation))
+    names = png_chunk_names(data)
+    assert names.index("eXIf") > names.index("IDAT")
+    assert names[-1] == "IEND"
+    return data
+
+
+@pytest.mark.parametrize("orientation", [6, 8])
+def test_a_png_exif_after_the_data_gives_its_orientation_without_decoding(
+    orientation, decode_calls
+):
+    identified = identify(png_exif_after_the_data(orientation))
+
+    assert identified.size == (600, 800)
+    assert identified.orientation == orientation
+    assert identified.oriented_size == (800, 600)
+    assert decode_calls == []
+
+
+@pytest.mark.parametrize("orientation", [6, 8])
+def test_the_crop_of_a_png_exif_after_the_data_is_judged_on_the_oriented_image(
+    orientation, decode_calls
+):
+    identified = identify(png_exif_after_the_data(orientation))
+
+    # Cabe en los píxeles guardados (600 × 800) y no en la imagen orientada
+    assert failure(check_crop, CropBox(0, 0, 600, 800), identified.oriented_size) == (
+        "crop",
+        "crop_outside_image",
+    )
+    assert check_crop(CropBox(0, 0, 800, 600), identified.oriented_size) == "horizontal"
+    assert decode_calls == []
+
+
+@pytest.mark.parametrize("orientation", [6, 8])
+def test_a_png_exif_after_the_data_comes_out_upright(orientation):
+    data = png_exif_after_the_data(orientation)
+
+    rendered = process(data, CropBox(0, 0, 800, 600))
+
+    assert_colors(webp(rendered.large), (0, 0, 800, 600), COLORS)
+
+
+@pytest.mark.parametrize("orientation", [6, 8])
+def test_a_corner_of_a_png_exif_after_the_data_is_cut_in_the_oriented_image(
+    orientation,
+):
+    data = png_exif_after_the_data(orientation)
+
+    top_left = webp(process(data, CropBox(0, 0, 400, 300)).large)
+    bottom_right = webp(process(data, CropBox(400, 300, 400, 300)).large)
+
+    assert top_left.size == bottom_right.size == (400, 300)
+    assert_colors(top_left, (0, 0, 400, 300), [COLORS[0]] * 4)
+    assert_colors(bottom_right, (0, 0, 400, 300), [COLORS[3]] * 4)
+
+
+PNG_IEND = png_chunk(b"IEND", b"")
+# Un chunk que declara más bytes de los que quedan en el fichero
+PNG_TRUNCATED = struct.pack(">I", 0xFFFFFF00) + b"tEXt" + b"abc"
+
+
+def png_exif_chunk(orientation):
+    return png_chunk(b"eXIf", exif_bytes(orientation)[6:])
+
+
+def stored_png(orientation):
+    return encode(stored_for(quadrants((800, 600)), orientation), "PNG")
+
+
+def test_a_png_exif_before_a_truncated_chunk_is_still_read():
+    data = with_png_chunks_after_the_data(
+        stored_png(6), png_exif_chunk(6), PNG_TRUNCATED
+    )
+
+    identified = identify(data)
+
+    assert identified.orientation == 6
+    assert identified.oriented_size == (800, 600)
+
+
+def test_a_png_truncated_before_its_exif_gives_orientation_one_without_failing():
+    data = with_png_chunks_after_the_data(
+        stored_png(6), PNG_TRUNCATED, png_exif_chunk(6)
+    )
+
+    identified = identify(data)
+
+    assert identified.orientation == 1
+    assert identified.oriented_size == identified.size == (600, 800)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [b"", b"not an exif at all", b"II*\x00\x08\x00\x00\x00", exif_bytes(9)[6:]],
+    ids=["empty", "not a tiff", "header without entries", "orientation 9"],
+)
+def test_an_unreadable_exif_after_the_data_gives_orientation_one(payload):
+    data = with_png_chunks_after_the_data(
+        stored_png(6), png_chunk(b"eXIf", payload), PNG_IEND
+    )
+
+    identified = identify(data)
+
+    assert identified.orientation == 1
+    assert identified.oriented_size == identified.size == (600, 800)
+
+
+def png_with_exif_at_chunk(position):
+    base = stored_png(6)
+    before = len(png_chunk_names(base)) - 1
+    fillers = [png_chunk(b"tEXt", b"k\x00v")] * (position - 1 - before)
+    data = with_png_chunks_after_the_data(base, *fillers, png_exif_chunk(6), PNG_IEND)
+    assert png_chunk_names(data).index("eXIf") + 1 == position
+    return data
+
+
+def test_ten_thousand_png_chunks_are_walked_and_one_more_is_not():
+    assert identify(png_with_exif_at_chunk(10_000)).orientation == 6
+    assert identify(png_with_exif_at_chunk(10_001)).orientation == 1
 
 
 def upright_heic(orientation, **options):

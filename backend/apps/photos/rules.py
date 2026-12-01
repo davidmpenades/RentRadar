@@ -21,7 +21,9 @@ DEFAULT_PREVIEW_SIZE = 1024
 MAX_PIXELS = 40_000_000
 MAX_LONG_SIDE = 10_000
 MAX_HEIF_BOXES = 10_000
+MAX_PNG_CHUNKS = 10_000
 _AVIF_BRANDS = frozenset({"avif", "avis"})
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 CropShape = Literal["horizontal", "vertical"]
 
@@ -162,6 +164,27 @@ def orientation_from_exif(raw: bytes) -> int:
         return 1
     value = int.from_bytes(raw[start + 8 : start + 10], order)
     return value if 1 <= value <= 8 else 1
+
+
+def png_exif(data: bytes) -> bytes | None:
+    # Pillow no enseña un eXIf que va tras los datos hasta descodificar; se busca a mano
+    if data[:8] != _PNG_SIGNATURE:
+        return None
+    position = 8
+    for _ in range(MAX_PNG_CHUNKS):
+        body = position + 8
+        if body > len(data):
+            return None
+        size = int.from_bytes(data[position : position + 4], "big")
+        kind = data[position + 4 : body]
+        if body + size > len(data):
+            return None
+        if kind == b"eXIf":
+            return data[body : body + size]
+        if kind == b"IEND":
+            return None
+        position = body + size + 4
+    return None
 
 
 # Nombres de Image.Transpose, la misma tabla que ImageOps.exif_transpose
