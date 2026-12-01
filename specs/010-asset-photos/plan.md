@@ -115,7 +115,7 @@ Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por
 | backend/apps/photos/upload.py | Crea (T7a) | `SinglePhotoUploadHandler` (memoria, un fichero, corte a 15 MiB) y `read_photo_form` | RF-4, RF-10 |
 | backend/apps/photos/errors.py | Crea (T5), amplía (T7b, T8b) | Errores de dominio de las fotos, sin valores | todos |
 | backend/apps/photos/services.py | Crea (T4, T7b, T8a, T8b) | `count_upload` (T4); `upload_photo` y `DecodeSlots` (T7b); `preview_photo` (T8a) y `delete_photo` (T8b) | RF-1, RF-2, RF-5, RF-11 a RF-14 |
-| backend/apps/photos/selectors.py | Crea (T4, T10) | `photo_count`; `existing_storage_keys` | RF-5, limpieza |
+| backend/apps/photos/selectors.py | Crea (T4, T10) | `photo_count`; `existing_storage_keys`; `storage_keys_created_before` | RF-5, limpieza |
 | backend/apps/photos/storage.py | Crea (T7b) | `photo_storage()` y `file_names(key)` | RF-1, RF-13 |
 | backend/apps/photos/serializers.py | Crea (T7b, T8a) | `PhotoSerializer` (`id`, `width`, `height`), `PhotoErrorSerializer` y los esquemas de petición | RF-1, RF-11 |
 | backend/apps/photos/views.py, urls.py | Crea (T7b, T8a, T8b) | `AssetPhotoListView` (POST), `AssetPhotoPreviewView` (POST) y `AssetPhotoView` (DELETE); traducen errores de dominio a HTTP | RF-1, RF-2, RF-11, RF-13, RF-14 |
@@ -364,15 +364,24 @@ Requiere visto bueno del usuario (T7b y T8): rutas nuevas, códigos nuevos, `ope
 - **Modo de prueba por defecto**: lista y cuenta; solo borra con `--delete`.
 - **Raíz**: `PHOTO_STORAGE_ROOT`. Se niega si no es absoluta, si no es un directorio o si es un enlace simbólico.
 - **Recorrido**: `os.scandir` sin bajar a subcarpetas. Solo cuentan las entradas con `is_file(follow_symlinks=False)` cuyo nombre cumple `^[0-9a-f]{32}-(large|thumb)\.webp$`. Las demás, y los enlaces simbólicos, se ignoran y solo se cuentan.
-- **Antigüedad mínima**: `--min-age-hours`, por defecto 24 y como mínimo 1, comparada con el `mtime` de `lstat` y con la hora inyectada en `find_orphans`. Debe ser mayor que el tiempo máximo de respuesta.
+- **Antigüedad mínima**: `--min-age-hours`, por defecto 24, comparada con el `mtime` de `lstat` y con la hora inyectada en `find_orphans`. Debe ser mayor que el tiempo máximo de respuesta.
+  - Un valor menor que 1 se rechaza con `CommandError` y no toca nada.
+  - El corte es la hora menos la antigüedad. Solo se borra lo estrictamente más antiguo que el corte (`mtime` < corte); con la edad exacta se conserva.
 - **Orden frente a la BD**:
   1. se lista el directorio;
   2. una sola consulta `existing_storage_keys(claves)`;
-  3. huérfanos = candidatos sin registro.
+  3. huérfanos = candidatos con antigüedad suficiente y sin registro;
+  4. una consulta más, `storage_keys_created_before(corte)`, con las claves de las fotos creadas estrictamente antes del mismo corte, para contar los registros sin ficheros.
   - Al revés, un fichero confirmado entre las dos lecturas parecería huérfano.
 - **Borrado**: justo antes de borrar se repite `lstat` (debe seguir siendo un fichero regular y antiguo), y se borra con `os.unlink(nombre, dir_fd=…)` sobre el descriptor de la raíz.
-- **Registros sin fichero**: solo se informa de cuántos hay.
-- **Salida**: recuentos y nombres hexadecimales aleatorios, sin datos personales. Un error en un fichero se cuenta y no detiene el resto.
+- **Registros sin fichero**: solo se informa de cuántos hay. Un registro está sin ficheros si le falta alguno de sus dos en el listado. Solo cuentan los creados antes del corte, para no contar una subida en curso.
+- **Salida** (stdout, en castellano como los demás comandos):
+  - una línea por fichero huérfano, con su nombre (clave y sufijo) y sin ruta;
+  - un resumen con etiquetas fijas: huérfanos, borrados, fallidos, ignorados y registros sin ficheros; «huérfanos» cuenta ficheros.
+  - Un error en un fichero se cuenta y no detiene el resto.
+- **Código de salida**: 0 si todo va bien. Si falla algún borrado, sigue con el resto, imprime el resumen y termina con `CommandError`.
+- **Errores del comando**: `CommandError` con un texto corto y fijo, sin ruta.
+- **Registro**: cada borrado fallido registra solo la clase de la excepción, sin nombres ni rutas; el stdout lleva nombres de fichero y nunca rutas.
 - **Aplicación**: no se ejecuta en desarrollo ni en producción en esta spec.
 
 ## Interfaz
@@ -470,7 +479,7 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
 | Orden de las comprobaciones | `test_order.py`: para cada par de pasos consecutivos del orden de la spec (con la vista previa sin el rectángulo ni el límite de 10, y con `size` en el lugar del rectángulo), una petición que falla en los dos recibe el error del primero. |
 | Privacidad y seguridad | Un nombre de fichero centinela no aparece en la respuesta, en los logs (DEBUG y `force_debug_cursor`), en ninguna columna de texto ni en los nombres guardados. Los nombres guardados cumplen el patrón y no derivan del id. No se monta ninguna ruta `/media/`. |
 | Servicio ocupado (criterio) | `test_busy.py`: con dos reservas tomadas en `DecodeSlots`, la tercera da 503 `service_busy`, no llama a la descodificación, no guarda nada y cuenta como subida. Mecanismo: sin el guardián, el test falla. |
-| Limpieza de huérfanos | `test_cleanup_command.py` sobre un directorio temporal: el modo de prueba no borra; `--delete` borra solo los huérfanos antiguos; conserva los referenciados, los recientes, los nombres que no cumplen el patrón y las subcarpetas; un enlace simbólico (también uno con nombre válido) no se sigue ni se borra; se niega con una raíz que es un enlace simbólico; un registro que aparece entre la lista y la consulta conserva su fichero; los registros sin fichero solo se cuentan. |
+| Limpieza de huérfanos | `test_cleanup_command.py` sobre un directorio temporal: el modo de prueba no borra; `--delete` borra solo los huérfanos antiguos, y cada prueba de «se conserva» lleva un huérfano antiguo de control que sí desaparece; conserva los referenciados, los recientes, los nombres que no cumplen el patrón y las subcarpetas; la frontera de la antigüedad, con la hora inyectada en `find_orphans`, conserva la edad exacta; un enlace simbólico (también uno con nombre válido) no se sigue ni se borra; se niega, con su texto exacto, con una raíz que es un enlace simbólico, relativa o que no es un directorio, y con `--min-age-hours` menor que 1; un registro que aparece entre la lista y la consulta conserva su fichero; los registros sin ficheros (les falta alguno de los dos, creados antes del corte) solo se cuentan; el resumen y el código de salida, también con un borrado fallido. |
 | Contrato | `test_contract.py` (como `test_auth_contract.py`): rutas, `operationId`, cabecera CSRF, cuerpo multipart con sus cinco campos, `Photo` con tres claves, el 200 `image/jpeg` de la vista previa y los códigos de respuesta de cada operación. Paso «OpenAPI drift» de la CI y `npm run api:check`. |
 | Criterios de finalización | Mutaciones de RF-2, RF-4, RF-9, RF-10, RF-11, RF-12 y del guardián, registradas en validation.md con sha256. Prueba de punta a punta (T10): sesión real en el servidor de desarrollo, vista previa de un HEIC real con GPS, subida de ese HEIC y de un JPEG real con su rectángulo; la salida se inspecciona dentro del contenedor, en el volumen (no hay ruta pública), con el lector RIFF: sin metadatos, WebP, 4:3 y con el tamaño esperado; después se borra y se comprueba que ya no existe. Los ficheros reales no se versionan y su carpeta la nombra el usuario. La regla de la 005 queda marcada. Calidad: pytest, ruff, drift del contrato, vitest, build y eslint de `schema.gen.ts`, en verde. |
 
