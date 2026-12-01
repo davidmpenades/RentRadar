@@ -140,6 +140,21 @@ def test_the_owner_gets_a_jpeg_with_a_long_side_of_1024_by_default(
     assert image.size == (1024, 768)
 
 
+def test_a_preview_works_with_the_asset_at_ten_photos(
+    owner_client, post_preview, asset, storage_root, make_photo
+):
+    for _ in range(10):
+        make_photo()
+
+    response = post_preview(
+        owner_client, ref(asset), {"file": upload_file(tiff_file())}
+    )
+
+    assert response.status_code == 200
+    assert jpeg_of(response).format == "JPEG"
+    assert Photo.objects.filter(asset_id=asset.pk).count() == 10
+
+
 def test_with_2048_the_long_side_is_2048(
     owner_client, post_preview, asset, storage_root
 ):
