@@ -1,8 +1,8 @@
 # Validación 010 — Fotos de los bienes
-Estado: en curso (T1 a T8a hechas; T8b en este commit)
+Estado: en curso (T1 a T8b hechas; T10, limpieza de huérfanos, en este cambio)
 Spec: specs/010-asset-photos/spec.md · Plan: specs/010-asset-photos/plan.md · Tareas: specs/010-asset-photos/tasks.md
 
-Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4), las reglas puras (T5) el procesado de imagen (T6), la lectura del formulario en memoria (T7a), la subida de punta a punta (T7b), la vista previa (T8a) y el borrado (T8b). Quedan para las tareas siguientes: las pruebas de mecanismo (T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
+Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4), las reglas puras (T5) el procesado de imagen (T6), la lectura del formulario en memoria (T7a), la subida de punta a punta (T7b), la vista previa (T8a), el borrado (T8b) y la limpieza de huérfanos (T10, primera parte). Quedan para el cierre de la T10: las pruebas de mecanismo de los RF, la medición del peor caso y el veredicto de los 14 RF.
 
 ## T1. Plataforma de imagen
 
@@ -608,3 +608,53 @@ Cada mutación se hizo sobre el fichero real, con una copia fuera del repositori
 ### Sin cubrir
 - Dos borrados simultáneos de la misma foto: solo se prueba por el orden del SQL (el bloqueo antes del `DELETE`); los tests no pueden abrir una segunda conexión, así que el segundo recibiendo 404 depende de que PostgreSQL serialice la fila.
 - La confirmación fallida se simula con un error en `commit`; no hay un fallo real de base de datos.
+
+## T10. Limpieza de huérfanos
+
+### Qué entra
+- `photos/cleanup.py`: `open_root` (raíz absoluta, abierta con `O_DIRECTORY | O_NOFOLLOW`), `list_candidates` (`os.scandir` sobre el descriptor de la raíz; solo ficheros regulares con nombre `^[0-9a-f]{32}-(large|thumb)\.webp$` comprobado con `fullmatch`), `find_orphans` (pura: hora inyectada, solo lo estrictamente más antiguo que el corte y sin registro), `count_records_without_files` (pura) y `delete_orphan` (repite `stat` sin seguir enlaces sobre el descriptor y borra con `os.unlink(nombre, dir_fd=…)`).
+- `photos/management/commands/clean_orphan_photos.py`: `--delete` (sin él, solo lista y cuenta) y `--min-age-hours` (24 por defecto). Lista el directorio, después hace las dos consultas y por último borra. Una línea por fichero huérfano, con su nombre y sin ruta, y un resumen con cinco etiquetas: huérfanos, borrados, fallidos, ignorados y registros sin ficheros. Código de salida 0, o `CommandError` tras imprimir el resumen si algún borrado falla.
+- `photos/selectors.py`: `existing_storage_keys` y `storage_keys_created_before`, una consulta cada uno.
+- Tests: `test_cleanup_command.py` (nuevo), 30 casos. Sin migración, contrato ni Docker. El comando no se ha ejecutado fuera de los tests.
+- Resultado: `apps/photos`, 1138 pasados; suite completa, 3904 pasados y 2 omitidos; `ruff check`, `ruff format --check` y `manage.py check` sin incidencias; el esquema generado con `spectacular --validate --fail-on-warn` es idéntico a `openapi.json` (la API no cambia).
+- Rojo previo: contra esqueletos que no hacen nada, 30 fallos por aserción de comportamiento y ninguno pasado. Una primera versión con una guarda de «el comando no existe» daba 25 fallos; se quitó porque los tests de rechazo y de edad menor que 1 habrían pasado sin implementar al lanzar el comando desconocido un `CommandError`. Los tests de «se conserva» llevan un huérfano antiguo de control que sí tiene que desaparecer, para que no los satisfaga un comando vacío.
+
+### Decisiones
+- **Corte.** El corte es la hora menos la antigüedad. Un fichero se borra solo si su `mtime` es estrictamente menor; con la edad exacta se conserva. El test de frontera usa la hora inyectada en `find_orphans`.
+- **Edad menor que 1.** Se rechaza con `CommandError` antes de abrir la raíz y sin tocar nada.
+- **Raíz.** Una raíz relativa, que no existe, que no es un directorio o que es un enlace simbólico da el mismo `CommandError` fijo, sin ruta.
+- **Registros sin ficheros.** Un registro creado estrictamente antes del corte está sin ficheros si le falta alguno de los dos en el listado. Solo se cuenta. Un fichero que es un enlace simbólico no figura en el listado.
+- **Resultado de cada borrado.** `delete_orphan` devuelve borrado, omitido (ya no es un fichero regular o ya no es antiguo) o fallido. El omitido no cuenta como borrado ni como fallido.
+- **Registro.** Cada borrado fallido deja un registro ERROR en `apps.photos` con solo la clase de la excepción, sin traza, nombre ni ruta. El `stdout` lleva nombres de fichero y nunca la ruta.
+- **Orden.** El directorio se lista antes de consultar la base de datos. Un hook sobre `os.scandir` crea el registro justo al terminar el listado: con el orden contrario el fichero se borraría.
+
+### Pruebas de mutación
+Cada mutación se hizo sobre el fichero real, con una copia fuera del repositorio, y se restauró desde esa copia con el mismo sha256. Tras cada una se ejecutó `pytest -q apps/photos` completo (1138 tests).
+- `cleanup.py`, original y restaurado, las seis veces: `8b560f67d1eb866073da586c99db43c049fc44a692abf6805a2815bafd2ca3b0`.
+- `clean_orphan_photos.py`, original y restaurado, las dos veces: `3238cb910e277f647e4d3ab7c1b3e98f2e72117a78803e84b5672bed8f00b930`.
+
+| Mutación | Mutado (sha256) | Fallos |
+|---|---|---|
+| M1. No repetir la comprobación antes de borrar | `0f2185add2fe7935851d474fd94802b3cf1bee736ebb27f3aeffa1196b19657e` | 2: el fichero que pasa a ser un enlace simbólico tras el listado y el que se toca tras el listado |
+| M2. Consultar la base de datos antes de listar el directorio | `afa3c6274c2cf440e4e7ed093158bd8afcdf9ad9dff7accdf8248f80d09b1fa5` | 1: el registro creado tras el listado conserva su fichero |
+| M3. `is_file()` siguiendo enlaces | `96b34c20e5abd1471663cd611e989f07d8bc1127048f87393cdbe26f492c683b` | 1: los enlaces simbólicos (cae por el resumen, que cuenta un huérfano más y un ignorado menos; la repetición de la comprobación salva el fichero) |
+| M4. El nombre con `match` en lugar de `fullmatch` | `e2677a943134a02bad1d5989d1ff9f59ce34aa508ab5f6bc61f5371152dee80a` | 1: los nombres fuera del patrón (el del salto de línea final) |
+| M5. Borrar con la edad exacta (`<=`) | `0ecf3053b05bf80219953567781ffee9e1c744bd634b66e1cb25295c67c5f37f` | 1: la edad exacta se conserva |
+| M6. Aceptar una raíz que es un enlace simbólico | `17c1eccf53dcaa601bbd8405775504b4c83e170b9bf36581af37f82e6ab13f00` | 2: la raíz enlace simbólico, en modo de prueba y con `--delete` |
+| M7. El registro del fallo incluye `str(exc)` | `05b025a69196139dd49934ca4940f61d93fde5c567cf72308f30bd255214dab7` | 1: el borrado fallido que no debe filtrar la ruta ni el mensaje |
+| M8. El modo por defecto borra | `e1b1f1a91a378096cc1217ceacb9c0b9a4fb0534bf4b98425d5fd4a15a35a07f` | 2: el modo de prueba que no borra y los registros sin ficheros en modo de prueba |
+
+- Ninguna mutación sobrevivió y en todas cayeron solo tests de `test_cleanup_command.py`.
+- Para ver qué aserción mata a M3 se repitió esa mutación sobre su test, con la copia y la restauración comprobadas (mismo sha256 original).
+
+### Hallazgos
+- **Una ejecución de `apps/photos` terminó con un error fatal de Python** (el volcado de `faulthandler` acababa en `/usr/local/bin/pytest`, con las extensiones nativas de Pillow, pillow-heif y psycopg cargadas), justo después de reescribir los ficheros del comando. Se perdió el principio de la salida y no se reprodujo en las 14 ejecuciones siguientes de `apps/photos` (6 sin mutar, con 1138 pasados cada una, y las 8 de las mutaciones). Queda sin explicar; si vuelve a aparecer, guardar la salida completa.
+- **Rojo con aserciones de pytest-django:** dos tests de una consulta fallan con «Expected to perform 1 queries but 0 were done», que no es un `AssertionError` de Python pero sí un fallo de comportamiento.
+- **Consultas con muchas claves:** `existing_storage_keys` recibe todas las claves del directorio en un `IN`. Con la escala de la demo no importa; con miles de ficheros habría que trocearlo.
+- **Un fichero que desaparece durante la ejecución** (el borrado de una foto o el descarte de una subida fallida a la vez): si desaparece entre el listado y su `stat`, `DirEntry.stat` lanza `FileNotFoundError` y el comando aborta con traza antes de borrar nada; si desaparece antes del borrado, cuenta como fallido y el comando termina con `CommandError`. No se pierde nada. Antes de programar el comando (011) hay que tratar `FileNotFoundError` como omitido.
+
+### Sin cubrir
+- Que el comando funcione con el volumen real: no se ha ejecutado fuera de los tests y la raíz de los tests es una carpeta temporal.
+- Un fichero presente con nombre válido pero que es un enlace simbólico al contar los registros sin ficheros.
+- Dos ejecuciones del comando a la vez, un fallo de permisos al listar y un directorio con millones de entradas.
+- El valor de `--min-age-hours` que no es un entero lo rechaza el analizador de argumentos de Django con su propio texto; un entero tan grande que desborda la fecha (`OverflowError`) da una traza y no se borra nada.
