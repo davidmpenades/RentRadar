@@ -1,5 +1,5 @@
 # Spec 010 — Fotos de los bienes
-Estado: aprobada
+Estado: implementada
 Depende de: spec 005 (bien, propietario, estado `active`/`paused` y la regla de «fotos sin metadatos»), spec 009 (sesión, protección CSRF y formato de errores) y constitución, puntos 5 y 6.
 
 ## Contexto y objetivo
