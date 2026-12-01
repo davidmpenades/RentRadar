@@ -100,7 +100,6 @@ Resueltos el 27-11: (a), (f) y (g) con la interpretación del plan, aceptada por
 | docker-compose.yml | Modifica (T1) | Volumen `photos-data` montado en `/var/lib/rentradar/photos` | RF-1 |
 | backend/config/settings/base.py | Modifica (T1, T3) | `apps.photos` en `INSTALLED_APPS` (T1); `RequestBodyLimitMiddleware` en `MIDDLEWARE[1]`, `PHOTO_REQUEST_MAX_BYTES` y `PHOTO_STORAGE_ROOT` (T3) | RF-1, RF-4 |
 | backend/config/urls.py | Modifica (T7b) | Incluye `apps.photos.urls` bajo `api/v1/` | RF-1, RF-11, RF-13 |
-| backend/conftest.py | Modifica (T10) | Opción `--measurement-heic=<ruta>` para la medición | Medición |
 | backend/apps/core/middleware.py | Modifica (T3) | `RequestBodyLimitMiddleware`: `process_view` en vistas con `limits_request_body = True` | RF-4 |
 | backend/apps/core/request_body.py | Modifica (T3) | `_declared_length` pasa a ser pública (`declared_length`) para el middleware | RF-4 |
 | backend/apps/core/csrf.py | Modifica (T3) | Atributo `csrf_before_authentication` en `CsrfEnforcedMixin`; `SessionAfterCsrfAuthentication` | RF-2, RF-11 |
@@ -481,22 +480,25 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
 | Servicio ocupado (criterio) | `test_busy.py`: con dos reservas tomadas en `DecodeSlots`, la tercera da 503 `service_busy`, no llama a la descodificación, no guarda nada y cuenta como subida. Mecanismo: sin el guardián, el test falla. |
 | Limpieza de huérfanos | `test_cleanup_command.py` sobre un directorio temporal: el modo de prueba no borra; `--delete` borra solo los huérfanos antiguos, y cada prueba de «se conserva» lleva un huérfano antiguo de control que sí desaparece; conserva los referenciados, los recientes, los nombres que no cumplen el patrón y las subcarpetas; la frontera de la antigüedad, con la hora inyectada en `find_orphans`, conserva la edad exacta; un enlace simbólico (también uno con nombre válido) no se sigue ni se borra; se niega, con su texto exacto, con una raíz que es un enlace simbólico, relativa o que no es un directorio, y con `--min-age-hours` menor que 1; un registro que aparece entre la lista y la consulta conserva su fichero; los registros sin ficheros (les falta alguno de los dos, creados antes del corte) solo se cuentan; el resumen y el código de salida, también con un borrado fallido. |
 | Contrato | `test_contract.py` (como `test_auth_contract.py`): rutas, `operationId`, cabecera CSRF, cuerpo multipart con sus cinco campos, `Photo` con tres claves, el 200 `image/jpeg` de la vista previa y los códigos de respuesta de cada operación. Paso «OpenAPI drift» de la CI y `npm run api:check`. |
-| Criterios de finalización | Mutaciones de RF-2, RF-4, RF-9, RF-10, RF-11, RF-12 y del guardián, registradas en validation.md con sha256. Prueba de punta a punta (T10): sesión real en el servidor de desarrollo, vista previa de un HEIC real con GPS, subida de ese HEIC y de un JPEG real con su rectángulo; la salida se inspecciona dentro del contenedor, en el volumen (no hay ruta pública), con el lector RIFF: sin metadatos, WebP, 4:3 y con el tamaño esperado; después se borra y se comprueba que ya no existe. Los ficheros reales no se versionan y su carpeta la nombra el usuario. La regla de la 005 queda marcada. Calidad: pytest, ruff, drift del contrato, vitest, build y eslint de `schema.gen.ts`, en verde. |
+| Criterios de finalización | Mutaciones de RF-2, RF-4, RF-9, RF-10, RF-11, RF-12 y del guardián, registradas en validation.md con sha256. Prueba de punta a punta (T10): sesión real en el servidor de desarrollo (la sesión se obtiene con `changepassword` sobre el propietario de demostración, que ejecuta el responsable, y un login con curl; Claude Code solo usa el fichero de cookies y nunca la contraseña), vista previa de un HEIC real con GPS, subida de ese HEIC y de un JPEG real con su rectángulo; la salida se inspecciona dentro del contenedor, en el volumen (no hay ruta pública), con el lector RIFF: sin metadatos, WebP, 4:3 y con el tamaño esperado; después se borra y se comprueba que ya no existe. Los ficheros reales y el de cookies no se versionan: van fuera del repositorio, en una carpeta que nombra el responsable. La regla de la 005 queda marcada. Calidad: pytest, ruff, drift del contrato, vitest, build y eslint de `schema.gen.ts`, en verde. |
 
 ### Medición del tiempo máximo (T10)
-- **Dónde**: en el contenedor del backend y con la BD de test: `docker compose exec backend pytest -q --run-measurement apps/photos/tests/test_measurement.py -s`, con un formato por invocación (`-k`) para leer la memoria residente máxima (`ru_maxrss`) de cada uno.
-- **Ficheros**: 8000 × 5000 (40 000 000 px), de 15 MiB o menos, generados al vuelo:
+- **Dónde**: en el contenedor del backend y con la BD de test: `docker compose exec backend pytest -q --run-measurement apps/photos/tests/test_measurement.py -s`, con un formato por invocación (`-k`), para que la memoria de partida no dependa de los casos anteriores.
+- **Ficheros**: 8000 × 5000 (40 000 000 px), de 15 MiB o menos, generados al vuelo en un subproceso dentro del contenedor del backend y en `tmp_path`:
   - JPEG q95 con textura;
   - PNG RGB comprimible;
   - TIFF con deflate;
   - WebP;
   - GIF;
   - BMP de 1 bit;
-  - HEIC de 40 MP generado por el script de fixtures fuera del repo y pasado con `--measurement-heic`; si falta, se mide el HEIC real de la prueba de punta a punta y se anota.
-- **Recortes**: horizontal de 6667 × 5000 y vertical de 3750 × 5000; vista previa de 2048 con TIFF y HEIC.
+  - HEIC de 40 MP, generado como los demás con el codificador x265 que ya lleva pillow-heif; si no cabe en 15 728 640 bytes con 40 000 000 px, se para;
+  - TIFF con deflate y orientación 6: Pillow lo endereza después de descodificar y hace una copia, así que es el caso de mayor pico de memoria esperado.
+- **Textura**: fija, con semilla, lo más cerca del tope de 15 728 640 bytes que quepa. Antes de medir, el test comprueba que el fichero pesa 15 728 640 bytes o menos y que tiene 40 000 000 píxeles, y anota el tamaño.
+- **Recortes**: horizontal de 6667 × 5000 y vertical de 3750 × 5000, también con el TIFF de orientación 6; vista previa de 2048 con TIFF, TIFF de orientación 6, BMP de 1 bit y HEIC.
 - **Lecturas**:
   - cinco peticiones seguidas por caso, a través del cliente de test y de la vista real, con almacenamiento en `tmp_path`; se apuntan la mediana y el máximo;
-  - una ronda con dos peticiones simultáneas (hilos) del peor formato.
+  - una ronda de dos descodificaciones a la vez: dos hilos llaman a `render_photo` y a `render_preview` con el peor formato. La petición completa solo se mide de una en una: en los tests cada hilo abriría su propia conexión a la BD y el aislamiento de red de los tests lo impide.
+- **Memoria**: un muestreador de `VmRSS` (`/proc/self/status`, cada 10 ms) durante la descodificación da el pico propio (el máximo menos el valor justo antes) y `VmHWM` al terminar da el pico absoluto del proceso. Se anotan por caso y por ronda. No hay umbral de aprobado: se mide y se anota.
 - **Umbral**:
   - objetivo de 10 s para el peor caso en el contenedor de desarrollo;
   - el valor que se fija es el máximo medido × 1,5, redondeado al segundo y con techo de 20 s (por debajo del timeout de 30 s de gunicorn).
@@ -504,6 +506,7 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
 - **Si se supera**:
   - entre 10 y 20 s: se acepta y se anota para la 011 (timeouts del proxy y de gunicorn, CPU del VPS);
   - por encima de 20 s: se para y se decide entre descodificar los JPEG grandes a escala reducida (`draft`), bajar el `method` de WebP, bajar los límites (`/sdd-change`) o el procesado asíncrono (otra spec).
+  - memoria: si el pico propio de una descodificación supera 640 MB, o el de dos a la vez supera 1300 MB (el doble de la estimación de la tabla de Riesgos), se para y se decide.
   - En la 011 se vuelve a medir en el VPS.
 
 ## Afirmaciones no verificadas
@@ -575,7 +578,7 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
 8. T8a. Vista previa de punta a punta, con su contrato. RF-11, y RF-2, RF-4, RF-12 y RF-14 en lo que toca a la vista previa. Visto bueno: contrato.
    T8b. Borrado de punta a punta, con su contrato. RF-13, y RF-2, RF-4 y RF-14 en lo que toca al borrado. Visto bueno: contrato.
 9. T9. Unida a la T10 el 30-11 (el comando de limpieza de ficheros huérfanos, RF-14, riesgo aceptado, pasa a la T10).
-10. T10. Limpieza de ficheros huérfanos, medición del peor caso, documentación, regla de la 005, prueba de punta a punta y validación. Todos. Visto bueno: `migrate` en la BD de desarrollo, prueba de punta a punta, `pip-audit` y edición de la 005.
+10. T10. Limpieza de ficheros huérfanos, medición del peor caso, documentación, regla de la 005, prueba de punta a punta y validación. Todos. Visto bueno: `pip-audit`, `migrate` en la BD de desarrollo, prueba de punta a punta y edición de la 005.
 
 ## Hallazgos de los revisores que el plan no resuelve
 - **Seguridad, 16 (límite por IP antes del CSRF)**: no se añade, porque cambiaría el orden de la spec. Un anónimo puede enviar cuerpos de hasta el tope que no se leen. Queda para la 011 (proxy y WAF).
