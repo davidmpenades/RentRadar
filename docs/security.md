@@ -21,8 +21,8 @@ Spec siguiente a la 015 y a la /sdd-change de la 009.
 - `ALLOWED_HOSTS`.
 - Servidor de producción: gunicorn síncrono y solo WSGI; borrar `config/asgi.py`, porque la guarda de descodificaciones de las fotos (010) vale por proceso y solo bajo WSGI. Hoy no hay ninguno: Compose usa `runserver` y gunicorn no está en requirements.
 - Tope del cuerpo en el proxy para todas las rutas. El de la aplicación (`RequestBodyLimitMiddleware`) solo actúa en las vistas de fotos: un `POST` multipart a una URL que no existe, con una cookie `csrftoken` bien formada (la elige el cliente, así que basta un anónimo), hace que la vista 404 de Django lea `request.POST` y, con más de 2,5 MiB, escriba un temporal en disco. No comprobado con una petición real.
-- Memoria por worker: el pico se multiplica por cada proceso. Con dos descodificaciones de WebP a la vez son unos 1,3 GB por proceso, más la base de Django. Fijar el límite del contenedor con ese dato y volver a medir tiempo y memoria en el VPS.
-- Comando de limpieza de fotos huérfanas: tratar `FileNotFoundError` como fichero omitido antes de programarlo (hoy, si un fichero desaparece entre el listado y su `stat`, el comando aborta con traza sin borrar nada).
+- Memoria por worker: el pico se multiplica por cada proceso. Con gunicorn síncrono, el pico por worker es el de una descodificación (unos 700 MB, el del PNG RGBA, más la base de Django); con hilos, el de dos (1355 MB). Fijar el límite del contenedor con ese dato y volver a medir tiempo y memoria en el VPS.
+- Programar el comando de limpieza de huérfanos y ejecutarlo una vez con el volumen real.
 - HTTPS, HSTS, `SECURE_SSL_REDIRECT`, `SECURE_PROXY_SSL_HEADER` y `CSRF_TRUSTED_ORIGINS`, con un test sobre el módulo de producción.
 - Tras un proxy HTTPS, sin `SECURE_PROXY_SSL_HEADER` ni `CSRF_TRUSTED_ORIGINS`, la entrada también falla con `csrf_failed`, igual que el registro y la salida: los tres usan el mismo mixin.
 - Hasta que haya redirección a HTTPS y HSTS, la primera visita por `http://` va en claro.
@@ -54,7 +54,8 @@ Hecho en la 010 (detalle en `docs/architecture.md` y `specs/010-asset-photos/val
 - El original no queda en disco: el formulario se lee en memoria y las rutas de fotos tienen su propio tope del cuerpo.
 - Solo el propietario sube, previsualiza y borra: 401 sin sesión, 404 si no ve el bien, 403 si lo ve. CSRF exigido también al anónimo.
 - Ficheros con nombre aleatorio, modo 0600, en un directorio 0700 del UID 10001, en un volumen que solo monta el backend, sin ruta pública. Los errores y los logs no llevan rutas, nombres ni datos del fichero.
-- Comando de limpieza de huérfanos, sin programar.
+- El lienzo de los ítems grid e iovl de un HEIC se lee de su carga útil y pasa por los mismos topes antes de descodificar; lo que no se puede leer se rechaza como formato no admitido.
+- Comando de limpieza de huérfanos, sin programar; un fichero que desaparece mientras corre se omite.
 - `pip-audit` sin avisos sobre el lock. No audita las bibliotecas C de las ruedas (libjpeg-turbo, libwebp, libtiff, lcms2, libheif, libde265): su revisión es de la auditoría antes de lanzar.
 
 Pendiente:
@@ -62,7 +63,7 @@ Pendiente:
 - Aviso al propietario de que el contenido de la foto es público y puede revelar la dirección que protege la ubicación aproximada (021).
 - Antispam, límite de anuncios por cuenta y canal de denuncias (DSA).
 - Borrado de cuenta: hoy un bien con fotos no se puede borrar (FK `PROTECT`); la 014 debe ampliarlo a bienes, fotos y sus ficheros.
-- HEIC con color `nclx` sin perfil ICC (no se convierte; sin probar con un fichero real), HEIC con lienzos derivados (grid, iovl) y móviles de 48 a 50 MP, que superan el tope de 40 megapíxeles.
+- HEIC con color `nclx` sin perfil ICC (no se convierte; sin probar con un fichero real) y móviles de 48 a 50 MP, que superan el tope de 40 megapíxeles. Los HEIC con lienzos derivados (grid, iovl) solo se han probado con un HEIC real, de iPhone.
 - Revisión de los avisos de seguridad de las bibliotecas C y cola de trabajos para procesar fotos fuera de la petición, antes de lanzar.
 - En desarrollo con `DEBUG=true`, la página técnica de un error inesperado podría intentar leer `request.FILES`.
 
