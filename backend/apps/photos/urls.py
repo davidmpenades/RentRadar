@@ -1,6 +1,10 @@
 from django.urls import path
 
-from apps.photos.views import AssetPhotoListView, AssetPhotoPreviewView
+from apps.photos.views import (
+    AssetPhotoListView,
+    AssetPhotoPreviewView,
+    AssetPhotoView,
+)
 
 urlpatterns = [
     # str y no uuid: un identificador mal formado debe llegar a la vista y dar su 400
@@ -13,5 +17,10 @@ urlpatterns = [
         "assets/<str:asset_id>/photo-preview/",
         AssetPhotoPreviewView.as_view(),
         name="asset-photo-preview",
+    ),
+    path(
+        "assets/<str:asset_id>/photos/<str:photo_id>/",
+        AssetPhotoView.as_view(),
+        name="asset-photo",
     ),
 ]

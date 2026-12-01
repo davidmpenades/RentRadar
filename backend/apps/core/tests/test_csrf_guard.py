@@ -144,6 +144,27 @@ def test_the_photo_preview_view_declares_the_csrf_first_authentication():
     )
 
 
+def test_the_walk_reaches_the_photo_delete_view_and_it_is_guarded():
+    from apps.photos.views import AssetPhotoView
+
+    checked, unguarded = check_views(project_patterns())
+
+    assert AssetPhotoView in checked
+    assert AssetPhotoView not in unguarded
+
+
+def test_the_photo_delete_view_declares_the_csrf_first_authentication():
+    from apps.photos.views import AssetPhotoView
+
+    assert issubclass(AssetPhotoView, CsrfEnforcedMixin)
+    assert AssetPhotoView.csrf_before_authentication is True
+    assert any(
+        issubclass(cls, SessionAfterCsrfAuthentication)
+        for cls in AssetPhotoView.authentication_classes
+    )
+    assert AssetPhotoView not in served_by_csrf_first_authentication(project_patterns())
+
+
 # Vistas sintéticas: prueban la guarda sin tocar el URLconf real
 
 

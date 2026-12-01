@@ -4,6 +4,7 @@ from datetime import timedelta
 from urllib.parse import urlencode
 
 import pytest
+from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
@@ -15,6 +16,7 @@ from apps.assets.services import create_asset
 from apps.assets.tests.conftest import NOW
 from apps.categories.models import Category
 from apps.photos.models import Photo, PhotoUploadWindow
+from apps.photos.storage import file_names, photo_storage
 from apps.photos.tests.images import encode, quadrants
 from apps.users.models import User
 
@@ -292,3 +294,53 @@ def post_preview(bmp):
         )
 
     return post
+
+
+# Fixtures del borrado (T8b)
+
+
+@pytest.fixture
+def make_stored_photo(make_photo, storage_root):
+    # Una foto con sus dos ficheros en el almacenamiento de prueba
+    def build(**overrides):
+        photo = make_photo(**overrides)
+        storage = photo_storage()
+        for name in file_names(photo.storage_key):
+            storage.save(name, ContentFile(b"stored " + name.encode()))
+        return photo
+
+    return build
+
+
+@pytest.fixture
+def delete_photo():
+    def delete(client, asset_ref, photo_ref, *, token=TOKEN, **extra):
+        headers = {} if token is None else {"X-CSRFToken": token}
+        return client.delete(
+            f"/api/v1/assets/{asset_ref}/photos/{photo_ref}/",
+            headers=headers,
+            **extra,
+        )
+
+    return delete
+
+
+class FailingDeleteStorage(FileSystemStorage):
+    # Falla al borrar con un mensaje que lleva la ruta y el nombre: no deben salir
+    def __init__(self, *args, fail_on, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fail_on = fail_on
+
+    def delete(self, name):
+        if self.fail_on(name):
+            raise OSError(f"disk failure at {self.location}/{name} for {SENTINEL_NAME}")
+        super().delete(name)
+
+
+@pytest.fixture
+def failing_delete_storage(monkeypatch, storage_root):
+    def install(fail_on=lambda name: True):
+        storage = FailingDeleteStorage(location=storage_root, fail_on=fail_on)
+        monkeypatch.setattr("apps.photos.views.photo_storage", lambda: storage)
+
+    return install

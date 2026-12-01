@@ -18,6 +18,7 @@ from apps.photos.errors import (
     NotTheOwner,
     PhotoInputError,
     PhotoLimitReached,
+    PhotoNotFound,
     ServiceBusy,
     UploadWindowExceeded,
 )
@@ -27,7 +28,12 @@ from apps.photos.serializers import (
     PhotoSerializer,
     PhotoUploadSerializer,
 )
-from apps.photos.services import DecodeSlots, preview_photo, upload_photo
+from apps.photos.services import (
+    DecodeSlots,
+    delete_photo,
+    preview_photo,
+    upload_photo,
+)
 from apps.photos.storage import photo_storage
 from apps.photos.upload import read_photo_form
 
@@ -50,6 +56,12 @@ ASSET_ID = OpenApiParameter(
     OpenApiParameter.PATH,
     description="Identificador público del bien: UUID en minúsculas con guiones.",
 )
+PHOTO_ID = OpenApiParameter(
+    "photo_id",
+    OpenApiTypes.STR,
+    OpenApiParameter.PATH,
+    description="Identificador público de la foto: UUID en minúsculas con guiones.",
+)
 PREVIEW_SIZE = OpenApiParameter(
     "size",
     OpenApiTypes.INT,
@@ -62,6 +74,7 @@ PREVIEW_SIZE = OpenApiParameter(
 
 DOMAIN_ERRORS = (
     AssetNotVisible,
+    PhotoNotFound,
     NotTheOwner,
     UploadWindowExceeded,
     PhotoLimitReached,
@@ -72,7 +85,8 @@ DOMAIN_ERRORS = (
 
 
 def api_error_of(error):
-    if isinstance(error, AssetNotVisible):
+    # Foto inexistente y bien no visible dan el mismo 404
+    if isinstance(error, (AssetNotVisible, PhotoNotFound)):
         return NotFound()
     if isinstance(error, NotTheOwner):
         return PermissionDenied()
@@ -191,5 +205,49 @@ class AssetPhotoPreviewView(CsrfEnforcedMixin, APIView):
 
         # Una HttpResponse y no una Response de DRF: aquí no se renderiza JSON
         response = HttpResponse(jpeg, content_type="image/jpeg")
+        patch_cache_control(response, no_store=True)
+        return response
+
+
+class AssetPhotoView(CsrfEnforcedMixin, APIView):
+    # El token se exige antes de autenticar; el borrado no lee cuerpo
+    csrf_before_authentication = True
+    limits_request_body = True
+    authentication_classes = [SessionAfterCsrfAuthentication]
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["delete"]
+
+    @extend_schema(
+        operation_id="deleteAssetPhoto",
+        tags=["photos"],
+        # La misma cookie de sesión que el resto; la clase propia no tiene esquema
+        auth=[{"cookieAuth": []}],
+        parameters=[ASSET_ID, PHOTO_ID, CSRF_HEADER],
+        responses={
+            204: None,
+            400: PhotoErrorSerializer,
+            401: ApiErrorSerializer,
+            403: ApiErrorSerializer,
+            404: ApiErrorSerializer,
+            413: ApiErrorSerializer,
+            500: ApiErrorSerializer,
+        },
+    )
+    def delete(self, request, asset_id, photo_id):
+        translated = None
+        try:
+            delete_photo(
+                user_id=request.user.pk,
+                asset_ref=asset_id,
+                photo_ref=photo_id,
+                storage=photo_storage(),
+            )
+        except DOMAIN_ERRORS as error:
+            translated = api_error_of(error)
+        # Se lanza fuera del except: el error de dominio no queda como contexto
+        if translated is not None:
+            raise translated
+
+        response = Response(status=status.HTTP_204_NO_CONTENT)
         patch_cache_control(response, no_store=True)
         return response

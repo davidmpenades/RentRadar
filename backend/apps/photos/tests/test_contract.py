@@ -1,4 +1,5 @@
 import json
+import uuid
 
 import pytest
 from django.core.management import call_command
@@ -159,6 +160,7 @@ def test_the_walk_finds_the_photo_views():
     assert sorted(cls.__name__ for cls in photo_views()) == [
         "AssetPhotoListView",
         "AssetPhotoPreviewView",
+        "AssetPhotoView",
     ]
 
 
@@ -255,6 +257,96 @@ def test_the_preview_view_answers_413_to_a_body_over_the_cap(
     response = owner_client.generic(
         "POST",
         f"/api/v1/assets/{asset.public_id}/photo-preview/",
+        data=bytes(15_745_025),
+        content_type="multipart/form-data; boundary=x",
+        headers={"X-CSRFToken": TOKEN},
+    )
+
+    assert response.status_code == 413
+    assert response.json() == {"code": "payload_too_large"}
+
+
+# El borrado (T8b)
+
+DELETE_PATH = "/api/v1/assets/{asset_id}/photos/{photo_id}/"
+DELETE_ERROR_STATUSES = {"400", "401", "403", "404", "413", "500"}
+
+
+def test_the_delete_path_has_only_a_delete(spec):
+    assert set(spec["paths"][DELETE_PATH]) == {"delete"}
+
+
+def test_the_delete_operation_id_and_the_tag(spec):
+    operation = spec["paths"][DELETE_PATH]["delete"]
+
+    assert operation["operationId"] == "deleteAssetPhoto"
+    assert operation["tags"] == ["photos"]
+
+
+def test_the_delete_parameters_are_the_two_ids_and_the_csrf_header(spec):
+    parameters = {
+        p["name"]: p for p in spec["paths"][DELETE_PATH]["delete"]["parameters"]
+    }
+
+    assert set(parameters) == {"asset_id", "photo_id", "X-CSRFToken"}
+    assert parameters["asset_id"]["in"] == "path"
+    assert parameters["asset_id"]["required"] is True
+    assert parameters["photo_id"]["in"] == "path"
+    assert parameters["photo_id"]["required"] is True
+    assert parameters["X-CSRFToken"]["in"] == "header"
+    assert parameters["X-CSRFToken"]["required"] is True
+
+
+def test_the_delete_has_no_request_body(spec):
+    assert "requestBody" not in spec["paths"][DELETE_PATH]["delete"]
+
+
+def test_the_delete_204_has_no_content(spec):
+    response = spec["paths"][DELETE_PATH]["delete"]["responses"]["204"]
+
+    assert "content" not in response
+
+
+def test_every_delete_error_status_is_documented_with_a_code(spec):
+    responses = spec["paths"][DELETE_PATH]["delete"]["responses"]
+
+    assert set(responses) == DELETE_ERROR_STATUSES | {"204"}
+    for status in ("409", "429", "503"):
+        assert status not in responses
+    for status in DELETE_ERROR_STATUSES:
+        schema = resolve(
+            spec, responses[status]["content"]["application/json"]["schema"]
+        )
+        assert "code" in schema["properties"]
+
+
+def test_the_delete_400_names_the_field_in_params(spec):
+    schema = resolve(
+        spec,
+        spec["paths"][DELETE_PATH]["delete"]["responses"]["400"]["content"][
+            "application/json"
+        ]["schema"],
+    )
+
+    assert "params" in schema["properties"]
+
+
+def test_the_delete_cookie_session_security_is_declared(spec):
+    assert spec["paths"][DELETE_PATH]["delete"]["security"] == [{"cookieAuth": []}]
+
+
+def test_the_delete_view_limits_the_request_body():
+    from apps.photos.views import AssetPhotoView
+
+    assert AssetPhotoView.limits_request_body is True
+
+
+def test_the_delete_view_answers_413_to_a_body_over_the_cap(
+    owner_client, asset, storage_root
+):
+    response = owner_client.generic(
+        "DELETE",
+        f"/api/v1/assets/{asset.public_id}/photos/{uuid.uuid4()}/",
         data=bytes(15_745_025),
         content_type="multipart/form-data; boundary=x",
         headers={"X-CSRFToken": TOKEN},

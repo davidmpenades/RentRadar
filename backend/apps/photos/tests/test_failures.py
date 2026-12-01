@@ -1,8 +1,13 @@
 import logging
 
 import pytest
+from django.core.files.storage import FileSystemStorage
+from django.db import OperationalError
+from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models.deletion import Collector
 
 from apps.photos.models import Photo
+from apps.photos.storage import file_names
 from apps.photos.tests.conftest import SENTINEL_NAME, upload_file
 
 pytestmark = pytest.mark.django_db
@@ -281,3 +286,135 @@ def test_preview_after_a_failure_the_next_request_works(
     monkeypatch.setattr(services, "render_preview", real_render)
 
     assert post_preview(owner_client, ref(asset)).status_code == 200
+
+
+# El borrado falla (T8b)
+
+
+def break_the_record_deletion(monkeypatch, error):
+    # Collector.delete es por donde pasa el borrado de una instancia y el de un queryset
+    def failing_delete(self, *args, **kwargs):
+        raise error()
+
+    monkeypatch.setattr("django.db.models.deletion.Collector.delete", failing_delete)
+
+
+@pytest.mark.parametrize("case", FAILURES)
+def test_delete_a_failure_deleting_the_record_gives_500_and_deletes_nothing(
+    owner_client,
+    delete_photo,
+    asset,
+    make_stored_photo,
+    stored_names,
+    monkeypatch,
+    caplog,
+    case,
+):
+    caplog.set_level(logging.DEBUG)
+    photo = make_stored_photo()
+    break_the_record_deletion(monkeypatch, FAILURES[case])
+
+    response = delete_photo(owner_client, ref(asset), str(photo.public_id))
+
+    assert response.status_code == 500
+    assert response.json() == INTERNAL_ERROR
+    assert response["Cache-Control"] == "no-store"
+    assert Photo.objects.filter(pk=photo.pk).exists()
+    assert stored_names() == sorted(file_names(photo.storage_key))
+    text = response.content.decode() + caplog.text
+    assert SENTINEL_NAME not in text
+    assert "/secret/path" not in text
+
+
+def test_delete_a_failure_deleting_the_record_never_touches_the_files(
+    owner_client, delete_photo, asset, make_stored_photo, monkeypatch, storage_root
+):
+    deletions = []
+    real_delete = FileSystemStorage.delete
+
+    def recording_delete(self, name):
+        deletions.append(name)
+        real_delete(self, name)
+
+    monkeypatch.setattr(FileSystemStorage, "delete", recording_delete)
+    photo = make_stored_photo()
+    break_the_record_deletion(monkeypatch, RuntimeError)
+
+    response = delete_photo(owner_client, ref(asset), str(photo.public_id))
+
+    assert response.status_code == 500
+    assert deletions == []
+
+
+def test_delete_after_a_failure_the_same_delete_can_be_retried(
+    owner_client, delete_photo, asset, make_stored_photo, stored_names, monkeypatch
+):
+    photo = make_stored_photo()
+    with monkeypatch.context() as patched:
+        break_the_record_deletion(patched, RuntimeError)
+        assert (
+            delete_photo(owner_client, ref(asset), str(photo.public_id)).status_code
+            == 500
+        )
+
+    response = delete_photo(owner_client, ref(asset), str(photo.public_id))
+
+    assert response.status_code == 204
+    assert not Photo.objects.filter(pk=photo.pk).exists()
+    assert stored_names() == []
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_delete_a_failure_confirming_the_transaction_gives_500_json_and_deletes_nothing(
+    owner_client,
+    delete_photo,
+    asset,
+    make_stored_photo,
+    stored_names,
+    storage_root,
+    monkeypatch,
+    caplog,
+):
+    caplog.set_level(logging.DEBUG)
+    # El cliente de prueba devolvería la excepción en vez de la respuesta de Django
+    owner_client.raise_request_exception = False
+    photo = make_stored_photo()
+    armed = {"on": False}
+    real_delete = Collector.delete
+    real_commit = BaseDatabaseWrapper.commit
+
+    def delete_then_arm(self, *args, **kwargs):
+        result = real_delete(self, *args, **kwargs)
+        armed["on"] = True
+        return result
+
+    def failing_commit(self):
+        # Solo la confirmación de la transacción del borrado
+        if armed["on"]:
+            armed["on"] = False
+            raise OperationalError(
+                f"commit failed at {storage_root} for {SENTINEL_NAME}"
+            )
+        return real_commit(self)
+
+    monkeypatch.setattr(Collector, "delete", delete_then_arm)
+    monkeypatch.setattr(BaseDatabaseWrapper, "commit", failing_commit)
+
+    response = delete_photo(owner_client, ref(asset), str(photo.public_id))
+
+    assert response.status_code == 500
+    assert response["Content-Type"] == "application/json"
+    assert response.json() == INTERNAL_ERROR
+    assert response["Cache-Control"] == "no-store"
+    assert Photo.objects.filter(pk=photo.pk).exists()
+    assert stored_names() == sorted(file_names(photo.storage_key))
+    text = response.content.decode() + caplog.text
+    assert SENTINEL_NAME not in text
+    assert str(storage_root) not in text
+    failures = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "apps.photos" and record.levelno >= logging.ERROR
+    ]
+    assert len(failures) == 1
+    assert "OperationalError" in failures[0]

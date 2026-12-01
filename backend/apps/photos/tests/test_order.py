@@ -4,7 +4,7 @@ from contextlib import ExitStack
 import pytest
 from PIL import Image
 
-from apps.photos.models import PhotoUploadWindow
+from apps.photos.models import Photo, PhotoUploadWindow
 from apps.photos.tests.conftest import TOKEN, upload_file
 from apps.photos.tests.images import bmp_declaring, encode, png_declaring, quadrants
 
@@ -460,3 +460,105 @@ def test_preview_nothing_is_stored_by_any_of_these_rejections(
         404,
     )
     assert stored_names() == []
+
+
+# El borrado (T8b): tope del cuerpo, CSRF, autenticación, identificador del bien,
+# identificador de la foto, permiso sobre el bien y, por último, la foto.
+
+
+def delete_url(asset_ref, photo_ref):
+    return f"/api/v1/assets/{asset_ref}/photos/{photo_ref}/"
+
+
+def test_delete_the_body_cap_wins_over_csrf(owner_client, asset, storage_root):
+    response = owner_client.generic(
+        "DELETE",
+        delete_url(ref(asset), str(uuid.uuid4())),
+        data=bytes(15_745_025),
+        content_type="multipart/form-data; boundary=x",
+    )
+
+    assert_error(response, 413, {"code": "payload_too_large"})
+
+
+def test_delete_csrf_wins_over_authentication(
+    client_of, delete_photo, asset, storage_root
+):
+    response = delete_photo(client_of(), ref(asset), str(uuid.uuid4()), token=None)
+
+    assert_error(response, 403, {"code": "csrf_failed"})
+
+
+def test_delete_authentication_wins_over_malformed_ids(
+    client_of, delete_photo, storage_root
+):
+    response = delete_photo(client_of(), "not-an-id", "also-not-an-id")
+
+    assert_error(response, 401, {"code": "not_authenticated"})
+
+
+def test_delete_a_malformed_asset_id_wins_over_a_malformed_photo_id(
+    owner_client, delete_photo, storage_root
+):
+    response = delete_photo(owner_client, "not-an-id", "also-not-an-id")
+
+    assert_error(response, 400, fields_error("asset", "asset_id_invalid"))
+
+
+def test_delete_a_malformed_asset_id_wins_over_the_permission_check(
+    stranger_client, delete_photo, active_asset, storage_root
+):
+    response = delete_photo(
+        stranger_client, ref(active_asset).upper(), str(uuid.uuid4())
+    )
+
+    assert_error(response, 400, fields_error("asset", "asset_id_invalid"))
+
+
+def test_delete_a_malformed_photo_id_wins_over_the_permission_check(
+    stranger_client, delete_photo, active_asset, storage_root
+):
+    response = delete_photo(stranger_client, ref(active_asset), "not-an-id")
+
+    assert_error(response, 400, fields_error("photo", "photo_id_invalid"))
+
+
+def test_delete_a_malformed_photo_id_wins_over_an_asset_that_is_not_visible(
+    stranger_client, delete_photo, asset, storage_root
+):
+    response = delete_photo(stranger_client, ref(asset), "not-an-id")
+
+    assert_error(response, 400, fields_error("photo", "photo_id_invalid"))
+
+
+def test_delete_the_permission_check_wins_over_a_photo_that_does_not_exist(
+    stranger_client, delete_photo, active_asset, storage_root
+):
+    response = delete_photo(stranger_client, ref(active_asset), str(uuid.uuid4()))
+
+    assert_error(response, 403, {"code": "forbidden"})
+
+
+def test_delete_nothing_is_deleted_or_counted_by_any_of_these_rejections(
+    owner_client,
+    stranger_client,
+    delete_photo,
+    active_asset,
+    make_stored_photo,
+    stored_names,
+):
+    photo = make_stored_photo()
+    kept = stored_names()
+
+    statuses = [
+        delete_photo(owner_client, "not-an-id", "also-not-an-id").status_code,
+        delete_photo(owner_client, ref(active_asset), "not-an-id").status_code,
+        delete_photo(
+            stranger_client, ref(active_asset), str(photo.public_id)
+        ).status_code,
+    ]
+
+    assert statuses == [400, 400, 403]
+    assert Photo.objects.filter(pk=photo.pk).exists()
+    assert stored_names() == kept
+    assert PhotoUploadWindow.objects.count() == 0

@@ -1,8 +1,8 @@
 # Validación 010 — Fotos de los bienes
-Estado: en curso (T1 a T7b hechas; T8a en este commit)
+Estado: en curso (T1 a T8a hechas; T8b en este commit)
 Spec: specs/010-asset-photos/spec.md · Plan: specs/010-asset-photos/plan.md · Tareas: specs/010-asset-photos/tasks.md
 
-Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4), las reglas puras (T5) el procesado de imagen (T6), la lectura del formulario en memoria (T7a), la subida de punta a punta (T7b) y la vista previa (T8a). Quedan para las tareas siguientes: las pruebas de mecanismo (T8b y T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
+Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4), las reglas puras (T5) el procesado de imagen (T6), la lectura del formulario en memoria (T7a), la subida de punta a punta (T7b), la vista previa (T8a) y el borrado (T8b). Quedan para las tareas siguientes: las pruebas de mecanismo (T10), la medición del peor caso (T10) y el veredicto de los 14 RF (T10).
 
 ## T1. Plataforma de imagen
 
@@ -554,3 +554,57 @@ Cada mutación se hizo sobre el fichero real, con una copia fuera del repositori
 - `Accept: image/jpeg`: con el negociador del proyecto no debería dar 406, pero no hay test.
 - Vista previa de un HEIC real de móvil y de un TIFF de varias páginas: se verá en la prueba de punta a punta de la T10.
 - Tiempo y memoria de una vista previa de 40 MP: T10.
+
+## T8b. Borrado de punta a punta
+
+### Qué entra
+- `photos/errors.py`: `PhotoNotFound`, clase vacía, sin HTTP ni valores. La vista la traduce al mismo `NotFound` que el bien no visible.
+- `photos/services.py`: `delete_photo` (identificador del bien, identificador de la foto, permiso, registro y ficheros), `_delete_record` y `_delete_in_transaction`. No recibe la hora ni la lectura del cuerpo: no cuenta en la ventana horaria ni lee el formulario.
+- `photos/views.py` y `urls.py`: `AssetPhotoView` (solo `DELETE`, `limits_request_body = True`, CSRF antes de autenticar) en `DELETE /api/v1/assets/<asset_id>/photos/<photo_id>/` (`asset-photo`). Responde 204 sin cuerpo y con `Cache-Control: no-store`.
+- Refactor previo, en su propio commit (189f343, solo `services.py`): `_owned_asset_id` reúne el permiso sobre el bien y lo usan `upload_photo`, `preview_photo` y `delete_photo`. Con él salieron los mismos 95 fallos y los mismos 1037 tests en verde que antes. Dos mutaciones en los puntos de llamada, sin tocar el helper: `upload_photo` deja pasar a un no propietario (caen 8 tests: el 403 de quien ve el bien, también staff y superusuario, el permiso antes del límite horario y tres más de la subida) y `preview_photo` lo mismo (caen 6, los equivalentes de la vista previa).
+- Ajuste de `plan.md` en su propio commit (2dd71a5): un fallo al confirmar la transacción también cuenta como fallo del borrado del registro.
+- Tests: `test_delete_api.py` (nuevo) y ampliaciones de `test_permissions_api.py`, `test_order.py`, `test_failures.py`, `test_contract.py`, `conftest.py` y `apps/core/tests/test_csrf_guard.py`. Entran 95 casos nuevos y cambia un test existente, `test_the_walk_finds_the_photo_views`, que ahora incluye `AssetPhotoView`.
+- Resultado: `apps/photos` con la guarda del URLconf, 1133 pasados; suite completa, 3874 pasados y 2 omitidos; `ruff check`, `ruff format --check` y `manage.py check` sin incidencias.
+- Primera ejecución sin implementar: 95 fallos y 1037 pasados. Tres casos pasaban por casualidad (comprobaban «no se ha borrado nada» con la ruta ausente) y se endurecieron para exigir el estado y el código. Dos entradas de la tabla `DELETE_REJECTIONS` tenían una forma distinta de las demás y daban un error de preparación en vez de una aserción; se corrigieron antes de implementar y se revisaron el resto de tablas de casos.
+- Con la ruta quitada de `urls.py`, 92 de los 95 fallan por aserción de estado o de código. Los otros tres prueban la clase de la vista o el servicio y no la ruta (`test_the_delete_view_limits_the_request_body`, el del anidado y el de la guarda de la vista).
+- Contrato: `openapi.json` y `schema.gen.ts` no se tocan en esta sección; se regeneran con el visto bueno del diff. El diff contra los generados solo añade la ruta del borrado y su operación `deleteAssetPhoto`.
+
+### Decisiones
+- **Orden.** Tras el tope del cuerpo, el CSRF y la autenticación: identificador del bien (`asset_id_invalid`), identificador de la foto (`photo_id_invalid`, también con un bien que no se ve y sin llamar a `asset_access`), permiso sobre el bien (404 o 403, antes de buscar la foto) y, por último, la foto. Una foto inexistente, ya borrada o de otro bien da el mismo 404 que un bien no visible, byte a byte.
+- **Bloqueo y filtro.** La foto se busca con `select_for_update` y filtrada por su identificador y por el bien: un identificador de foto de otro bien no borra nada. Los tests fijan el orden `FOR UPDATE`, `DELETE` y su pertenencia a un mismo punto de guardado.
+- **Ficheros.** Se borran con `_discard` después de confirmar el registro y fuera de cualquier transacción. Si alguno falla se registra solo la clase de la excepción, se sigue con el otro y la respuesta es 204. Un fichero ya ausente no es un error.
+- **Opción A (confirmación).** `_delete_record` envuelve con `_guarded` el `atomic(durable=True)` entero, como `_write_and_insert` en la subida. Un fallo al confirmar la transacción da 500 JSON `internal_error`, la foto sigue y los dos ficheros siguen. Por lo mismo, anidar el servicio dentro de otra transacción sale como `InternalPhotoError` y no como `RuntimeError`: el test del anidado se cambió antes de implementar. `_guarded` no conserva la causa, a propósito, porque lanza fuera del `except` y sin valores; el log guarda la clase.
+- **Vista.** `AssetPhotoView` no declara `parser_classes = []`: no lee `request.data` y un test fija que no analiza el cuerpo.
+- **Tests con `transaction=True`.** Solo el de la confirmación fallida (`test_failures.py`, con `serialized_rollback=True` para no vaciar las categorías sembradas). En un test normal el `atomic(durable=True)` del servicio es un punto de guardado dentro de la transacción del test y nunca hay un `COMMIT` real; con `transaction=True` es la transacción más externa y su `COMMIT` es real, y el test lo hace fallar una vez justo después de borrar. Los demás (ficheros fuera de la transacción, reintento tras un fallo, orden del SQL) se quedan con `django_db` normal: lo que comprueban es el orden y el efecto lógico (el registro ya no existe y no hay ningún punto de guardado abierto cuando se borra un fichero; tras el fallo del registro el mismo borrado funciona), que no dependen del `COMMIT` real.
+
+### Límite conocido
+Si la base de datos aplica la confirmación y su respuesta se pierde (corte de la conexión justo después del `COMMIT`), el cliente recibe 500 `internal_error` con la foto ya borrada y sus ficheros huérfanos; un reintento da 404. Es el riesgo de fichero huérfano que la spec ya acepta, y el comando de limpieza de la T10 lo recoge. No hay test: no se puede simular una confirmación aplicada con la respuesta perdida.
+
+### Pruebas de mutación
+Cada mutación se hizo sobre el fichero real, con una copia fuera del repositorio, y se restauró desde esa copia con el mismo sha256. Tras cada una se ejecutó `pytest -q apps/photos` completo (1108 tests, sin la guarda del URLconf). B1 se aplica en el punto de llamada de `delete_photo` y no en el helper.
+- `services.py`, original y restaurado, las diez veces: `b6a6257c16ee5e30cae5367bb7ffbc9b9ebb748a732207321a26995e64dbf987`.
+
+| Mutación | Mutado (sha256) | Fallos |
+|---|---|---|
+| B1. Quitar la comprobación del propietario en `delete_photo` | `5526cb50800bccb985a580fd52a329a50ab680205ab8ebac4152c1eb4d4853f6` | 7: el 403 de quien ve el bien aunque la foto no exista, staff y superusuario, el caso `stranger sees` de los rechazos, el permiso antes que una foto inexistente y el borrado que no se hace en los rechazos |
+| B2. Validar el identificador de la foto después de `asset_access` | `b4fd0675b4a1113ee801e0df0c1dbdb6e6db6e3cea990d7235cf566962f96027` | 12: siete formas de identificador de foto mal formado, tres con un bien que no se ve y los dos de `test_order.py` |
+| B3. No filtrar la foto por su bien | `cad07452d8a75464e8f7d0c855f4b08c350c01c9949338415821a968e2891f44` | 1: la foto de otro bien con el identificador de este da 404 y no se borra |
+| B4. Quitar el bloqueo de la foto | `dbf0978fa42c82061a8243a4cbe555af67ec1870da1df69f53bb0769be5e70a6` | 2: el `FOR UPDATE` antes del `DELETE` y el mismo punto de guardado |
+| B5. Contar el borrado en la ventana horaria | `6ed818f89032581e096dc5b56e5e2e6047c3293651a79078b381e419d1089b78` | 4: la ventana que no se abre, la agotada que no impide borrar, el 404 que no cuenta y el servicio dentro de otra transacción |
+| B6. Dejar pasar el fallo del fichero (sin `_discard`) | `69a0beb13658113178e79086b264c8717a2db5cb486041fc0df7b20bf6608961` | 3: el 204 con un fichero que falla, con los dos que fallan y el hueco libre |
+| B7a. El registro de fallos incluye `str(exc)` | `de4d96e4a57e1a7c36c4e975ddbc1e471e367257cedefedf744f6b9d5bb63fd8` | 2: los dos del registro de fallos de fichero (uno y dos ficheros) |
+| B7b. El registro de fallos incluye la ruta | `79bc8e124ac979ed7b20f8d487324e137889b55a5d5e6c8c743dff70c4b8ddee` | 2: los mismos dos |
+| B8. Quitar `durable=True` del `atomic` del borrado | `1546976298127eee8ed861367065b7ae91dc3e5b386566554d7385532ff90c2f` | 1: el del anidado |
+| B9. Proteger con `_guarded` solo lo de dentro del `atomic` | `f0042a2597571da2ebe91f4dd79e9f62a3a9232e2473314dc5b70dd68a7bb54f` | 2: el del anidado y el de la confirmación fallida |
+
+- Ninguna mutación sobrevivió, y en todas cayeron solo tests de la T8b.
+- En B1, un no propietario no recibe `asset_id` de `asset_access`, así que el borrado no llega a hacerse: la mutación da 404 en vez de 403 y por eso solo caen los tests que fijan el 403.
+
+### Hallazgos
+- **T10, huérfanos:** los ficheros que quedan tras un borrado cuyo fichero falla o cuya respuesta se pierde son los que recoge el comando de limpieza.
+- **Comentario de `_discard`:** deja de decir que un fallo «no tapa el error de origen» y dice que no cambia el resultado de la petición, porque ahora también lo usa el borrado.
+- **Tabla de rechazos:** una tabla de casos con una entrada de forma distinta daba un error de preparación en dos casos y el rojo los contaba igualmente. La mutación que quita la ruta es la comprobación de que cada caso falla por una aserción.
+
+### Sin cubrir
+- Dos borrados simultáneos de la misma foto: solo se prueba por el orden del SQL (el bloqueo antes del `DELETE`); los tests no pueden abrir una segunda conexión, así que el segundo recibiendo 404 depende de que PostgreSQL serialice la fila.
+- La confirmación fallida se simula con un error en `commit`; no hay un fallo real de base de datos.

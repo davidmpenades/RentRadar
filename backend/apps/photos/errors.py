@@ -26,6 +26,10 @@ class PhotoLimitReached(Exception):
     pass
 
 
+class PhotoNotFound(Exception):
+    pass
+
+
 class ServiceBusy(Exception):
     pass
 

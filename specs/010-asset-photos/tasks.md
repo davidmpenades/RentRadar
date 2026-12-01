@@ -177,7 +177,7 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
   - Hecho cuando: pytest, `ruff`, el control de desfase y `npm run api:check` pasan, y las mutaciones están anotadas en validation.md con sha256.
   - Commit: `feat(photos): add photo preview endpoint`.
 
-- [ ] **T8b. Borrado de punta a punta, con su contrato.**
+- [x] **T8b. Borrado de punta a punta, con su contrato.**
   - Objetivo: borrar una foto propia.
   - RF: RF-13, y RF-2, RF-4 y RF-14 en lo que toca al borrado.
   - Ficheros: `backend/apps/photos/errors.py` (foto inexistente), `services.py` (`delete_photo`), `views.py` y `urls.py`; `backend/apps/core/tests/test_csrf_guard.py` (recorrido); `backend/openapi.json` y `frontend/src/api/schema.gen.ts`; y en `backend/apps/photos/tests/`: `test_delete_api.py`, `test_permissions_api.py`, `test_order.py`, `test_failures.py`, `test_contract.py` y `conftest.py` (se amplía).

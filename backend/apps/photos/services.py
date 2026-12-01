@@ -14,6 +14,7 @@ from apps.photos.errors import (
     NotTheOwner,
     PhotoInputError,
     PhotoLimitReached,
+    PhotoNotFound,
     ServiceBusy,
     UploadWindowExceeded,
 )
@@ -121,6 +122,42 @@ def preview_photo(*, user_id, asset_ref, size_values, read_form, now, decode_slo
         form.file.close()
 
 
+def delete_photo(*, user_id, asset_ref, photo_ref, storage):
+    asset_public_id = parse_public_id(asset_ref)
+    if asset_public_id is None:
+        raise PhotoInputError("asset", "asset_id_invalid")
+    photo_public_id = parse_public_id(photo_ref)
+    if photo_public_id is None:
+        raise PhotoInputError("photo", "photo_id_invalid")
+    asset_id = _owned_asset_id(asset_public_id, user_id)
+
+    # Nivel superior: no cuenta en la ventana horaria ni lee el cuerpo
+    storage_key = _delete_record(asset_id=asset_id, public_id=photo_public_id)
+    if storage_key is None:
+        raise PhotoNotFound
+    # Con el registro ya confirmado: un fichero que falla queda huérfano
+    _discard(storage, file_names(storage_key))
+
+
+def _delete_record(*, asset_id, public_id):
+    # Guarda también la confirmación de la transacción, no solo lo de dentro
+    return _guarded(_delete_in_transaction, asset_id=asset_id, public_id=public_id)
+
+
+def _delete_in_transaction(*, asset_id, public_id):
+    with transaction.atomic(durable=True):
+        # Filtrar por el bien: una foto de otro bien no se borra con este identificador
+        photo = (
+            Photo.objects.select_for_update()
+            .filter(public_id=public_id, asset_id=asset_id)
+            .first()
+        )
+        if photo is None:
+            return None
+        photo.delete()
+        return photo.storage_key
+
+
 def _render_form(form, decode_slots):
     identified = _guarded(identify, form.file.getvalue())
     try:
@@ -176,7 +213,7 @@ def _write_and_insert(*, asset_id, key, names, rendered, storage, now):
 
 def _discard(storage, names):
     for name in names:
-        # A mejor esfuerzo: un fallo al borrar no tapa el error de origen
+        # A mejor esfuerzo: un fallo al borrar no cambia el resultado de la petición
         try:
             storage.delete(name)
         except Exception as error:
