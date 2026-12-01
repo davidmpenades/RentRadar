@@ -499,14 +499,18 @@ Esta spec no tiene pantalla: el editor de recorte y la subida son de la 021. Aqu
   - cinco peticiones seguidas por caso, a través del cliente de test y de la vista real, con almacenamiento en `tmp_path`; se apuntan la mediana y el máximo;
   - una ronda de dos descodificaciones a la vez: dos hilos llaman a `render_photo` y a `render_preview` con el peor formato. La petición completa solo se mide de una en una: en los tests cada hilo abriría su propia conexión a la BD y el aislamiento de red de los tests lo impide.
 - **Memoria**: un muestreador de `VmRSS` (`/proc/self/status`, cada 10 ms) durante la descodificación da el pico propio (el máximo menos el valor justo antes) y `VmHWM` al terminar da el pico absoluto del proceso. Se anotan por caso y por ronda. No hay umbral de aprobado: se mide y se anota.
+  - Además se lee `VmHWM` reiniciado antes de cada petición (escribiendo 5 en `/proc/self/clear_refs`), que da el pico exacto de cada una. Si no se puede escribir, esa lectura se omite y el test no falla.
 - **Umbral**:
   - objetivo de 10 s para el peor caso en el contenedor de desarrollo;
   - el valor que se fija es el máximo medido × 1,5, redondeado al segundo y con techo de 20 s (por debajo del timeout de 30 s de gunicorn).
   - Queda como aserción del test de medición, y su valor se escribe en validation.md y en este plan.
+  - Fijado: 4 s. El máximo medido es 2,26 s (HEIC, subida, primera petición), en el equipo de desarrollo y con ficheros sintéticos; 2,26 × 1,5 = 3,39 s, redondeado hacia arriba (hacia abajo dejaría menos margen que el 1,5 del plan).
 - **Si se supera**:
   - entre 10 y 20 s: se acepta y se anota para la 011 (timeouts del proxy y de gunicorn, CPU del VPS);
   - por encima de 20 s: se para y se decide entre descodificar los JPEG grandes a escala reducida (`draft`), bajar el `method` de WebP, bajar los límites (`/sdd-change`) o el procesado asíncrono (otra spec).
   - memoria: si el pico propio de una descodificación supera 640 MB, o el de dos a la vez supera 1300 MB (el doble de la estimación de la tabla de Riesgos), se para y se decide.
+    - El WebP superó la regla de memoria por 16 MB (656 MB frente a 640 MB con una descodificación; con dos a la vez, 1254 MB, dentro de los 1300 MB) y el responsable lo acepta (01-12).
+    - Para la 011: el pico se multiplica por cada worker; unos 1,3 GB por proceso con dos descodificaciones de WebP, más la base de Django.
   - En la 011 se vuelve a medir en el VPS.
 
 ## Afirmaciones no verificadas
