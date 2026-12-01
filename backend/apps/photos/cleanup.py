@@ -36,9 +36,12 @@ def list_candidates(root_fd):
             if entry.is_file(follow_symlinks=False) and STORED_NAME.fullmatch(
                 entry.name
             ):
-                candidates.append(
-                    (entry.name, entry.stat(follow_symlinks=False).st_mtime)
-                )
+                try:
+                    modified = entry.stat(follow_symlinks=False).st_mtime
+                except FileNotFoundError:
+                    # Se fue entre el listado y su stat: ya no hay nada que borrar
+                    continue
+                candidates.append((entry.name, modified))
             else:
                 ignored += 1
     return candidates, ignored
@@ -72,6 +75,9 @@ def delete_orphan(root_fd, name, cutoff):
             outcome = DELETED
         else:
             outcome = SKIPPED
+    except FileNotFoundError:
+        # Otro proceso lo borró entre el listado y aquí: el resultado es el buscado
+        outcome = SKIPPED
     except OSError as error:
         logger.error("orphan photo delete failed: %s", type(error).__name__)
         outcome = FAILED

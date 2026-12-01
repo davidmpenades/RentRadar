@@ -533,6 +533,134 @@ def test_a_failing_delete_does_not_stop_the_rest_and_leaks_nothing(
     assert all(record.exc_info is None for record in records)
 
 
+# --- Ficheros que desaparecen mientras corre el comando
+
+
+class Vanishing:
+    # Una entrada del listado cuyo fichero ya no existe cuando se le pide el stat
+    def __init__(self, entry):
+        self._entry = entry
+
+    def __getattr__(self, attribute):
+        return getattr(self._entry, attribute)
+
+    def stat(self, *, follow_symlinks=True):
+        raise FileNotFoundError(self._entry.name)
+
+
+@pytest.fixture
+def vanishing_before_stat(monkeypatch):
+    # Los ficheros con ese prefijo desaparecen entre el listado y su stat
+    def install(prefix):
+        real_scandir = os.scandir
+
+        class Listing:
+            def __init__(self, entries):
+                self.entries = entries
+
+            def __enter__(self):
+                self.entries.__enter__()
+                return self
+
+            def __exit__(self, *exc_info):
+                return self.entries.__exit__(*exc_info)
+
+            def __iter__(self):
+                for entry in self.entries:
+                    yield Vanishing(entry) if entry.name.startswith(prefix) else entry
+
+        monkeypatch.setattr(
+            os,
+            "scandir",
+            lambda *args, **kwargs: Listing(real_scandir(*args, **kwargs)),
+        )
+
+    return install
+
+
+@pytest.fixture
+def root_fd(storage_root):
+    descriptor = cleanup.open_root(storage_root)
+    yield descriptor
+    os.close(descriptor)
+
+
+def error_records(caplog):
+    return [
+        record
+        for record in caplog.records
+        if record.name == "apps.photos" and record.levelno >= logging.ERROR
+    ]
+
+
+def test_a_file_that_is_gone_before_its_stat_is_skipped(root_fd, caplog):
+    caplog.set_level(logging.DEBUG)
+    name = file_names(new_key())[0]
+
+    outcome = cleanup.delete_orphan(root_fd, name, time.time())
+
+    assert outcome == cleanup.SKIPPED
+    assert error_records(caplog) == []
+
+
+def test_a_file_that_is_gone_before_its_unlink_is_skipped(
+    storage_root, root_fd, put, monkeypatch, caplog
+):
+    caplog.set_level(logging.DEBUG)
+    name = file_names(new_key())[0]
+    put(name, hours=48)
+    real_unlink = os.unlink
+
+    def gone_meanwhile(path, *args, **kwargs):
+        real_unlink(path, *args, **kwargs)
+        raise FileNotFoundError(path)
+
+    monkeypatch.setattr(os, "unlink", gone_meanwhile)
+
+    outcome = cleanup.delete_orphan(root_fd, name, time.time() - 24 * HOUR)
+
+    assert outcome == cleanup.SKIPPED
+    assert error_records(caplog) == []
+
+
+def test_a_file_that_is_gone_after_listing_does_not_fail_the_command(
+    storage_root, orphan, after_listing, stored_names
+):
+    key = orphan(48)
+    gone = storage_root / file_names(key)[0]
+    after_listing(gone.unlink)
+
+    out, err = run("--delete")
+
+    assert summary(out) == expected_summary(huérfanos=2, borrados=1)
+    assert stored_names() == []
+
+
+def test_a_file_that_is_gone_before_its_stat_is_not_a_candidate(
+    root_fd, orphan, vanishing_before_stat
+):
+    gone, kept = orphan(48), orphan(48)
+    vanishing_before_stat(gone)
+
+    candidates, ignored = cleanup.list_candidates(root_fd)
+
+    assert sorted(name for name, _ in candidates) == sorted(file_names(kept))
+    assert ignored == 0
+
+
+def test_a_file_that_is_gone_before_its_stat_does_not_stop_the_listing(
+    orphan, vanishing_before_stat, stored_names
+):
+    gone = orphan(48)
+    orphan(48)
+    vanishing_before_stat(gone)
+
+    out, err = run("--delete")
+
+    assert summary(out) == expected_summary(huérfanos=2, borrados=2)
+    assert stored_names() == sorted(file_names(gone))
+
+
 # --- Selector ---
 
 
