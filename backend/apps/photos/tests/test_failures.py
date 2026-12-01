@@ -99,6 +99,84 @@ def test_a_failure_in_the_insert_deletes_the_files_that_were_written(
     assert_nothing_leaks(response, caplog, storage_root)
 
 
+def error_records(caplog):
+    return [
+        record
+        for record in caplog.records
+        if record.name == "apps.photos" and record.levelno >= logging.ERROR
+    ]
+
+
+def test_a_failure_in_the_insert_logs_only_the_class_of_the_exception(
+    owner_client, post_photo, asset, storage_root, monkeypatch, caplog
+):
+    caplog.set_level(logging.DEBUG)
+
+    def broken_save(self, *args, **kwargs):
+        raise RuntimeError(f"insert failed for {SENTINEL_NAME} at {storage_root}")
+
+    monkeypatch.setattr(Photo, "save", broken_save)
+
+    response = post_photo(owner_client, ref(asset))
+
+    assert response.status_code == 500
+    assert response.json() == INTERNAL_ERROR
+    records = error_records(caplog)
+    assert len(records) == 1
+    assert "RuntimeError" in records[0].getMessage()
+    assert records[0].exc_info is None
+    assert_nothing_leaks(response, caplog, storage_root)
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_a_failure_confirming_the_insert_keeps_the_files_whose_outcome_is_unknown(
+    owner_client, post_photo, asset, storage_root, stored_names, monkeypatch, caplog
+):
+    caplog.set_level(logging.DEBUG)
+    # El cliente de prueba devolvería la excepción en vez de la respuesta de Django
+    owner_client.raise_request_exception = False
+    armed = {"on": False}
+    real_save = Photo.save
+    real_commit = BaseDatabaseWrapper.commit
+
+    def save_then_arm(self, *args, **kwargs):
+        result = real_save(self, *args, **kwargs)
+        armed["on"] = True
+        return result
+
+    def failing_commit(self):
+        # Solo la confirmación de la transacción de la subida
+        if armed["on"]:
+            armed["on"] = False
+            raise OperationalError(
+                f"commit failed at {storage_root} for {SENTINEL_NAME}"
+            )
+        return real_commit(self)
+
+    monkeypatch.setattr(Photo, "save", save_then_arm)
+    monkeypatch.setattr(BaseDatabaseWrapper, "commit", failing_commit)
+
+    response = post_photo(owner_client, ref(asset))
+
+    assert response.status_code == 500
+    assert response["Content-Type"] == "application/json"
+    assert response.json() == INTERNAL_ERROR
+    assert response["Cache-Control"] == "no-store"
+    # Se ignora si la base de datos la aplicó: mejor un huérfano que un registro roto
+    names = stored_names()
+    assert len(names) == 2
+    assert sorted(name.split("-", 1)[1] for name in names) == [
+        "large.webp",
+        "thumb.webp",
+    ]
+    assert len({name.split("-", 1)[0] for name in names}) == 1
+    records = error_records(caplog)
+    assert len(records) == 1
+    assert "OperationalError" in records[0].getMessage()
+    assert records[0].exc_info is None
+    assert_nothing_leaks(response, caplog, storage_root)
+
+
 # El procesado falla
 
 FAILURES = {

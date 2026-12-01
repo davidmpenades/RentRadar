@@ -174,6 +174,7 @@ def _save_photo(*, asset_id, rendered, storage, now):
     key = secrets.token_hex(16)
     names = file_names(key)
     photo = None
+    confirming = []
     try:
         photo = _guarded(
             _write_and_insert,
@@ -183,17 +184,20 @@ def _save_photo(*, asset_id, rendered, storage, now):
             rendered=rendered,
             storage=storage,
             now=now,
+            confirming=confirming,
         )
     finally:
-        # Sin foto no debe quedar ningún fichero de esta subida
-        if photo is None:
+        # Sin foto no debe quedar ningún fichero, salvo si falló la confirmación:
+        # no se sabe si la base de datos la aplicó y un huérfano es mejor que un
+        # registro sin ficheros
+        if photo is None and not confirming:
             _discard(storage, names)
     if photo is None:
         raise PhotoLimitReached
     return photo
 
 
-def _write_and_insert(*, asset_id, key, names, rendered, storage, now):
+def _write_and_insert(*, asset_id, key, names, rendered, storage, now, confirming):
     large_name, thumbnail_name = names
     storage.save(large_name, ContentFile(rendered.large))
     storage.save(thumbnail_name, ContentFile(rendered.thumbnail))
@@ -202,13 +206,16 @@ def _write_and_insert(*, asset_id, key, names, rendered, storage, now):
         # Con el bien bloqueado, otra subida no puede haber llegado a 10 entre medias
         if photo_count(asset_id=asset_id) >= MAX_PHOTOS_PER_ASSET:
             return None
-        return Photo.objects.create(
+        photo = Photo.objects.create(
             asset_id=asset_id,
             storage_key=key,
             width=rendered.width,
             height=rendered.height,
             created_at=now,
         )
+        # Desde aquí lo que falle es la confirmación de la transacción
+        confirming.append(photo)
+        return photo
 
 
 def _discard(storage, names):
