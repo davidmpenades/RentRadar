@@ -13,10 +13,16 @@ RUN apt-get update \
 RUN groupadd --gid 10001 app \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app
 
+# Las fotos subidas viven fuera de /app, que el proceso no puede escribir
+RUN mkdir -p /var/lib/rentradar/photos \
+    && chown 10001:10001 /var/lib/rentradar/photos \
+    && chmod 0700 /var/lib/rentradar/photos
+
 WORKDIR /app
 
 COPY requirements.txt /tmp/requirements.txt
-RUN pip install --require-hashes -r /tmp/requirements.txt
+# Solo ruedas: la imagen no lleva compilador y no debe compilar nada desde fuente
+RUN pip install --require-hashes --only-binary=:all: -r /tmp/requirements.txt
 
 # El código queda propiedad de root: el proceso no puede modificarlo
 COPY . /app

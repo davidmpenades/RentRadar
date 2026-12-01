@@ -39,6 +39,8 @@ services:
     volumes:
       - ./backend:/app
       - ./.env.example:/.env.example:ro
+      # Las fotos subidas no van en el bind mount: el UID 10001 no puede escribir en él
+      - photos-data:/var/lib/rentradar/photos
     depends_on:
       db:
         condition: service_healthy
@@ -49,3 +51,4 @@ services:
 
 volumes:
   db-data:
+  photos-data:

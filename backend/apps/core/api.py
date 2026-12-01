@@ -20,6 +20,10 @@ ERROR_CODES = frozenset(
         "invalid_request",
         "payload_too_large",
         "csrf_failed",
+        "not_authenticated",
+        "photo_limit_reached",
+        "service_busy",
+        "internal_error",
     }
 )
 
@@ -27,6 +31,10 @@ ERROR_CODES = frozenset(
 STATUS_BY_CODE = {
     "csrf_failed": status.HTTP_403_FORBIDDEN,
     "payload_too_large": status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+    "not_authenticated": status.HTTP_401_UNAUTHORIZED,
+    "photo_limit_reached": status.HTTP_409_CONFLICT,
+    "service_busy": status.HTTP_503_SERVICE_UNAVAILABLE,
+    "internal_error": status.HTTP_500_INTERNAL_SERVER_ERROR,
 }
 
 
@@ -53,7 +61,9 @@ def _general_code(status_code: int) -> str:
         return "method_not_allowed"
     if status_code == status.HTTP_429_TOO_MANY_REQUESTS:
         return "throttled"
-    if status_code in (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN):
+    if status_code == status.HTTP_401_UNAUTHORIZED:
+        return "not_authenticated"
+    if status_code == status.HTTP_403_FORBIDDEN:
         return "forbidden"
     return "bad_request"
 
@@ -64,7 +74,10 @@ def api_exception_handler(exc, context):
         exc = exceptions.NotFound()
     elif isinstance(exc, PermissionDenied):
         exc = exceptions.PermissionDenied()
-    if not isinstance(exc, exceptions.APIException) or exc.status_code >= 500:
+    if not isinstance(exc, exceptions.APIException):
+        return None
+    # Un 5xx previsto lo da una vista con ApiError; el resto es un fallo para Django
+    if exc.status_code >= 500 and not isinstance(exc, ApiError):
         return None
 
     headers = {"Cache-Control": "no-store"}

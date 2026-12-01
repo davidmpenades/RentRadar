@@ -1,6 +1,7 @@
 import dataclasses
 from datetime import timedelta
 from decimal import Decimal
+from functools import partial
 from uuid import UUID
 
 import pytest
@@ -10,7 +11,13 @@ from django.test.utils import CaptureQueriesContext
 
 from apps.assets.filters import Filters, parse_filters
 from apps.assets.models import Asset
-from apps.assets.selectors import visible_assets_in_zone
+from apps.assets.selectors import (
+    AccessLevel,
+    AssetAccess,
+    asset_access,
+    lock_asset_row,
+    visible_assets_in_zone,
+)
 from apps.assets.services import create_asset, update_asset
 from apps.assets.tests.conftest import NOW
 from apps.assets.zone import Zone
@@ -832,3 +839,129 @@ def test_the_select_clause_has_no_columns_outside_the_whitelist_with_filters(
 
     for table, column in COLUMNS_OUTSIDE_THE_WHITELIST_WITH_FILTERS:
         assert f'"{table}"."{column}"' not in selected
+
+
+# Acceso de un usuario a un bien por su identificador público
+
+NOT_VISIBLE = AssetAccess(AccessLevel.NOT_VISIBLE, None)
+MISSING_PUBLIC_ID = UUID(int=1)
+
+
+@pytest.fixture
+def stranger(db):
+    return User.objects.create(email="stranger@correo.es")
+
+
+def saved_asset(make_asset, **overrides):
+    asset = make_asset(**overrides)
+    asset.save()
+    return asset
+
+
+def queries_of(call):
+    with CaptureQueriesContext(connection) as captured:
+        result = call()
+    return result, [query["sql"] for query in captured.captured_queries]
+
+
+@pytest.mark.parametrize("status", ["active", "paused"])
+def test_the_owner_has_access_whatever_the_status(make_asset, owner, status):
+    asset = saved_asset(make_asset, status=status)
+
+    access = asset_access(public_id=asset.public_id, user_id=owner.pk)
+
+    assert access == AssetAccess(AccessLevel.OWNER, asset.pk)
+
+
+def test_another_user_sees_an_active_asset_without_owning_it(make_asset, stranger):
+    asset = saved_asset(make_asset, status="active")
+
+    access = asset_access(public_id=asset.public_id, user_id=stranger.pk)
+
+    assert access == AssetAccess(AccessLevel.VISIBLE, None)
+
+
+def test_a_foreign_paused_asset_is_not_visible(make_asset, stranger):
+    asset = saved_asset(make_asset, status="paused")
+
+    access = asset_access(public_id=asset.public_id, user_id=stranger.pk)
+
+    assert access == NOT_VISIBLE
+
+
+def test_a_missing_asset_is_not_visible(stranger):
+    access = asset_access(public_id=MISSING_PUBLIC_ID, user_id=stranger.pk)
+
+    assert access == NOT_VISIBLE
+
+
+def test_a_missing_asset_and_a_foreign_paused_one_are_the_same_result(
+    make_asset, stranger
+):
+    paused = saved_asset(make_asset, status="paused")
+
+    missing = asset_access(public_id=MISSING_PUBLIC_ID, user_id=stranger.pk)
+    foreign = asset_access(public_id=paused.public_id, user_id=stranger.pk)
+
+    assert missing == foreign
+    assert repr(missing) == repr(foreign)
+
+
+def test_an_active_asset_of_a_deactivated_owner_is_not_visible_to_others(
+    make_asset, owner, stranger
+):
+    asset = saved_asset(make_asset, status="active")
+    User.objects.filter(pk=owner.pk).update(is_active=False)
+
+    access = asset_access(public_id=asset.public_id, user_id=stranger.pk)
+
+    assert access == NOT_VISIBLE
+
+
+def test_every_outcome_takes_a_single_query(make_asset, owner, stranger):
+    active = saved_asset(make_asset, status="active")
+    paused = saved_asset(make_asset, status="paused")
+    calls = {
+        "owner": (active.public_id, owner.pk),
+        "visible": (active.public_id, stranger.pk),
+        "foreign_paused": (paused.public_id, stranger.pk),
+        "missing": (MISSING_PUBLIC_ID, stranger.pk),
+    }
+
+    for name, (public_id, user_id) in calls.items():
+        call = partial(asset_access, public_id=public_id, user_id=user_id)
+        _, statements = queries_of(call)
+        assert len(statements) == 1, name
+        assert statements[0].startswith("SELECT"), name
+
+
+def test_the_access_result_has_only_the_level_and_the_internal_id():
+    assert [field.name for field in dataclasses.fields(AssetAccess)] == [
+        "level",
+        "asset_id",
+    ]
+    assert {level.value for level in AccessLevel} == {
+        "not_visible",
+        "visible",
+        "owner",
+    }
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        NOT_VISIBLE.level = AccessLevel.OWNER
+
+
+# Bloqueo de la fila del bien
+
+
+def test_the_lock_is_a_select_for_update_on_the_asset_table(stored_asset):
+    found, statements = queries_of(lambda: lock_asset_row(asset_id=stored_asset.pk))
+
+    assert found is True
+    assert len(statements) == 1
+    assert statements[0].startswith("SELECT")
+    assert '"assets_asset"' in statements[0]
+    assert statements[0].endswith("FOR UPDATE")
+    assert "JOIN" not in statements[0]
+
+
+def test_locking_a_missing_asset_says_so(db):
+    assert lock_asset_row(asset_id=2**62) is False
