@@ -35,11 +35,26 @@ BLOCK = {
     "webp": 4.5,
     "gif": 6,
     "heic": 3.5,
+    "png_rgba": 4.0,
+    "tiff_gray16": 4.5,
+    "jpeg_cmyk": 48,
 }
-QUALITY = {"jpeg": 95, "webp": 80, "heic": 60}
+QUALITY = {"jpeg": 95, "webp": 80, "heic": 60, "jpeg_cmyk": 90}
 
-UPLOAD_KINDS = ["jpeg", "png", "tiff", "tiff_o6", "webp", "gif", "bmp", "heic"]
-PREVIEW_KINDS = ["tiff", "tiff_o6", "bmp", "heic"]
+UPLOAD_KINDS = [
+    "jpeg",
+    "png",
+    "tiff",
+    "tiff_o6",
+    "webp",
+    "gif",
+    "bmp",
+    "heic",
+    "png_rgba",
+    "tiff_gray16",
+    "jpeg_cmyk",
+]
+PREVIEW_KINDS = ["tiff", "tiff_o6", "bmp", "heic", "tiff_gray16"]
 CROPS = {
     "horizontal": {
         "crop_left": 0,
@@ -63,8 +78,16 @@ CONTENT_TYPES = {
     "gif": "image/gif",
     "bmp": "image/bmp",
     "heic": "image/heic",
+    "png_rgba": "image/png",
+    "tiff_gray16": "image/tiff",
+    "jpeg_cmyk": "image/jpeg",
 }
-EXTENSIONS = {"tiff_o6": "tiff"}
+EXTENSIONS = {
+    "tiff_o6": "tiff",
+    "png_rgba": "png",
+    "tiff_gray16": "tiff",
+    "jpeg_cmyk": "jpg",
+}
 
 
 # --- Generación de los ficheros (se ejecuta en un subproceso) ---
@@ -75,6 +98,26 @@ def _texture(size, block, resample):
     columns, rows = math.ceil(size[0] / block), math.ceil(size[1] / block)
     small = Image.frombytes("RGB", (columns, rows), rng.randbytes(columns * rows * 3))
     return small.resize(size, resample)
+
+
+def _blocks(mode, channels, block, resample):
+    # Bloques de bytes aleatorios en el modo dado, ampliados a 8000 × 5000
+    rng = random.Random(SEED)
+    columns, rows = math.ceil(WIDTH / block), math.ceil(HEIGHT / block)
+    small = Image.frombytes(
+        mode, (columns, rows), rng.randbytes(columns * rows * channels)
+    )
+    return small.resize((WIDTH, HEIGHT), resample)
+
+
+def _cmyk_profile():
+    # En el subproceso no está en el camino de importación la aplicación, solo este
+    # directorio
+    try:
+        from apps.photos.tests.images import cmyk_profile
+    except ImportError:
+        from images import cmyk_profile
+    return cmyk_profile()
 
 
 def generate(kind, path):
@@ -88,6 +131,14 @@ def generate(kind, path):
         small = Image.frombytes("P", (columns, rows), rng.randbytes(columns * rows))
         small.putpalette(rng.randbytes(768))
         small.resize((WIDTH, HEIGHT), Image.Resampling.NEAREST).save(path, "GIF")
+    elif kind == "png_rgba":
+        _blocks("RGBA", 4, block, Image.Resampling.NEAREST).save(path, "PNG")
+    elif kind == "tiff_gray16":
+        image = _blocks("I;16", 2, block, Image.Resampling.NEAREST)
+        image.save(path, "TIFF", compression="tiff_adobe_deflate")
+    elif kind == "jpeg_cmyk":
+        image = _blocks("CMYK", 4, block, Image.Resampling.BICUBIC)
+        image.save(path, "JPEG", quality=QUALITY[kind], icc_profile=_cmyk_profile())
     elif kind == "jpeg":
         image = _texture((WIDTH, HEIGHT), block, Image.Resampling.BICUBIC)
         image.save(path, "JPEG", quality=QUALITY[kind])
@@ -259,6 +310,25 @@ def test_the_measurement_file_fits_the_limit(kind, tmp_path):
     path = build_file(kind, tmp_path)
 
     assert path.stat().st_size <= LIMIT_BYTES
+
+
+def test_the_cmyk_file_carries_a_profile_that_converts(tmp_path):
+    import io
+
+    from PIL import ImageCms
+
+    path = build_file("jpeg_cmyk", tmp_path)
+
+    with Image.open(path) as image:
+        assert image.mode == "CMYK"
+        profile = image.info["icc_profile"]
+    converted = ImageCms.profileToProfile(
+        Image.new("CMYK", (4, 4)),
+        ImageCms.ImageCmsProfile(io.BytesIO(profile)),
+        ImageCms.createProfile("sRGB"),
+        outputMode="RGB",
+    )
+    assert converted.mode == "RGB"
 
 
 @pytest.fixture

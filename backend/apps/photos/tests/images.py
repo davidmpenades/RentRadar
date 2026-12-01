@@ -422,3 +422,72 @@ def with_png_exif_after_the_data(png, exif):
         exif = exif[6:]
     end = png.rindex(b"IEND") - 4
     return png[:end] + png_chunk(b"eXIf", exif) + png[end:]
+
+
+def cmyk_profile():
+    """Perfil ICC v2 mínimo de CMYK a Lab, con una tabla de 2 puntos por canal."""
+
+    def fixed(value):
+        return struct.pack(">i", round(value * 65536))
+
+    def tag_text(text):
+        return b"text" + bytes(4) + text.encode("ascii") + b"\0"
+
+    def tag_desc(text):
+        raw = text.encode("ascii") + b"\0"
+        return (
+            b"desc"
+            + bytes(4)
+            + struct.pack(">I", len(raw))
+            + raw
+            + bytes(4 + 4 + 2 + 1 + 67)
+        )
+
+    white = b"XYZ " + bytes(4) + b"".join(fixed(x) for x in (0.9642, 1.0, 0.8249))
+    ramp = bytes(range(256))
+    clut = bytearray()
+    for c in (0, 1):
+        for m in (0, 1):
+            for y in (0, 1):
+                for k in (0, 1):
+                    clut.append(round(255 * (1 - 0.85 * k) * (1 - 0.1 * (c + m + y))))
+                    clut.append(128 + 40 * (m - c))
+                    clut.append(128 + 40 * (y - m))
+    identity = b"".join(
+        fixed(1.0 if row == col else 0.0) for row in range(3) for col in range(3)
+    )
+    lut = (
+        b"mft1"
+        + bytes(4)
+        + bytes([4, 3, 2, 0])
+        + identity
+        + ramp * 4
+        + bytes(clut)
+        + ramp * 3
+    )
+    tags = {
+        b"desc": tag_desc("CMYK de prueba"),
+        b"cprt": tag_text("sin copyright"),
+        b"wtpt": white,
+        b"A2B0": lut,
+    }
+    table = struct.pack(">I", len(tags))
+    body = b""
+    offset = 128 + 4 + 12 * len(tags)
+    for signature, data in tags.items():
+        padded = data + bytes(-len(data) % 4)
+        table += signature + struct.pack(">II", offset + len(body), len(data))
+        body += padded
+    header = (
+        struct.pack(">I", 128 + len(table) + len(body))
+        + b"lcms"
+        + struct.pack(">I", 0x02100000)
+        + b"prtrCMYKLab "
+        + struct.pack(">6H", 2026, 12, 1, 0, 0, 0)
+        + b"acsp"
+        + bytes(4 + 4 + 4 + 4 + 8 + 4)
+        + b"".join(fixed(x) for x in (0.9642, 1.0, 0.8249))
+        + bytes(4 + 16 + 28)
+    )
+    assert len(header) == 128, len(header)
+    return header + table + body
