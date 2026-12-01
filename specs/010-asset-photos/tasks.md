@@ -201,7 +201,7 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
   - Objetivo: poder encontrar y borrar, con garantías, los ficheros que ningún registro referencia, y cerrar la spec con mediciones, documentación y la comprobación real.
   - RF: todos (la limpieza cubre el riesgo aceptado de los huérfanos de RF-14).
   - Orden y commits: primero la limpieza, con su commit propio y sin marca; después el cierre, con la marca [x] de la T10 en su commit. Entre los dos se para y se espera la aprobación.
-  - Limpieza, ficheros: `backend/apps/photos/cleanup.py`, `backend/apps/photos/management/commands/clean_orphan_photos.py`, `backend/apps/photos/selectors.py` (`existing_storage_keys`) y `backend/apps/photos/tests/test_cleanup_command.py`.
+  - Limpieza, ficheros: `backend/apps/photos/cleanup.py`, `backend/apps/photos/management/commands/clean_orphan_photos.py`, `backend/apps/photos/selectors.py` (`existing_storage_keys` y `storage_keys_created_before`) y `backend/apps/photos/tests/test_cleanup_command.py`.
   - Limpieza, tests primero (fallan porque el comando no existe), sobre un directorio temporal:
     - el modo de prueba no borra, y `--delete` borra solo los huérfanos antiguos;
     - conserva los referenciados, los recientes, los nombres que no cumplen el patrón y las subcarpetas;
