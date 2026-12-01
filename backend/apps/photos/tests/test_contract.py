@@ -184,7 +184,7 @@ def test_the_upload_view_answers_413_to_a_body_over_the_cap(
     assert response.json() == {"code": "payload_too_large"}
 
 
-# La vista previa (T8a)
+# La vista previa
 
 PREVIEW_ERROR_STATUSES = {"400", "401", "403", "404", "413", "429", "500", "503"}
 
@@ -266,7 +266,7 @@ def test_the_preview_view_answers_413_to_a_body_over_the_cap(
     assert response.json() == {"code": "payload_too_large"}
 
 
-# El borrado (T8b)
+# El borrado
 
 DELETE_PATH = "/api/v1/assets/{asset_id}/photos/{photo_id}/"
 DELETE_ERROR_STATUSES = {"400", "401", "403", "404", "413", "500"}

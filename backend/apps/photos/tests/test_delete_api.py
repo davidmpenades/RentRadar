@@ -45,7 +45,7 @@ def names_of(*photos):
     return sorted(name for photo in photos for name in file_names(photo.storage_key))
 
 
-# RF-13: tras borrar no quedan el registro ni los ficheros
+# Tras borrar no quedan el registro ni los ficheros
 
 
 @pytest.mark.parametrize("status", [AssetStatus.PAUSED, AssetStatus.ACTIVE])
@@ -158,7 +158,7 @@ def test_a_missing_photo_and_a_non_visible_asset_are_the_same_404_byte_for_byte(
     assert Photo.objects.filter(pk=photo.pk).exists()
 
 
-# RF-12: el borrado no cuenta
+# El borrado no cuenta para el límite horario
 
 
 def test_a_delete_does_not_open_or_change_the_hourly_window(
@@ -354,7 +354,7 @@ def test_the_files_are_deleted_after_the_record_is_gone_and_outside_the_transact
     ]
 
 
-# RF-14: los ficheros que no se pueden borrar quedan huérfanos y la respuesta es 204
+# Los ficheros que no se pueden borrar quedan huérfanos y la respuesta es 204
 
 
 def logged_failures(caplog):

@@ -798,7 +798,7 @@ def test_a_sixteen_bit_gray_is_scaled_to_eight_bits(value, expected):
     assert close_to(pixel, (expected,) * 3, 6)
 
 
-# --- identify con los formatos que admite la operación (T8a)
+# --- identify con los formatos que admite la operación
 
 PREVIEW_FORMATS = ("HEIF", "BMP", "TIFF")
 NOT_PREVIEWABLE = ("file", "file_preview_unsupported")

@@ -70,7 +70,7 @@ def make_photo(asset):
     return build
 
 
-# Fixtures de la subida por la API (T7b)
+# Fixtures de la subida por la API
 
 TOKEN = "a1B2c3D4" * 4
 SENTINEL_NAME = "sentinel-name-7f3a.jpg"
@@ -265,7 +265,7 @@ def window_of(owner):
     return set_up
 
 
-# Fixtures de la vista previa (T8a)
+# Fixtures de la vista previa
 
 
 @pytest.fixture
@@ -296,7 +296,7 @@ def post_preview(bmp):
     return post
 
 
-# Fixtures del borrado (T8b)
+# Fixtures del borrado
 
 
 @pytest.fixture

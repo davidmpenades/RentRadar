@@ -227,7 +227,7 @@ def test_nothing_is_stored_by_any_of_these_rejections(
     assert stored_names() == []
 
 
-# La vista previa (T8a): el mismo orden, sin el límite de 10 fotos ni el rectángulo,
+# La vista previa: el mismo orden, sin el límite de 10 fotos ni el rectángulo,
 # y con el tamaño pedido en el lugar del rectángulo. Tras el lector:
 # file_format_unsupported, file_preview_unsupported, image_too_large, size_invalid,
 # service_busy y la descodificación.
@@ -462,7 +462,7 @@ def test_preview_nothing_is_stored_by_any_of_these_rejections(
     assert stored_names() == []
 
 
-# El borrado (T8b): tope del cuerpo, CSRF, autenticación, identificador del bien,
+# El borrado: tope del cuerpo, CSRF, autenticación, identificador del bien,
 # identificador de la foto, permiso sobre el bien y, por último, la foto.
 
 

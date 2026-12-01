@@ -268,7 +268,7 @@ def test_after_a_failure_the_asset_keeps_the_same_photos_and_a_new_upload_works(
     assert Photo.objects.filter(asset_id=asset.pk).count() == 2
 
 
-# La vista previa falla (T8a)
+# La vista previa falla
 
 
 @pytest.mark.parametrize("case", FAILURES)
@@ -366,7 +366,7 @@ def test_preview_after_a_failure_the_next_request_works(
     assert post_preview(owner_client, ref(asset)).status_code == 200
 
 
-# El borrado falla (T8b)
+# El borrado falla
 
 
 def break_the_record_deletion(monkeypatch, error):

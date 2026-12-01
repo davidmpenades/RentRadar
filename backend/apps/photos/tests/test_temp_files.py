@@ -226,7 +226,7 @@ def test_the_reading_does_not_use_the_handlers_of_the_settings(rf, scratch, sett
     assert files_in(scratch) == []
 
 
-# La subida por la API, con ficheros de más de 2,5 MiB (T7b)
+# La subida por la API, con ficheros de más de 2,5 MiB
 
 API_FILE_BYTES = 3_000_000
 

@@ -311,7 +311,7 @@ def test_the_other_unsafe_methods_get_405_for_the_owner(
     assert_rejected(response, 405, {"code": "method_not_allowed"})
 
 
-# La vista previa (T8a): los mismos permisos que la subida
+# La vista previa: los mismos permisos que la subida
 
 PREVIEW_URL = "/api/v1/assets/{}/photo-preview/"
 
@@ -496,7 +496,7 @@ def test_preview_the_other_unsafe_methods_get_405_for_the_owner(
     assert_rejected(response, 405, {"code": "method_not_allowed"})
 
 
-# El borrado (T8b): los mismos permisos que la subida, decididos antes de buscar la foto
+# El borrado: los mismos permisos que la subida, decididos antes de buscar la foto
 
 DELETE_URL = "/api/v1/assets/{}/photos/{}/"
 
