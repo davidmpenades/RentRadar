@@ -197,7 +197,7 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
 
 - **T9. Unida a la T10 el 30-11.** Sin contenido: el comando de limpieza de ficheros huérfanos pasa a la T10, con su commit propio.
 
-- [ ] **T10. Limpieza de ficheros huérfanos, medición del peor caso, documentación, regla de la 005, prueba de punta a punta y validación.**
+- [x] **T10. Limpieza de ficheros huérfanos, medición del peor caso, documentación, regla de la 005, prueba de punta a punta y validación.**
   - Objetivo: poder encontrar y borrar, con garantías, los ficheros que ningún registro referencia, y cerrar la spec con mediciones, documentación y la comprobación real.
   - RF: todos (la limpieza cubre el riesgo aceptado de los huérfanos de RF-14).
   - Orden y commits: primero la limpieza, con su commit propio y sin marca; después el cierre, con la marca [x] de la T10 en su commit. Entre los dos se para y se espera la aprobación.

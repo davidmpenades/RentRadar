@@ -1,8 +1,8 @@
 # Validación 010 — Fotos de los bienes
-Estado: en curso (T1 a T8b hechas; T10, limpieza de huérfanos, en este cambio)
+Estado: T1 a T10 hechas; pendiente /sdd-validate
 Spec: specs/010-asset-photos/spec.md · Plan: specs/010-asset-photos/plan.md · Tareas: specs/010-asset-photos/tasks.md
 
-Este fichero se completa tarea a tarea. Hoy recoge la plataforma de Pillow (T1), la de pillow-heif (T2) y las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4), las reglas puras (T5) el procesado de imagen (T6), la lectura del formulario en memoria (T7a), la subida de punta a punta (T7b), la vista previa (T8a), el borrado (T8b) y la limpieza de huérfanos (T10, primera parte). Quedan para el cierre de la T10: las pruebas de mecanismo de los RF, la medición del peor caso y el veredicto de los 14 RF.
+Este fichero se ha completado tarea a tarea. Recoge la plataforma de Pillow (T1), la de pillow-heif (T2), las piezas de core con sus pruebas de mecanismo (T3), los modelos, los selectores de acceso y el contador horario (T4), las reglas puras (T5), el procesado de imagen (T6), la lectura del formulario en memoria (T7a), la subida de punta a punta (T7b), la vista previa (T8a), el borrado (T8b) y la limpieza de huérfanos y el cierre (T10). Al final están la medición del peor caso, `pip-audit`, la prueba de punta a punta con ficheros reales, el índice de las pruebas de mecanismo, el veredicto de los 14 RF y los hallazgos sin cerrar.
 
 ## T1. Plataforma de imagen
 
@@ -658,3 +658,164 @@ Cada mutación se hizo sobre el fichero real, con una copia fuera del repositori
 - Un fichero presente con nombre válido pero que es un enlace simbólico al contar los registros sin ficheros.
 - Dos ejecuciones del comando a la vez, un fallo de permisos al listar y un directorio con millones de entradas.
 - El valor de `--min-age-hours` que no es un entero lo rechaza el analizador de argumentos de Django con su propio texto; un entero tan grande que desborda la fecha (`OverflowError`) da una traza y no se borra nada.
+
+## T10. Medición del peor caso
+Commit `d2a734c` (`test_measurement.py`, 40 casos que se omiten sin `--run-measurement`). Medido el 01-12-2026.
+
+### Entorno y método
+- Portátil de desarrollo: AMD Ryzen 7 5700U, 16 hilos, 22 868 MB de memoria; contenedor del backend con la BD de test; Pillow 13.0.0, pillow-heif 1.9.0, libheif 1.23.7 y libjpeg-turbo 3.2.0. La carga de la máquina durante la tanda fue de 1,6 a 4,9, así que las medidas son ruidosas.
+- Ficheros **sintéticos** de 8000 × 5000 (40 000 000 px), generados en un subproceso del contenedor, con ruido de semilla fija (20261201) ampliado y lo más cerca posible del tope de 15 728 640 bytes. Tamaños: JPEG q95 14 620 817 (93 %), PNG 15 324 532 (97 %), TIFF con deflate 14 941 032 (95 %), TIFF con deflate y orientación 6 14 658 212 (93 %), WebP q80 13 088 346 (83 %), GIF 14 066 941 (89 %), BMP de 1 bit 5 000 062 (32 %, es lo que mide) y HEIC con x265 13 334 181 (85 %). Con más detalle, libwebp falló con «encoding error 6» en 40 MP, así que el WebP no llega al tope: es el máximo que se consiguió sin error, no una cota.
+- Cinco peticiones seguidas por caso, a través del cliente de test y de la vista real, con almacenamiento en una carpeta temporal. Recortes de 6667 × 5000 (horizontal) y 3750 × 5000 (vertical); vista previa de 2048 con TIFF, TIFF con orientación 6, BMP y HEIC. Además, dos descodificaciones a la vez en dos hilos (`render_photo` y `render_preview`): la petición completa solo se mide de una en una, porque en los tests un segundo hilo abriría su propia conexión a la BD y la red está bloqueada.
+- Tiempo de pared y de CPU por petición. Memoria: muestreador de `VmRSS` cada 10 ms (pico propio, el máximo menos el valor justo antes) y `VmHWM` reiniciado antes de cada petición, que coincide con el muestreador con 1 o 2 MB de diferencia. El pico propio incluye el cuerpo de la petición en memoria (unos 30 a 45 MB, sin cuantificar con exactitud).
+
+### Resultados por caso
+Horizontal / vertical. Tiempos en segundos; pico propio en MB.
+
+| Caso | Mediana | Máximo | Pico propio |
+|---|---|---|---|
+| Subida JPEG | 0,90 / 0,80 | 1,09 / 1,03 | 336 / 304 |
+| Subida PNG | 1,12 / 1,03 | 1,31 / 1,23 | 341 / 305 |
+| Subida TIFF | 0,90 / 0,81 | 1,08 / 0,99 | 343 / 306 |
+| Subida TIFF con orientación 6 | 1,06 / 0,97 | 1,24 / 1,13 | 342 / 341 |
+| Subida WebP | 1,84 / 1,77 | 2,04 / 1,93 | 655 / 656 |
+| Subida GIF | 0,80 / 0,76 | 1,00 / 0,91 | 246 / 252 |
+| Subida BMP | 0,64 / 0,62 | 0,80 / 0,74 | 219 / 234 |
+| Subida HEIC | 2,03 / 1,96 | 2,26 / 2,18 | 348 / 319 |
+| Vista previa TIFF (2048) | 0,73 | 0,88 | 338 |
+| Vista previa TIFF con orientación 6 | 0,82 | 1,01 | 341 |
+| Vista previa BMP | 0,56 | 0,71 | 219 |
+| Vista previa HEIC | 1,97 | 2,12 | 353 |
+
+Dos descodificaciones a la vez (hilo más lento de la ronda más lenta; pico máximo de tres rondas):
+
+| Caso | Mediana | Máximo | Pico propio |
+|---|---|---|---|
+| Subida JPEG | 0,92 | 1,01 | 603 |
+| Subida PNG | 1,13 | 1,25 | 611 |
+| Subida TIFF | 0,89 | 1,04 | 615 |
+| Subida TIFF con orientación 6 | 1,05 | 1,22 | 614 |
+| Subida WebP | 2,08 | 2,13 | 1251 |
+| Subida GIF | 0,83 | 0,87 | 425 |
+| Subida BMP | 0,69 | 0,72 | 407 |
+| Subida HEIC | 2,23 | 2,26 | 625 |
+| Vista previa TIFF | 0,76 | 0,82 | 610 |
+| Vista previa TIFF con orientación 6 | 0,80 | 0,97 | 643 |
+| Vista previa BMP | 0,60 | 0,66 | 415 |
+| Vista previa HEIC | 2,04 | 2,10 | 639 |
+
+### Umbral de tiempo
+- Objetivo de 10 s y techo de 20 s (plan.md). El máximo medido es **2,26 s** (HEIC, subida, primera petición, en frío): 2,26 × 1,5 = 3,39 s, redondeado hacia arriba al segundo.
+- **Umbral fijado: 4 s**, como aserción de `test_measurement.py`. Sirve de alarma de regresión, no de garantía: los ficheros son sintéticos (ruido ampliado, que descodifica rápido) y una foto real con más entropía o la CPU de un VPS pueden tardar más. En la 011 se vuelve a medir en el VPS.
+- El tiempo de CPU es casi igual al de pared (la descodificación es de un solo hilo) y con dos hilos es casi el doble.
+
+### Memoria
+- Regla de parada: pico propio de 640 MB con una descodificación y de 1300 MB con dos a la vez.
+- Todos los formatos la cumplen salvo uno. **WebP la supera con una descodificación: 656 MB frente a 640 MB, por 16 MB (2,5 %).** Con dos a la vez son 1254 MB (`VmHWM` reiniciado: 1253,6), el 96 % de la regla. **El responsable lo acepta (01-12-2026)**, y queda anotado en plan.md.
+- **Causa del WebP.** Visto en el código de Pillow: `WebPImagePlugin.py` usa `WebPAnimDecoder` también para los WebP estáticos. Hipótesis, sin verificar: que libwebp guarde dos lienzos. No se ha comprobado con un perfil de memoria.
+- **Para la 011**: el pico se multiplica por cada worker; con dos descodificaciones de WebP son unos 1,3 GB por proceso, más la base de Django. El límite de memoria del contenedor debe fijarse con ese dato y volver a medirse en el VPS.
+- **TIFF con orientación 6.** La T6 sospechaba que Pillow lo endereza después de descodificar con una copia y que el pico se acercaría al doble. No se confirma con este fichero: 342 MB frente a 343 MB del TIFF sin orientación (341 MB frente a 338 MB en la vista previa).
+- Resto de formatos: unos 220 a 350 MB con una descodificación y unos 410 a 640 MB con dos (la estimación del plan era de 320 MB y 650 MB).
+- Los ficheros de la medición no se versionan.
+
+## T10. pip-audit
+- Ejecutado el 01-12-2026, al cerrar la T10, en un contenedor desechable (`--rm`), con el sistema de ficheros de solo lectura y un tmpfs para la instalación, y con el lock del repositorio montado en solo lectura. El lock del repositorio y el de la imagen son el mismo fichero (sha256 `022c6907d687ebd7a09a55be4bfea390c448ddf352668f5f598b2d86998aed34`, 441 líneas de hash).
+- `pip-audit 2.10.1` con `--require-hashes` y `--disable-pip` sobre ese lock: «No known vulnerabilities found», salida 0, **0 avisos**. La versión de `pip-audit` no está fijada: es una herramienta desechable, no una dependencia del proyecto.
+- Versiones de las bibliotecas C de las ruedas, leídas dentro de la imagen:
+
+| Rueda | Biblioteca | Versión |
+|---|---|---|
+| Pillow 13.0.0 | interfaz libjpeg | 6.2 |
+| | libjpeg-turbo | 3.2.0 |
+| | zlib | 1.3.1 |
+| | libtiff | 4.7.2 |
+| | libwebp | 1.6.0 |
+| | lcms2 | 2.19 |
+| pillow-heif 1.9.0 | libheif | 1.23.7 |
+| | libde265 | 1.1.3 |
+| | x265 (codificador; no se usa) | 4.3 |
+
+- **Limitación.** `pip-audit` solo compara las versiones de los paquetes de Python (Pillow, pillow-heif, Django…) con una base de avisos. No audita las bibliotecas C que van dentro de las ruedas: un fallo en libjpeg-turbo, libwebp, libtiff, lcms2, libheif o libde265 solo saldría si el aviso se publicara contra el paquete de Python. Las versiones anteriores quedan anotadas, pero su revisión contra los avisos de cada proyecto no está hecha y es de la auditoría de seguridad antes de lanzar.
+
+## T10. Prueba de punta a punta con ficheros reales
+Fecha: 01-12-2026. Servidor de desarrollo en `127.0.0.1:8000`, con la migración `photos.0001` aplicada en la BD de desarrollo, y la sesión del propietario de demostración abierta por el responsable. El fichero de cookies y los ficheros reales estaban fuera del repositorio y no se versionan. La contraseña no se usó.
+
+- **Ficheros reales** (fuera del repositorio): un HEIC de un iPhone 12 Pro, de 3024 × 4032 ya orientado (giro del contenedor 6), con GPS y perfil ICC y sin `nclx`; y dos JPEG de un Pixel 10 de 9,02 MP, con GPS e ICC y sin Ultra HDR, de 4000 × 2256 (horizontal) y 2256 × 4000 (vertical), ambos con orientación EXIF 1.
+- **Vista previa del HEIC** (`size=1024`): 200, `image/jpeg`, 768 × 1024, 376 472 bytes, baseline y 4:2:0, sin APP1, APP2, APP13 ni COM y sin cadenas Exif ni XMP; con `Cache-Control: no-store` y `X-Content-Type-Options: nosniff`.
+- **Subidas** (las tres con 201, `{id, width: 1600, height: 1200}` y `Cache-Control: no-store`):
+  - HEIC con recorte vertical 312, 416, 2400, 3200: versión grande de 381 952 bytes, miniatura de 22 672 bytes.
+  - JPEG horizontal con recorte 500, 3, 3000, 2250: 151 920 y 10 942 bytes.
+  - JPEG vertical con recorte 300, 1000, 1500, 2000: 39 888 y 4 844 bytes.
+- **Inspección dentro del contenedor, en el volumen**, de las seis salidas: WebP, RGB, 1600 × 1200 y 400 × 300 (4:3 exacto), un solo chunk «VP8 », sin banderas ni marcas de EXIF, XMP o ICC en los bytes, Pillow sin `exif`, `icc_profile` ni `xmp` y `getexif` vacío, y RIFF con tamaño coherente. Las salidas verticales tienen franjas blancas laterales y la horizontal no.
+- **El original no queda en disco**: el volumen estaba vacío tras la vista previa y el directorio temporal del contenedor tenía las mismas 6 entradas antes y después de la vista previa y de cada subida.
+- **Revisión visual del responsable** de la vista previa y de las tres versiones grandes: derechas, con el recorte pedido y con franjas en las verticales.
+- **Borrado**: 204 las tres veces; el volumen vuelve a estar vacío y los seis ficheros desaparecen; repetirlo da 404 con `{"code":"not_found"}`. Cierre de sesión 204 y sesión anónima después (`{"user": null}`).
+- **Efecto residual**: la fila de `photos_photouploadwindow` del propietario de demostración queda con el contador en 4 de 30 (una vista previa y tres subidas), que caduca sola a la hora. Las tres filas de `photos_photo` se crearon y se borraron.
+- **Incidencia de procedimiento**: la primera caja de la lista pública (15 × 9 grados) superaba el límite de superficie de la zona (6 grados cuadrados) y no devolvió la lista. Se rehízo con una caja de 0,1 × 0,1 grados alrededor de los bienes de demostración, que devolvió 200 con 24 bienes. No es un fallo del código.
+- **Límites de la prueba**:
+  - El recorte lo fijó Claude Code, con rectángulos conservadores dentro de la imagen y proporción exacta. En la 021 lo elige el usuario en el editor.
+  - La muestra HEIC es pública (nom-exif, iPhone 12 Pro, sha256 `3ed5c84bd8d26970df43209f128cd8eb2ec164901ea1de38d5932de49ce32e6a`), no una foto del responsable. El riesgo de un HEIC con `nclx` y sin perfil ICC sigue sin probarse con un fichero real.
+  - La prueba no compara el GPS del original con la salida, porque no se imprimen coordenadas: la ausencia de metadatos se decide por estructura. La prueba de mecanismo de RF-9, con un centinela de GPS, la cubre.
+- **Hallazgo de producto**: en una foto vertical el contenido ocupa unos 900 de los 1600 px de ancho y el resto son franjas blancas (decisión de la spec, RF-7). Se revisa en la 021 o la 023, no en la 010.
+
+## T10. Calidad
+Salida de cada orden guardada en un fichero antes de leerla.
+- `pytest -q` completo en el contenedor: 3904 pasados y 42 omitidos (2 de siempre y los 40 casos de la medición), 72 s.
+- `ruff check .`: «All checks passed!». `ruff format --check .`: 208 ficheros ya formateados.
+- `manage.py check` (con `DJANGO_ENV=test`): «System check identified no issues».
+- Desfase del contrato: el esquema regenerado con `spectacular --validate --fail-on-warn` es idéntico a `backend/openapi.json` (`diff` sin salida) y `openapi.json` y `schema.gen.ts` no cambian.
+- `vitest run`: 39 ficheros y 1383 tests pasados. `npm run build`: correcto, con el aviso conocido de un chunk de más de 500 kB (maplibre-gl, carga diferida en la 011).
+- `eslint src/api/schema.gen.ts`: 0 errores y 1 aviso, porque la configuración del proyecto ignora ese fichero generado («File ignored because of a matching ignore pattern»). El fichero no se analiza.
+
+## T10. Índice de las pruebas de mecanismo
+Los RF de mecanismo de la spec (RF-2, RF-4, RF-9, RF-10, RF-11 y RF-12) y el guardián. Cada mutación se hizo sobre el fichero real, con una copia fuera del repositorio, y se restauró con el mismo sha256; las tablas completas, con el sha256 del original y el de cada mutado, están en las secciones citadas. Ninguna mutación sobrevivió.
+
+| RF | Sección | Qué se mutó | Tests que fallan |
+|---|---|---|---|
+| RF-2 (permiso antes de leer, CSRF) | T7b, pruebas de mutación, 1 y 2 | Quitar la comprobación del propietario (`ef833c69db8959ad9a56eb1bd9e9eeddc3490716bbd896331ed8c01dd516bdab`) y moverla después de leer el formulario (`5aedeaca1ea357c3068302151f02a2b960eb9b45e30ce5751286afaa6cb99595`) | 8 y 4 |
+| RF-2 | T8a, P1 · T8b, B1 y B2 | Lo mismo en la vista previa (`8aecf7d34c5f143f12ac9821f40f6bde99b1b4845849b09349aa4cefa337c6c4`) y en el borrado (`5526cb50800bccb985a580fd52a329a50ab680205ab8ebac4152c1eb4d4853f6`); validar el id de la foto después del acceso (`b4fd0675b4a1113ee801e0df0c1dbdb6e6db6e3cea990d7235cf566962f96027`) | 6, 7 y 12 |
+| RF-2 | T3, pruebas de mecanismo | El CSRF previo a la autenticación nunca se aplica (`350e69a3fa691f77e2127fd2fa0041dcc48a3b65e5e4daf3a358c3379deccf23`) | 3 |
+| RF-4 | T3, pruebas de mecanismo | `RequestBodyLimitMiddleware` fuera de `MIDDLEWARE` (`f25d98a6ba9d3b01a52fc36874c8c473d3a1b99fa27b991594f95de914c1e5f7`) | 10 |
+| RF-4 | T6, pruebas de mecanismo | Quitar la comprobación del tamaño declarado antes de descodificar (`6d8b84611a313c293d892d882ffac1b2c110eda38923e69b55dcb6fed80d8d0a`) y no leer las `ispe` del HEIF (`a1d5e91a137f2e28f0b59bf559e679b327c8a89f435e8769fbaf28e81a19f345`) | 1 y 9 |
+| RF-4 | T7a, b · T8a, P8 y P9 | Corte en 15 728 641 en vez de 15 728 640 (`d93fd133a6383b00e06715e905193a163de192e51445f98eccdab76242f4e103`); dimensiones antes que el formato (`a01c65889b70794417af830f6ff5fa4a47cbc4ee89d8721c1b96669f1c627146`); quitar la segunda apertura (`75f67677df4b0e24b9a87a6c6d4e94401b3a68105d7414775d11d2008d05cca0`) | 4, 4 y 3 |
+| RF-9 | T6, pruebas de mecanismo | Pasar `exif` (`a907ef6a6e0a122d5f5bfa1050138872737e6de10c050cf023f44d02a2e58683`) o `icc_profile` (`7dc9e9ecb3bac1a6c11873907ea213f4d043af55b270784b353249c865b4857c`) del original al guardar; guardar con canal alfa (`e6fadb9a5aa85aac80c4d4d143d76cf971161eeb2090995619cede7ef5016fd2`) | 9, 9 y 5 |
+| RF-10 | T7a, a | El lector usa los manejadores por defecto de Django (`1d19c7cd65a18e030b4682385db5b749021cc227275f46f6c4a190e85d784711`) | 19 |
+| RF-10 | T7b, 5 | Quitar la línea que vacía `POST` antes de `CSRFCheck` (`b4ed2f3d24fb29b17ab59a1a418522ad15e57e2ee0a26f924e8c73103eaf9c4f`) | 80 |
+| RF-11 | T8a, P1 a P7 | Abrir a otro usuario, guardar el fichero (`e582ed209dec537c0fbed8b9ddb393fd9be26259b41f0fc039ecedc1ca345c1a`), conservar metadatos (`0787e82b9434bf6288cc90cee028c2e8ca83c3f0d8d7c5fc268e1fdf4dafa916`), no contar en la ventana, quitar el guardián, comprobar el límite después de leer y quitar `file_preview_unsupported` | 6, 12, 2, 6, 3, 3 y 16 |
+| RF-12 | T7b, 3 | Quitar el límite horario (`681d8fe79dc10756755445d573d7147174d7c0f4007e289209bd7d50e3312b16`) | 14 |
+| RF-12 | T8a, P4 y P6 · T8b, B5 · T4 | No contar la vista previa (`4fac97df9ae8473550d8559c5245986116479fce35ccb253b3ad0e2747e56683`); comprobar el límite después de leer el formulario (`55b4164e4a32588b1010fbe25c2268fe48a9a0d519b99f99556d2ca1f109f4f7`); contar el borrado (`6ed818f89032581e096dc5b56e5e2e6047c3293651a79078b381e419d1089b78`); quitar `select_for_update` (`51789035799b3689f5e26d86750926e4043dadec76c9f856549ef963780e6219`) o `durable=True` (`5326923c976bc1f688d2ecd563f69a15a4452c3286a946a7aab82eb47d3bae23`) del contador | 6, 3, 4, 3 y 1 |
+| Guardián (`DecodeSlots`) | T7b, 4 · T8a, P5 | Quitar el guardián de descodificaciones, en la subida (`254bb45282fdbc551c56b95e5397703d6bfd6b66ca2a45150df8d04ccc91b0fa`) y en la vista previa (`6227416c6726120da95603dbe0f3a94aaddbcdae978e0086d9ecc1591f053261`) | 5 y 3 |
+
+Otras mutaciones, con su sha256 en su sección: RF-13 y RF-14 (T8b, B3, B4 y B6 a B9) y el comando de limpieza (T10, M1 a M8).
+
+## T10. Veredicto de los 14 RF
+**Ningún RF incumple.** Once cumplen y tres cumplen con un límite que se anota abajo. Pendiente: `/sdd-validate`, con sus tres revisores y la verificación en navegador, que esta sección no sustituye.
+
+| RF | Veredicto | Test | Evidencia |
+|---|---|---|---|
+| RF-1. Guardar la foto con sus dos versiones | Cumple | `test_upload_api.py`, `test_serializers.py` | T7b; prueba de punta a punta (tres subidas, 201) |
+| RF-2. Permiso antes de leer el fichero | Cumple | `test_permissions_api.py`, `test_order.py`, `test_csrf.py`, `test_csrf_guard.py` | T3, T7b, T8a y T8b; índice de mutaciones (RF-2) |
+| RF-3. Formatos por contenido | Cumple | `test_imaging.py`, `test_upload_api.py`, `test_heif_platform.py`, `test_pillow_platform.py` | T1, T2 y T6; el HEIC y los dos JPEG reales se aceptaron |
+| RF-4. Límites de entrada | Cumple | `test_upload.py`, `test_body_limit.py` (core), `test_rules.py`, `test_imaging.py`, `test_order.py` | T3, T6, T7a y T8a; índice de mutaciones (RF-4). Los móviles de 48 a 50 MP se rechazan por el tope de 40 megapíxeles que fija la spec. Notas: el HEIC de 12 000 × 9 000 con `clap` no se ha vuelto a pasar por el código nuevo (lo cubren las `ispe` cambiadas a mano), y no se ha verificado si libheif rechaza una grid o un `iovl` incoherentes antes de reservar memoria |
+| RF-5. Límite de 10 fotos | Cumple | `test_limits.py`, `test_concurrency.py` | T7b. La carrera (dos subidas con 9 fotos) se verifica con el orden del SQL (`FOR UPDATE` antes del recuento y de la inserción), que es el método que fija la spec, porque el aislamiento de red de los tests impide una segunda conexión |
+| RF-6. Orientación | Cumple con límite | `test_rules.py`, `test_imaging.py` | T5 y T6; la foto de iPhone con giro 6 salió derecha en la prueba de punta a punta. Límite: TIFF, WebP y PNG solo con las orientaciones 6 y 3; no se prueban MPO con orientación, WebP animado ni el `eXIf` de un PNG tras los datos. `test_heif_platform.py` compara los HEIC con `exif_transpose` de Pillow como referencia |
+| RF-7. Recorte y relleno | Cumple | `test_imaging.py` | T6; prueba de punta a punta (franjas blancas en las verticales, revisadas por el responsable) |
+| RF-8. Rectángulo de recorte | Cumple | `test_rules.py`, `test_upload_api.py` | T5 y T7b; recorrido de los 33 602 rectángulos válidos |
+| RF-9. WebP sin metadatos, 4:3 | Cumple con límite | `test_metadata.py`, `test_imaging.py` | T6; índice de mutaciones (RF-9); prueba de punta a punta (seis salidas sin metadatos). Límite: un HEIC con color `nclx` y sin perfil ICC no se convierte a sRGB y no se ha probado con un fichero real |
+| RF-10. El original no queda en disco | Cumple | `test_temp_files.py`, `test_upload.py` | T7a y T7b; índice de mutaciones (RF-10); prueba de punta a punta (directorio temporal sin entradas nuevas) |
+| RF-11. Vista previa | Cumple | `test_preview_api.py`, `test_imaging.py` | T8a; índice de mutaciones (RF-11); prueba de punta a punta (HEIC real, 768 × 1024, sin metadatos) |
+| RF-12. Límite horario | Cumple | `test_window.py`, `test_upload_counter.py`, `test_rules.py` | T4, T7b, T8a y T8b; índice de mutaciones (RF-12). La serialización del contador y la carrera de la primera fila se verifican con el orden del SQL, por la misma razón que la carrera de RF-5, y la carrera entre procesos es un riesgo que la spec acepta para la demo. El contador queda en 4 de 30 en la BD de desarrollo |
+| RF-13. Borrado | Cumple con límite | `test_delete_api.py` | T8b; prueba de punta a punta (204, ficheros ausentes, 404 al repetir). Límite conocido de la T8b: si la BD aplica la confirmación y la respuesta se pierde, el cliente recibe 500 con la foto ya borrada y sus ficheros huérfanos |
+| RF-14. Fallos sin fotos a medias | Cumple | `test_failures.py`, `test_cleanup_command.py` | T7b, T8b y T10. Los huérfanos son un riesgo que la spec acepta, y su borrado no se prueba en este RF. Notas del comando de limpieza: aborta con traza si un fichero desaparece entre el listado y su `stat`, y no se ha ejecutado con el volumen real |
+
+## T10. Hallazgos sin cerrar
+1. **Error fatal de pytest.** Una ejecución de `apps/photos` terminó con un error fatal de Python que no se reprodujo en las 14 ejecuciones siguientes ni en la suite completa de este cierre. Sin explicar; si vuelve a aparecer, guardar la salida completa.
+2. **`FileNotFoundError` en la limpieza.** Si un fichero desaparece entre el listado y su `stat`, el comando aborta con traza antes de borrar nada. Hay que tratarlo como omitido antes de programar el comando (011).
+3. **Móviles de 48 a 50 MP.** Superan el tope de 40 megapíxeles y se rechazan con `image_too_large`. El tope lo fija la spec; decidir en la 021 si el navegador reduce la imagen antes de enviarla o se cambia la spec.
+4. **Franjas de las verticales.** En una foto vertical el contenido ocupa unos 900 de los 1600 px de ancho. Decisión de la spec; se revisa en la 021 o la 023, no en la 010.
+5. **`nclx` sin ICC, sin probar con un fichero real.** Un HEIC con color `nclx` (Display P3) y sin perfil ICC no se convierte; la muestra usada en la prueba de punta a punta lleva ICC y no `nclx`.
+6. **HEIC de 12 000 × 9 000 sin repasar con el código nuevo.** La medición de la T6 se hizo antes del código; hoy lo rechaza `identify` por su `ispe`, lo fijan tests con ficheros pequeños y un espía, pero el fichero real no se ha vuelto a pasar.
+7. **`test_heif_platform.py` con `exif_transpose` como referencia.** Compara los `orientation-N.heic` con una referencia de Pillow. Es una prueba de plataforma y no se cambia; `test_imaging.py` usa una tabla escrita a mano.
+8. **Límite conocido de la T8b.** Confirmación aplicada con la respuesta perdida: 500 `internal_error`, foto borrada y ficheros huérfanos. No hay test, porque no se puede simular.
+9. **Contador residual de 4 de 30** del propietario de demostración en la BD de desarrollo. No se deshace por la API y caduca solo.
+
+Aceptados y decididos, para que no se pierdan: el WebP supera por 16 MB la regla de memoria (aceptado el 01-12-2026, con el dato de unos 1,3 GB por proceso para la 011); los ficheros de la medición son sintéticos y el umbral de 4 s es una alarma de regresión, no una garantía; la muestra HEIC es pública y el recorte de la prueba lo fijó Claude Code.
