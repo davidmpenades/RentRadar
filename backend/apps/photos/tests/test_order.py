@@ -10,9 +10,10 @@ from apps.photos.tests.images import bmp_declaring, encode, png_declaring, quadr
 
 pytestmark = pytest.mark.django_db
 
-# Orden de la spec: tope del cuerpo, CSRF, autenticación, identificador, permiso,
-# límite horario, límite de 10, cuerpo ilegible, campos y fichero, rectángulo, servicio
-# ocupado y descodificación. Cada test pone dos fallos a la vez y espera el primero.
+# Orden de las comprobaciones: tope del cuerpo, CSRF, autenticación, identificador,
+# permiso, límite horario, límite de 10, cuerpo ilegible, campos y fichero,
+# rectángulo, servicio ocupado y descodificación. Cada test pone dos fallos a la vez y
+# espera el primero.
 
 
 def ref(asset):
@@ -109,7 +110,7 @@ def test_an_unreadable_body_wins_over_the_field_errors(
     assert_error(response, 400, {"code": "invalid_request"})
 
 
-# Errores de campo y de fichero, en el orden del plan
+# Errores de campo y de fichero, en el orden de las comprobaciones
 
 
 def test_a_missing_file_wins_over_the_crop_errors(
@@ -354,7 +355,7 @@ def test_preview_a_file_that_is_not_an_image_is_a_format_error_and_not_a_preview
     assert_error(response, 400, fields_error("file", "file_format_unsupported"))
 
 
-# El formato manda sobre las dimensiones declaradas (spec, orden de las comprobaciones)
+# El formato manda sobre las dimensiones declaradas
 
 FORMAT_BEFORE_DIMENSIONS = {
     "a png of 12000 x 9000": (png_declaring(12_000, 9_000), UNSUPPORTED),
