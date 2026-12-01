@@ -212,12 +212,12 @@ Cada tarea termina parando, con los tests en verde, el diff y la propuesta de co
   - Limpieza, mecanismo: borrar sin repetir la comprobación antes del borrado, o consultar la base de datos antes de listar el directorio, hace fallar un test.
   - Limpieza, visto bueno: ninguno. El comando no se ejecuta fuera de los tests en esta spec.
   - Limpieza, hecho cuando: los tests pasan, `ruff` pasa y las mutaciones están anotadas en validation.md.
-  - Cierre, ficheros: `backend/conftest.py` (opción `--measurement-heic`), `backend/apps/photos/tests/test_measurement.py`, `docs/architecture.md`, `docs/security.md`, `specs/005-assets-and-location-privacy/spec.md` (la regla «fotos sin metadatos EXIF» queda marcada como resuelta) y `specs/010-asset-photos/validation.md` (se completa).
+  - Cierre, ficheros: `backend/apps/photos/tests/test_measurement.py`, `docs/architecture.md`, `docs/security.md`, `specs/005-assets-and-location-privacy/spec.md` (la regla «fotos sin metadatos EXIF» queda marcada como resuelta) y `specs/010-asset-photos/validation.md` (se completa).
   - Cierre, tests primero: `test_measurement.py` con el umbral como aserción; falla hasta que se fija el valor medido.
   - Cierre, para y pide visto bueno, en este orden:
-    - `migrate` en la base de datos de desarrollo, con OK expreso en ese momento y desde la sesión principal;
-    - la prueba de punta a punta con sesión real en el servidor de desarrollo: vista previa y subida de un HEIC real con GPS, y subida de un JPEG real, con su rectángulo; la salida se inspecciona dentro del contenedor, sin metadatos, en WebP, 4:3 y del tamaño esperado; después se borra. Los ficheros reales no se versionan y su carpeta la nombra el responsable;
     - `pip-audit` en un contenedor desechable;
+    - `migrate` en la base de datos de desarrollo, con OK expreso en ese momento y desde la sesión principal;
+    - la prueba de punta a punta con sesión real en el servidor de desarrollo: vista previa y subida de un HEIC real con GPS, y subida de un JPEG real, con su rectángulo; la salida se inspecciona dentro del contenedor, sin metadatos, en WebP, 4:3 y del tamaño esperado; después se borra. La sesión se obtiene con `changepassword` sobre el propietario de demostración, que ejecuta el responsable, y un login con curl; Claude Code solo usa el fichero de cookies y nunca la contraseña. Los ficheros reales y el de cookies no se versionan: van fuera del repositorio, en una carpeta que nombra el responsable;
     - la edición de la spec 005.
   - Cierre, hecho cuando: el tiempo máximo y la memoria están medidos y anotados (objetivo de 10 s y techo de 20 s), las mutaciones de RF-2, RF-4, RF-9, RF-10, RF-11 y RF-12 y del guardián están registradas con sha256, validation.md recorre los 14 RF con su veredicto, y pytest, `ruff`, el contrato, vitest, el build y `eslint` de `schema.gen.ts` pasan. MEMORY.md se actualiza al cerrar la spec.
-  - Commits, en este orden: `feat(photos): add orphan photo cleanup command` y `docs(spec-010): add validation, measurements and docs`.
+  - Commits, en este orden, tres: `feat(photos): add orphan photo cleanup command` (hecho, 6cfb929), `test(photos): add worst-case measurement` y `docs(spec-010): add validation, measurements and docs`.
