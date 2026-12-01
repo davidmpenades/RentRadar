@@ -1,8 +1,10 @@
+import io
 import logging
 import re
 import uuid
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from PIL import Image
@@ -39,6 +41,40 @@ def test_a_valid_jpeg_to_an_own_asset_gives_201_with_only_id_width_and_height(
     assert set(response.json()) == {"id", "width", "height"}
     assert response["Content-Type"] == "application/json"
     assert response["Cache-Control"] == "no-store"
+
+
+@pytest.mark.parametrize(
+    ("content", "name", "declared_type"),
+    [
+        ("jpeg", "photo.png", "image/png"),
+        ("png", "photo.jpg", "image/jpeg"),
+    ],
+)
+def test_the_content_decides_the_format_and_not_the_name_or_the_declared_type(
+    owner_client,
+    post_photo,
+    asset,
+    storage_root,
+    stored_names,
+    jpeg,
+    content,
+    name,
+    declared_type,
+):
+    if content == "jpeg":
+        data = jpeg
+    else:
+        data = encode(Image.open(io.BytesIO(jpeg)).convert("RGB"), "PNG")
+    assert Image.open(io.BytesIO(data)).format == content.upper()
+    sent = SimpleUploadedFile(name, data, declared_type)
+
+    response = post_photo(owner_client, ref(asset), {"file": sent})
+
+    assert response.status_code == 201
+    assert response.json()["width"] == 400
+    assert response.json()["height"] == 300
+    assert Photo.objects.count() == 1
+    assert len(stored_names()) == 2
 
 
 def test_the_response_carries_the_public_id_and_the_size_of_the_large_version(

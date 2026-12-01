@@ -414,7 +414,7 @@ TIFF_UNCOMPRESSED, TIFF_LZW = 1, 5
 @pytest.mark.parametrize(
     ("compression", "tag_value"), [(None, TIFF_UNCOMPRESSED), ("tiff_lzw", TIFF_LZW)]
 )
-@pytest.mark.parametrize("orientation", [6, 3])
+@pytest.mark.parametrize("orientation", [6, 3, 5, 7, 8])
 def test_a_tiff_orientation_comes_out_upright(orientation, compression, tag_value):
     tags = TiffImagePlugin.ImageFileDirectory_v2()
     tags[EXIF_ORIENTATION] = orientation
