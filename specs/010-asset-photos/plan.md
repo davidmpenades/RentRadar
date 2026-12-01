@@ -270,7 +270,7 @@ Requiere visto bueno del usuario (T7b y T8): rutas nuevas, códigos nuevos, `ope
   - valida los dos identificadores y después `asset_access`;
   - en `transaction.atomic(durable=True)`: `Photo.objects.select_for_update().filter(public_id=…, asset_id=…).first()`; si no hay ninguna, 404; si la hay, `delete()`;
   - después del bloque, ya confirmado, borra los dos ficheros, uno a uno. Si alguno falla, registra la clase de la excepción (nunca el mensaje ni la ruta), sigue con el otro y responde 204: la foto ya no existe, el hueco queda libre y el fichero que quede es huérfano para el comando de limpieza.
-  - Si falla el borrado del registro (antes de confirmar), no se ha borrado nada: responde `internal_error`.
+  - Si falla el borrado del registro, también al confirmar, no se ha borrado nada y responde `internal_error`.
 - Los errores se lanzan fuera de cualquier `except` y no llevan valores.
 - La sesión se evalúa una vez, al empezar, antes de leer el cuerpo. Si caduca a mitad del envío, la petición tiene ya su resultado de autenticación.
 - Una petición rechazada por el propio límite horario no incrementa el recuento: es inobservable, porque la ventana es fija.
