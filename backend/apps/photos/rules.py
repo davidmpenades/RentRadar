@@ -23,6 +23,9 @@ MAX_LONG_SIDE = 10_000
 MAX_HEIF_BOXES = 10_000
 MAX_PNG_CHUNKS = 10_000
 _AVIF_BRANDS = frozenset({"avif", "avis"})
+_DERIVED_ITEMS = (b"grid", b"iovl")
+# De la carga útil de un grid o un iovl solo hace falta el principio, hasta el lienzo
+_DERIVED_HEAD = 32
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 CropShape = Literal["horizontal", "vertical"]
@@ -266,6 +269,8 @@ class HeifLayout:
     brands: tuple[str, ...]
     # Ancho y alto de cada caja ispe: lo que de verdad hay que descodificar
     extents: tuple[tuple[int, int], ...]
+    # Lienzo de cada ítem grid o iovl, leído de su carga útil
+    canvases: tuple[tuple[int, int], ...] = ()
 
 
 def _unreadable() -> PhotoInputError:
@@ -303,49 +308,186 @@ def _brands(body: bytes) -> tuple[str, ...]:
     return tuple(brand.decode("latin-1") for brand in (major, *compatible))
 
 
-def _meta_extents(data: bytes, start: int, end: int, seen: list[int]):
-    # Solo meta, iprp e ipco: es donde viven las ispe
+def _ispe_extents(data: bytes, start: int, end: int, seen: list[int]):
+    # Solo iprp e ipco: es donde viven las ispe
+    for inner, inner_body, inner_stop in _boxes(data, start, end, seen):
+        if inner != b"ipco":
+            continue
+        for prop, prop_body, prop_stop in _boxes(data, inner_body, inner_stop, seen):
+            if prop != b"ispe":
+                continue
+            if prop_stop - prop_body < 12:
+                raise _unreadable()
+            yield (
+                int.from_bytes(data[prop_body + 4 : prop_body + 8], "big"),
+                int.from_bytes(data[prop_body + 8 : prop_body + 12], "big"),
+            )
+
+
+def _number(data: bytes, at: int, size: int) -> int:
+    return int.from_bytes(data[at : at + size], "big")
+
+
+def _item_types(data: bytes, start: int, end: int, seen: list[int]) -> dict[int, bytes]:
+    # Tipo de cada ítem de iinf: grid, iovl, hvc1...
     if end - start < 4:
         raise _unreadable()
-    for kind, body, stop in _boxes(data, start + 4, end, seen):
-        if kind != b"iprp":
+    count_size = 2 if data[start] == 0 else 4
+    types: dict[int, bytes] = {}
+    for kind, body, stop in _boxes(data, start + 4 + count_size, end, seen):
+        if kind != b"infe":
             continue
-        for inner, inner_body, inner_stop in _boxes(data, body, stop, seen):
-            if inner != b"ipco":
-                continue
-            for prop, prop_body, prop_stop in _boxes(
-                data, inner_body, inner_stop, seen
-            ):
-                if prop != b"ispe":
-                    continue
-                if prop_stop - prop_body < 12:
-                    raise _unreadable()
-                yield (
-                    int.from_bytes(data[prop_body + 4 : prop_body + 8], "big"),
-                    int.from_bytes(data[prop_body + 8 : prop_body + 12], "big"),
-                )
+        if stop - body < 4:
+            raise _unreadable()
+        version = data[body]
+        if version < 2:
+            continue
+        id_size = 2 if version == 2 else 4
+        at = body + 4
+        if stop - at < id_size + 2 + 4:
+            raise _unreadable()
+        item = _number(data, at, id_size)
+        if item in types:
+            raise _unreadable()
+        types[item] = bytes(data[at + id_size + 2 : at + id_size + 6])
+    return types
+
+
+def _item_locations(
+    data: bytes, start: int, end: int, seen: list[int]
+) -> dict[int, tuple[int, int, int, int]]:
+    # Método de construcción, desplazamiento base y primera extensión de cada ítem
+    if end - start < 8:
+        raise _unreadable()
+    version = data[start]
+    if version > 2:
+        raise _unreadable()
+    offset_size, length_size = data[start + 4] >> 4, data[start + 4] & 15
+    base_size = data[start + 5] >> 4
+    index_size = data[start + 5] & 15 if version else 0
+    if {offset_size, length_size, base_size, index_size} - {0, 4, 8}:
+        raise _unreadable()
+    id_size = 2 if version < 2 else 4
+    at = start + 6
+    if end - at < id_size:
+        raise _unreadable()
+    count = _number(data, at, id_size)
+    at += id_size
+    locations: dict[int, tuple[int, int, int, int]] = {}
+    for _ in range(count):
+        seen[0] += 1
+        fixed = id_size + (2 if version else 0) + 2 + base_size + 2
+        if seen[0] > MAX_HEIF_BOXES or end - at < fixed:
+            raise _unreadable()
+        item = _number(data, at, id_size)
+        at += id_size
+        method = 0
+        if version:
+            method = _number(data, at, 2) & 15
+            at += 2
+        # Se salta la referencia de datos
+        at += 2
+        base = _number(data, at, base_size)
+        at += base_size
+        extents = _number(data, at, 2)
+        at += 2
+        per_extent = index_size + offset_size + length_size
+        if end - at < extents * per_extent:
+            raise _unreadable()
+        first = (0, 0) if extents else None
+        if extents and per_extent:
+            first = (
+                _number(data, at + index_size, offset_size),
+                _number(data, at + index_size + offset_size, length_size),
+            )
+        at += extents * per_extent
+        if item in locations:
+            raise _unreadable()
+        if first is not None:
+            locations[item] = (method, base, *first)
+    return locations
+
+
+def _derived_canvas(
+    data: bytes,
+    kind: bytes,
+    location: tuple[int, int, int, int] | None,
+    idat: tuple[int, int] | None,
+) -> tuple[int, int]:
+    # El lienzo de un grid o un iovl está en su carga útil, no en su ispe
+    if location is None:
+        raise _unreadable()
+    method, base, offset, length = location
+    if method == 0:
+        container = (0, len(data))
+    elif method == 1 and idat is not None:
+        container = idat
+    else:
+        raise _unreadable()
+    first = container[0] + base + offset
+    if length == 0 or first + length > container[1]:
+        raise _unreadable()
+    payload = data[first : first + min(length, _DERIVED_HEAD)]
+    # Versión y banderas; después, filas y columnas (grid) o color de relleno (iovl)
+    skip = 4 if kind == b"grid" else 10
+    if len(payload) < 2 or payload[0] != 0:
+        raise _unreadable()
+    size = 4 if payload[1] & 1 else 2
+    if len(payload) < skip + 2 * size:
+        raise _unreadable()
+    return (
+        _number(payload, skip, size),
+        _number(payload, skip + size, size),
+    )
+
+
+def _meta_contents(data: bytes, start: int, end: int, seen: list[int]):
+    # Solo iprp, iinf, iloc e idat: las ispe y los lienzos de los ítems derivados
+    if end - start < 4:
+        raise _unreadable()
+    extents: list[tuple[int, int]] = []
+    found: dict[bytes, tuple[int, int]] = {}
+    for kind, body, stop in _boxes(data, start + 4, end, seen):
+        if kind == b"iprp":
+            extents.extend(_ispe_extents(data, body, stop, seen))
+        elif kind in (b"iinf", b"iloc", b"idat"):
+            if kind in found:
+                raise _unreadable()
+            found[kind] = (body, stop)
+    types = _item_types(data, *found[b"iinf"], seen) if b"iinf" in found else {}
+    locations = _item_locations(data, *found[b"iloc"], seen) if b"iloc" in found else {}
+    canvases = [
+        _derived_canvas(data, kind, locations.get(item), found.get(b"idat"))
+        for item, kind in types.items()
+        if kind in _DERIVED_ITEMS
+    ]
+    return extents, canvases
 
 
 def read_heif_layout(data: bytes) -> HeifLayout:
     seen = [0]
     brands = None
     extents: list[tuple[int, int]] = []
+    canvases: list[tuple[int, int]] = []
     for kind, body, end in _boxes(data, 0, len(data), seen):
         if brands is None:
             if kind != b"ftyp":
                 raise _unreadable()
             brands = _brands(data[body:end])
         elif kind == b"meta":
-            extents.extend(_meta_extents(data, body, end, seen))
+            found, derived = _meta_contents(data, body, end, seen)
+            extents.extend(found)
+            canvases.extend(derived)
     if brands is None or not extents:
         raise _unreadable()
-    return HeifLayout(brands, tuple(extents))
+    return HeifLayout(brands, tuple(extents), tuple(canvases))
 
 
 def check_heif_container(data: bytes) -> None:
-    # Pillow informa el tamaño recortado por clap; se descodifica el de ispe
+    # Pillow informa el tamaño recortado por clap; se descodifica el de ispe, y el
+    # de un grid o un iovl es el de su lienzo
     layout = read_heif_layout(data)
     if _AVIF_BRANDS & set(layout.brands):
         raise _unreadable()
-    for extent in layout.extents:
-        check_declared_size(extent)
+    for size in (*layout.extents, *layout.canvases):
+        check_declared_size(size)

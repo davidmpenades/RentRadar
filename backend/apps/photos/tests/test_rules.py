@@ -40,13 +40,16 @@ from apps.photos.rules import (
     window_decision,
 )
 from apps.photos.tests.images import (
-    box as iso_box,
-)
-from apps.photos.tests.images import (
+    LOCATIONS,
+    derived_item_file,
+    derived_items_file,
     ftyp,
     grid_file,
     heif_file,
     ispe,
+)
+from apps.photos.tests.images import (
+    box as iso_box,
 )
 
 START = datetime(2026, 11, 28, 10, 0, tzinfo=UTC)
@@ -980,3 +983,154 @@ def test_a_grid_with_a_huge_canvas_or_a_huge_tile_is_too_large():
 
 def test_a_grid_inside_the_limits_passes():
     assert check_heif_container(grid_file((8000, 5000), (2000, 2500))) is None
+
+
+# El lienzo de un ítem grid o iovl va en su carga útil, no en su ispe
+
+DERIVED_KINDS = [b"grid", b"iovl"]
+TOO_LARGE = ("file", "image_too_large")
+UNSUPPORTED = ("file", "file_format_unsupported")
+SMALL_CANVAS, HUGE_CANVAS = (4000, 3000), (9000, 9000)
+
+
+@pytest.mark.parametrize("where", LOCATIONS)
+@pytest.mark.parametrize("wide", [False, True])
+@pytest.mark.parametrize("kind", DERIVED_KINDS)
+def test_the_derived_item_of_the_builder_is_read_like_any_other_container(
+    kind, wide, where
+):
+    data = derived_item_file(kind, SMALL_CANVAS, wide=wide, where=where)
+
+    layout = read_heif_layout(data)
+
+    assert layout.extents == ((64, 48),)
+    assert layout.brands == ("heic", "mif1", "heic")
+
+
+@pytest.mark.parametrize("where", LOCATIONS)
+def test_the_layout_lists_the_canvas_of_every_derived_item_in_order(where):
+    items = [(b"hvc1", None), (b"grid", SMALL_CANVAS), (b"iovl", (800, 600))]
+
+    layout = read_heif_layout(derived_items_file(items, where=where, wide=True))
+
+    assert layout.canvases == (SMALL_CANVAS, (800, 600))
+
+
+@pytest.mark.parametrize("where", LOCATIONS)
+@pytest.mark.parametrize("wide", [False, True])
+@pytest.mark.parametrize("kind", DERIVED_KINDS)
+@pytest.mark.parametrize(
+    "canvas", [(8001, 5000), (10_001, 100), (100, 10_001), (30_000, 30_000)]
+)
+def test_a_derived_item_with_a_huge_canvas_and_a_small_ispe_is_too_large(
+    kind, canvas, wide, where
+):
+    data = derived_item_file(kind, canvas, wide=wide, where=where)
+
+    assert read_heif_layout(data).extents == ((64, 48),)
+    assert failure(check_heif_container, data) == TOO_LARGE
+
+
+@pytest.mark.parametrize("where", LOCATIONS)
+@pytest.mark.parametrize("kind", DERIVED_KINDS)
+def test_a_canvas_only_a_wide_field_can_hold_is_too_large(kind, where):
+    data = derived_item_file(kind, (70_000, 70_000), wide=True, where=where)
+
+    assert failure(check_heif_container, data) == TOO_LARGE
+
+
+@pytest.mark.parametrize("where", LOCATIONS)
+@pytest.mark.parametrize("wide", [False, True])
+@pytest.mark.parametrize("kind", DERIVED_KINDS)
+@pytest.mark.parametrize("canvas", [(4000, 3000), (8000, 5000), (10_000, 4000)])
+def test_a_derived_item_with_a_canvas_inside_the_limits_passes(
+    kind, canvas, wide, where
+):
+    data = derived_item_file(kind, canvas, wide=wide, where=where)
+
+    assert check_heif_container(data) is None
+
+
+# Se miran todos los ítems grid e iovl, no solo el principal
+
+ITEM_ORDERS = {
+    "the huge one last": [(b"grid", SMALL_CANVAS), (b"iovl", HUGE_CANVAS)],
+    "the huge one first": [(b"iovl", HUGE_CANVAS), (b"grid", SMALL_CANVAS)],
+    "two grids": [(b"grid", SMALL_CANVAS), (b"grid", HUGE_CANVAS)],
+    "coded items in between": [
+        (b"hvc1", None),
+        (b"grid", SMALL_CANVAS),
+        (b"hvc1", None),
+        (b"iovl", HUGE_CANVAS),
+    ],
+}
+
+
+@pytest.mark.parametrize("where", LOCATIONS)
+@pytest.mark.parametrize("case", ITEM_ORDERS)
+def test_every_derived_item_is_judged_and_not_only_the_first(case, where):
+    data = derived_items_file(ITEM_ORDERS[case], where=where)
+
+    assert failure(check_heif_container, data) == TOO_LARGE
+
+
+@pytest.mark.parametrize("where", LOCATIONS)
+def test_derived_items_inside_the_limits_pass_whatever_their_number(where):
+    items = [
+        (b"hvc1", None),
+        (b"grid", SMALL_CANVAS),
+        (b"iovl", (8000, 5000)),
+        (b"grid", (10_000, 4000)),
+    ]
+
+    assert check_heif_container(derived_items_file(items, where=where)) is None
+
+
+# Un grid o un iovl que no se puede leer se rechaza como formato no admitido
+
+
+@pytest.mark.parametrize("where", LOCATIONS)
+@pytest.mark.parametrize(
+    ("kind", "keep"),
+    [
+        (b"grid", 0),
+        (b"grid", 3),
+        (b"grid", 7),
+        (b"iovl", 0),
+        (b"iovl", 3),
+        (b"iovl", 13),
+    ],
+)
+def test_a_truncated_derived_payload_is_unreadable(kind, keep, where):
+    data = derived_item_file(kind, SMALL_CANVAS, keep=keep, where=where)
+
+    assert failure(check_heif_container, data) == UNSUPPORTED
+
+
+@pytest.mark.parametrize("kind", DERIVED_KINDS)
+@pytest.mark.parametrize(
+    ("where", "method"),
+    [("mdat_v1", 1), ("mdat_v1", 2), ("idat", 2), ("idat", 3), ("idat", 15)],
+)
+def test_an_unknown_construction_method_is_unreadable(kind, where, method):
+    data = derived_item_file(kind, SMALL_CANVAS, where=where, method=method)
+
+    assert failure(check_heif_container, data) == UNSUPPORTED
+
+
+@pytest.mark.parametrize("where", LOCATIONS)
+@pytest.mark.parametrize("kind", DERIVED_KINDS)
+@pytest.mark.parametrize(
+    "damage",
+    [
+        {"reach": 1000},
+        {"shift": 100_000},
+        {"located": False},
+        {"payload_version": 1},
+    ],
+    ids=["length past the end", "offset past the end", "no iloc entry", "payload v1"],
+)
+def test_a_payload_that_is_not_there_or_not_known_is_unreadable(kind, where, damage):
+    data = derived_item_file(kind, SMALL_CANVAS, where=where, **damage)
+
+    assert failure(check_heif_container, data) == UNSUPPORTED

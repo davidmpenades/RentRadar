@@ -295,6 +295,112 @@ def with_exif_orientation(data, orientation):
     raise AssertionError("el fichero no lleva EXIF con orientación")
 
 
+def full_box(kind, body=b"", *, version=0, flags=0):
+    return box(kind, struct.pack(">I", version << 24 | flags) + body)
+
+
+LOCATIONS = ("mdat", "mdat_v1", "idat")
+
+
+def derived_payload(kind, canvas, *, wide, version=0):
+    fields = ">II" if wide else ">HH"
+    flags = 1 if wide else 0
+    if kind == b"grid":
+        # Versión, banderas, filas y columnas menos uno, y el lienzo
+        return struct.pack(">BBBB", version, flags, 0, 0) + struct.pack(fields, *canvas)
+    # Versión, banderas, color de relleno, lienzo y el desplazamiento de una imagen
+    return (
+        struct.pack(">BB4H", version, flags, 0, 0, 0, 0)
+        + struct.pack(fields, *canvas)
+        + struct.pack(fields, 0, 0)
+    )
+
+
+def derived_items_file(
+    items,
+    *,
+    where="mdat",
+    wide=False,
+    shown=(64, 48),
+    method=None,
+    keep=None,
+    reach=0,
+    shift=0,
+    located=True,
+    payload_version=0,
+):
+    """HEIC con ítems grid o iovl: ispe pequeña y el lienzo en cada carga útil.
+
+    items: pares (tipo, lienzo); un lienzo None es un ítem codificado cualquiera.
+    where: mdat (iloc 0), mdat_v1 (iloc 1, método 0) o idat (iloc 1, método 1).
+    method: método de construcción del primer ítem derivado, en vez del que toca.
+    keep: bytes que se guardan de esa primera carga útil, con su longitud declarada.
+    reach: bytes que su longitud declarada se pasa de lo guardado.
+    shift: bytes que se corre su desplazamiento.
+    located: False la deja sin entrada en iloc.
+    """
+    version = 0 if where == "mdat" else 1
+    first = next(n for n, (_, canvas) in enumerate(items) if canvas is not None)
+    payloads = [
+        b"\0" * 8
+        if canvas is None
+        else derived_payload(
+            kind,
+            canvas,
+            wide=wide,
+            version=payload_version if n == first else 0,
+        )
+        for n, (kind, canvas) in enumerate(items)
+    ]
+    if keep is not None:
+        payloads[first] = payloads[first][:keep]
+    infe = b"".join(
+        full_box(b"infe", struct.pack(">HH4s", n + 1, 0, kind) + b"\0", version=2)
+        for n, (kind, _) in enumerate(items)
+    )
+    iinf = full_box(b"iinf", struct.pack(">H", len(items)) + infe)
+    hdlr = full_box(b"hdlr", b"\0" * 4 + b"pict" + b"\0" * 13)
+    ipma = full_box(b"ipma", struct.pack(">IHBB", 1, 1, 1, 1))
+    iprp = box(b"iprp", box(b"ipco", ispe(*shown)) + ipma)
+
+    def iloc(base):
+        # Desplazamiento y longitud de cuatro bytes, sin desplazamiento base
+        entries, position = b"", 0
+        for n, payload in enumerate(payloads):
+            if n != first or located:
+                length = len(payload) + (reach if n == first else 0)
+                offset = base + position + (shift if n == first else 0)
+                construction = 1 if where == "idat" else 0
+                if n == first and method is not None:
+                    construction = method
+                if version == 0:
+                    entries += struct.pack(">HHHII", n + 1, 0, 1, offset, length)
+                else:
+                    entries += struct.pack(
+                        ">HHHHII", n + 1, construction, 0, 1, offset, length
+                    )
+            position += len(payload)
+        count = len(items) - (0 if located else 1)
+        body = bytes([0x44, 0x00]) + struct.pack(">H", count) + entries
+        return full_box(b"iloc", body, version=version)
+
+    stored = b"".join(payloads)
+    head = ftyp()
+    if where == "idat":
+        # Los desplazamientos de idat cuentan desde el principio de sus datos
+        meta = full_box(b"meta", hdlr + iinf + iloc(0) + box(b"idat", stored) + iprp)
+        return head + meta
+    # La carga útil empieza tras la cabecera de la caja mdat
+    offset = len(head) + len(full_box(b"meta", hdlr + iinf + iloc(0) + iprp)) + 8
+    meta = full_box(b"meta", hdlr + iinf + iloc(offset) + iprp)
+    return head + meta + box(b"mdat", stored)
+
+
+def derived_item_file(kind, canvas, *, shown=(64, 48), wide=False, **options):
+    """HEIC con un solo ítem grid o iovl."""
+    return derived_items_file([(kind, canvas)], shown=shown, wide=wide, **options)
+
+
 def with_png_chunks_after_the_data(png, *chunks):
     """Mete los chunks en bruto tras el último IDAT, en lugar del IEND."""
     end = png.rindex(b"IEND") - 4
