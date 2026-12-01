@@ -70,25 +70,31 @@ class DecodeSlots:
             self._semaphore.release()
 
 
-def upload_photo(*, user_id, asset_ref, read_form, now, storage, decode_slots):
-    public_id = parse_public_id(asset_ref)
-    if public_id is None:
-        raise PhotoInputError("asset", "asset_id_invalid")
+def _owned_asset_id(public_id, user_id):
+    # 404 si no lo ve y 403 si lo ve sin ser el propietario
     access = asset_access(public_id=public_id, user_id=user_id)
     if access.level is AccessLevel.NOT_VISIBLE:
         raise AssetNotVisible
     if access.level is not AccessLevel.OWNER:
         raise NotTheOwner
+    return access.asset_id
+
+
+def upload_photo(*, user_id, asset_ref, read_form, now, storage, decode_slots):
+    public_id = parse_public_id(asset_ref)
+    if public_id is None:
+        raise PhotoInputError("asset", "asset_id_invalid")
+    asset_id = _owned_asset_id(public_id, user_id)
     # Nivel superior y antes de leer nada: el recuento queda aunque la subida falle
     count_upload(user_id=user_id, now=now)
-    if photo_count(asset_id=access.asset_id) >= MAX_PHOTOS_PER_ASSET:
+    if photo_count(asset_id=asset_id) >= MAX_PHOTOS_PER_ASSET:
         raise PhotoLimitReached
 
     form = read_form()
     try:
         rendered = _render_form(form, decode_slots)
         return _save_photo(
-            asset_id=access.asset_id, rendered=rendered, storage=storage, now=now
+            asset_id=asset_id, rendered=rendered, storage=storage, now=now
         )
     finally:
         form.file.close()
@@ -98,11 +104,7 @@ def preview_photo(*, user_id, asset_ref, size_values, read_form, now, decode_slo
     public_id = parse_public_id(asset_ref)
     if public_id is None:
         raise PhotoInputError("asset", "asset_id_invalid")
-    access = asset_access(public_id=public_id, user_id=user_id)
-    if access.level is AccessLevel.NOT_VISIBLE:
-        raise AssetNotVisible
-    if access.level is not AccessLevel.OWNER:
-        raise NotTheOwner
+    _owned_asset_id(public_id, user_id)
     # Nivel superior y antes de leer nada: la vista previa también cuenta
     count_upload(user_id=user_id, now=now)
 
