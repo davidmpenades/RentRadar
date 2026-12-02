@@ -38,7 +38,7 @@ Hechos de partida que la spec fija y que la verificación en navegador confirma:
 - **Estado inicial**: el que tienen la barra y el panel cuando se muestra la página del mapa (RF-13).
 - **Anchos de verificación**: 375 × 667 px (móvil vertical), 667 × 375 px (móvil apaisado, menos de 900 px de ancho) y 1280 × 800 px (escritorio), más 899 y 900 px de ancho para el cambio de disposición.
 
-## Decisiones de la clarificación (cierran D-1 a D-12)
+## Decisiones de la clarificación (cierran D-1 a D-13)
 | Duda | Decisión | Dónde queda |
 |---|---|---|
 | D-1 recordar el estado | No se recuerda: nada en el almacenamiento del navegador | RNF «Almacenamiento» |
@@ -53,6 +53,7 @@ Hechos de partida que la spec fija y que la verificación en navegador confirma:
 | D-10 aviso que no cabe | Nunca tapa un control del mapa; solo cuando la zona libre es menor que el aviso puede tapar el panel y su círculo mientras está visible | RF-14, Riesgos aceptados |
 | D-11 giro de pantalla | Al cambiar el tamaño de la ventana, el panel desplegado que pasa a tapar un control del mapa se pliega; nunca se despliega solo | RF-13 |
 | D-12 círculo de la barra y chips | El círculo cruza el borde inferior de la barra; ni él ni su zona pulsable suben por encima del borde inferior de los chips (la zona no va centrada en el círculo). Por debajo de 900 px, en el extremo izquierdo (zona desde x = 0); desde 900 px, en el extremo izquierdo de la parte del mapa a la derecha de la columna (zona desde x = 400). Plegada, arriba de la zona del mapa, en el mismo x. Sustituye la posición centrada de D-9 desde 900 px | RF-1 |
+| D-13 plegar la barra con el panel desplegado | El panel desplegado se pliega también cuando el tamaño de la zona del mapa cambia por plegar o desplegar la barra y pasa a tapar un control; nunca se despliega solo | RF-13 |
 
 ## Requisitos funcionales
 
@@ -111,10 +112,10 @@ Hechos de partida que la spec fija y que la verificación en navegador confirma:
   - Prueba: vitest de la regla de petición con un cambio de zona; verificación en navegador con la lista de peticiones de red.
 
 ### Estado inicial y cambios de tamaño
-- RF-13: CUANDO se muestra la página del mapa, EL SISTEMA muestra la barra y el panel desplegados, salvo que el panel desplegado tape un control del mapa: en ese caso el panel empieza plegado. CUANDO cambia el tamaño de la ventana y el panel desplegado pasa a tapar un control del mapa, EL SISTEMA lo pliega; nunca lo despliega solo.
+- RF-13: CUANDO se muestra la página del mapa, EL SISTEMA muestra la barra y el panel desplegados, salvo que el panel desplegado tape un control del mapa: en ese caso el panel empieza plegado. CUANDO cambia el tamaño de la zona del mapa, por la ventana o por plegar o desplegar la barra, y el panel desplegado pasa a tapar un control del mapa, EL SISTEMA lo pliega; nunca lo despliega solo.
   - Regla: por debajo de 900 px, el panel desplegado tapa un control del mapa si su altura es mayor que la altura de la zona del mapa menos lo que ocupan los controles (118 px). Desde 900 px el panel es una columna a la izquierda y no los tapa. Con las medidas de hoy (barra superior de 56 px, barra de filtros de 108 px, panel de `max(40 % del alto, 240 px)`), el panel empieza plegado por debajo de 900 px de ancho cuando el alto de la pantalla es menor de 522 px. El plan calcula el umbral con esas mismas medidas, no con un número fijo: si cambia la altura del panel, la de la barra o la extensión de los controles, cambia el umbral. «Pasa a tapar» es el cambio de no tapar a tapar: un panel que ya tapaba un control porque el visitante lo desplegó no se pliega por un cambio de tamaño que lo siga tapando.
-  - Criterio: a 375 × 667 y a 1280 × 800, barra y panel desplegados; a 667 × 375, panel plegado y barra desplegada, sin ningún control del mapa tapado; con 899 px de ancho, 521 px de alto el panel empieza plegado y con 522 px de alto desplegado. Al pasar de 375 × 667 a 667 × 375 con el panel desplegado, el panel se pliega; al volver a 375 × 667 sigue plegado; con el panel desplegado por el visitante a 667 × 375, un cambio de tamaño que lo siga tapando no lo pliega.
-  - Prueba: vitest de la regla con las medidas de arriba y en el límite (521 y 522 px de alto) y de sus transiciones (de no tapar a tapar pliega; de tapar a tapar no cambia; de tapar a no tapar no despliega); verificación en navegador a los tres anchos y en el límite, con las medidas de los rectángulos, y girando de 375 × 667 a 667 × 375 y de vuelta.
+  - Criterio: a 375 × 667 y a 1280 × 800, barra y panel desplegados; a 667 × 375, panel plegado y barra desplegada, sin ningún control del mapa tapado; con 899 px de ancho, 521 px de alto el panel empieza plegado y con 522 px de alto desplegado. Al pasar de 375 × 667 a 667 × 375 con el panel desplegado, el panel se pliega; al volver a 375 × 667 sigue plegado; con el panel desplegado por el visitante a 667 × 375, un cambio de tamaño que lo siga tapando no lo pliega. A 899 × 450, con la barra plegada y el panel desplegado, desplegar la barra pliega el panel; volver a plegar la barra no lo despliega.
+  - Prueba: vitest de la regla con las medidas de arriba y en el límite (521 y 522 px de alto) y de sus transiciones (de no tapar a tapar pliega; de tapar a tapar no cambia; de tapar a no tapar no despliega), y de la secuencia de 899 × 450 (barra plegada y panel desplegado, desplegar la barra, volver a plegarla); verificación en navegador a los tres anchos y en el límite, con las medidas de los rectángulos, girando de 375 × 667 a 667 × 375 y de vuelta, y a 899 × 450 desplegando y plegando la barra.
 
 ### Aviso flotante
 - RF-14: EL SISTEMA mantiene el aviso flotante de la 016 sin tapar ningún control del mapa, esté lo que esté plegado, y sin tapar ningún círculo salvo cuando la zona libre es menor que el aviso:
