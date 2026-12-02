@@ -163,3 +163,16 @@ describe("FoldButton: punto y descripción de filtros aplicados", () => {
     expect(html).not.toContain(DESCRIPTION);
   });
 });
+
+describe("FoldButton: pieza y disposición", () => {
+  it.each(["bar", "panel"] as const)("marca la pieza %s en data-piece para que fold.css la coloque", (piece) => {
+    expect(attr(buttonTag(render({ piece })), "data-piece")).toBe(piece);
+  });
+
+  it("el círculo de la barra no necesita la disposición: su sentido solo depende de si está plegada", () => {
+    const withoutLayout = (folded: boolean) =>
+      renderToStaticMarkup(createElement(FoldButton, { piece: "bar", folded, filtersApplied: false, onToggle: noop }));
+    expect(attr(buttonTag(withoutLayout(false)), "data-direction")).toBe("up");
+    expect(attr(buttonTag(withoutLayout(true)), "data-direction")).toBe("down");
+  });
+});

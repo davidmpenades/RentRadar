@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { fetchPublicAssets } from "../api/publicAssets";
 import { es } from "../i18n/es";
@@ -20,7 +20,12 @@ import {
   type AppliedFilters,
   type FilterState,
 } from "../search/filters";
+import { foldReducer, type FoldState } from "../state/foldState";
+import { barView } from "../state/foldView";
 import { INITIAL_REQUEST, requestCircles, startLoading, viewState, type RequestState } from "../state/viewState";
+import { FoldButton } from "../ui/FoldButton";
+
+const INITIAL_FOLD: FoldState = { barFolded: false, panelFolded: false, covered: false };
 
 export function MapPage() {
   const [request, setRequest] = useState<RequestState>(INITIAL_REQUEST);
@@ -28,6 +33,7 @@ export function MapPage() {
   const [atInitial, setAtInitial] = useState(true);
   const [resetSignal, setResetSignal] = useState(0);
   const [filters, setFilters] = useState<FilterState>(clearFilters);
+  const [fold, dispatchFold] = useReducer(foldReducer, INITIAL_FOLD);
   // Los filtros de la petición lanzada: el panel los usa para decir «con estos filtros» solo de lo pedido con ellos
   const [requestedFilters, setRequestedFilters] = useState<AppliedFilters>(NO_FILTERS);
   const boundsRef = useRef<VisibleBounds | null>(null);
@@ -41,6 +47,7 @@ export function MapPage() {
     atInitialView: atInitial,
     filtersActive: filtersQuery(requestedFilters) !== "",
   });
+  const bar = barView(fold, filters, styleFailed);
   const circles = useMemo(() => circlesToFeatureCollection(requestCircles(request)), [request]);
 
   useEffect(() => {
@@ -113,7 +120,7 @@ export function MapPage() {
   return (
     <main className="flex h-full flex-col overflow-hidden">
       <h1 className="sr-only">{es.map.heading}</h1>
-      {!styleFailed && (
+      {bar.barMounted && (
         <FilterBar
           filters={filters}
           onToggleCategory={(slug) => changeFilters(toggleCategory(filters, slug), "now")}
@@ -124,6 +131,14 @@ export function MapPage() {
         />
       )}
       <div className="relative min-h-0 flex-1">
+        {bar.buttonMounted && (
+          <FoldButton
+            piece="bar"
+            folded={fold.barFolded}
+            filtersApplied={bar.filtersApplied}
+            onToggle={() => dispatchFold({ type: "toggleBar" })}
+          />
+        )}
         <MapView
           circles={circles}
           styleFailed={styleFailed}

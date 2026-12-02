@@ -7,7 +7,8 @@ type Direction = "up" | "down" | "left" | "right";
 export type FoldButtonProps = {
   piece: Piece;
   folded: boolean;
-  layout: Layout;
+  // Solo cambia el sentido del panel; la barra no la necesita
+  layout?: Layout;
   filtersApplied: boolean;
   onToggle: () => void;
 };
@@ -15,7 +16,7 @@ export type FoldButtonProps = {
 const NAMES: Record<Piece, string> = { bar: es.fold.filters, panel: es.fold.results };
 
 // Hacia dónde se pliega la pieza si está desplegada y hacia dónde se despliega si está plegada
-function directionOf(piece: Piece, folded: boolean, layout: Layout): Direction {
+function directionOf(piece: Piece, folded: boolean, layout: Layout | undefined): Direction {
   if (piece === "bar") return folded ? "down" : "up";
   if (layout === "wide") return folded ? "right" : "left";
   return folded ? "up" : "down";
@@ -32,6 +33,7 @@ export function FoldButton({ piece, folded, layout, filtersApplied, onToggle }: 
       aria-label={NAMES[piece]}
       aria-expanded={!folded}
       aria-describedby={hasDot ? descriptionId : undefined}
+      data-piece={piece}
       data-direction={directionOf(piece, folded, layout)}
       onClick={onToggle}
     >

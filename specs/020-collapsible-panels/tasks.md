@@ -29,8 +29,8 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
   - Commit: `feat(ui): add the fold button`
   - Hecho cuando: los tests fallan antes y pasan después; vitest, build y eslint en verde; el componente todavía no se monta en la página.
 
-- [ ] **T3. Barra de filtros plegable.** RF-5, RF-6, RF-7, RF-8, RF-11, RF-12
-  - Qué: `frontend/src/pages/MapPage.tsx`: estado con el reductor de T1, montaje del círculo de la barra y de la barra solo desplegada, y el punto con los filtros aplicados. Primero, las comprobaciones que se pueden hacer en vitest sobre lo que se extraiga (filtros que no cambian al plegar); el resto, en navegador. El círculo se coloca como dice el plan (la zona pulsable empieza en el borde inferior de los chips) y se monta justo después de la barra y antes de `MapView`.
+- [x] **T3. Barra de filtros plegable.** RF-5, RF-6, RF-7, RF-8, RF-11, RF-12
+  - Qué: `frontend/src/pages/MapPage.tsx`: estado con el reductor de T1, montaje del círculo de la barra y de la barra solo desplegada, y el punto con los filtros aplicados. Además, `frontend/src/state/foldView.ts` y su test (qué se monta y si hay filtros aplicados), `data-piece` y `layout` opcional en `FoldButton.tsx`, las reglas de la barra en `fold.css` y su test, que lee también las clases de `FilterBar.tsx` de las que salen las dos variables. Primero, las comprobaciones que se pueden hacer en vitest sobre lo que se extraiga (filtros que no cambian al plegar); el resto, en navegador. El círculo se coloca como dice el plan (la zona pulsable empieza en el borde inferior de los chips) y se monta justo después de la barra y antes de `MapView`.
   - Commit: `feat(map): make the filter bar collapsible`
   - Hecho cuando: vitest, build y eslint en verde; en el navegador, a 375 × 667 y a 1280 × 800: la zona del mapa gana 108 px y 64 px (±1), el lienzo mide lo mismo que su contenedor, sin banda vacía, la zona pulsable del círculo no corta ningún chip, la atribución ni el zoom, los filtros siguen aplicados con la barra plegada y plegar la barra hace una sola petición de bienes; consola sin errores.
 

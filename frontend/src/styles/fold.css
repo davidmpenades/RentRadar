@@ -65,6 +65,30 @@
     }
   }
 
+  /* Los dos números salen de las clases de FilterBar: hueco entre el borde de los chips y el de la barra, y ancho del formulario */
+  .fold-button[data-piece="bar"] {
+    --fold-bar-gap: 8px;
+    --fold-bar-left: 0px;
+    position: absolute;
+    z-index: 10;
+    top: calc(-1 * var(--fold-bar-gap));
+    left: var(--fold-bar-left);
+    align-content: start;
+    padding-top: max(0px, calc(var(--fold-bar-gap) - var(--fold-visible) / 2));
+  }
+
+  @media (min-width: 900px) {
+    .fold-button[data-piece="bar"] {
+      --fold-bar-gap: 15px;
+      --fold-bar-left: 400px;
+    }
+  }
+
+  .fold-button[data-piece="bar"][aria-expanded="false"] {
+    top: 0;
+    padding-top: 0;
+  }
+
   /* El anillo es el global del foco: solo se mete hasta quedar a 2 px del círculo; el !important es porque la regla global no va en capa */
   .fold-button:focus-visible {
     outline-offset: -6px !important;
