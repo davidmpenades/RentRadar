@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import panelSource from "../panel/ResultsPanel.tsx?raw";
 import filterBarSource from "../search/FilterBar.tsx?raw";
 import css from "./fold.css?raw";
 import indexCss from "./index.css?raw";
@@ -281,5 +282,85 @@ describe("fold.css: posición del círculo de la barra", () => {
         expect(circle.y + circle.h).toBeLessThanOrEqual(zone.y + zone.h);
       }
     }
+  });
+});
+
+describe("fold.css: posición del círculo del panel", () => {
+  const PANEL = '.fold-button[data-piece="panel"]';
+  const PANEL_FOLDED = '.fold-button[data-piece="panel"][aria-expanded="false"]';
+  const WIDE_HEADER = "@media (min-width: 900px)";
+  const PLACEMENT = ["left", "right", "top", "bottom"];
+
+  // Reglas fuera de los @media anchos y dentro de ellos (puede haber más de un bloque)
+  const wideBlocks: string[] = [];
+  let outsideWide = css;
+  for (let body = blockBody(outsideWide, WIDE_HEADER); body !== ""; body = blockBody(outsideWide, WIDE_HEADER)) {
+    wideBlocks.push(body);
+    const start = outsideWide.indexOf(WIDE_HEADER);
+    outsideWide = outsideWide.slice(0, start) + outsideWide.slice(outsideWide.indexOf("{", start) + 1 + body.length + 1);
+  }
+  const insideWide = wideBlocks.join("\n");
+
+  const declarations = (body: string) =>
+    Object.fromEntries([...body.matchAll(/(?<![\w-])([a-z][a-z-]*)\s*:\s*([^;]+);/g)].map((found) => [found[1], (found[2] ?? "").trim()]));
+  const placement = (rule: string, where: string) =>
+    Object.fromEntries(Object.entries(declarations(ruleBody(where, rule))).filter(([name]) => PLACEMENT.includes(name)));
+
+  // Si cambian estas medidas de ResultsPanel hay que recalcular la posición del círculo
+  describe("las medidas del panel de las que sale la posición", () => {
+    it("la columna mide 400 px desde 900 px y el panel mide la variable de altura por debajo", () => {
+      expect(panelSource).toContain("min-[900px]:w-[400px]");
+      expect(panelSource).toContain("h-(--panel-height)");
+      expect(panelSource).toContain("bottom-0");
+      expect(panelSource).toContain("min-[900px]:inset-y-0");
+    });
+
+    it("la variable de altura es max(40dvh, 15rem)", () => {
+      expect(indexCss).toMatch(/--panel-height:\s*max\(40dvh,\s*15rem\);/);
+    });
+
+    it("el aside del panel tiene z-index 10 y el círculo queda por encima, por debajo del aviso", () => {
+      expect(panelSource).toContain("z-10");
+      const circle = Number(/z-index:\s*(\d+)/.exec(ruleBody(outsideWide, PANEL))?.[1]);
+      expect(circle).toBeGreaterThanOrEqual(11);
+      expect(circle).toBeLessThanOrEqual(19);
+    });
+  });
+
+  it("se coloca en absoluto y solo con left, right, top y bottom: ni transform, ni translate, ni margin", () => {
+    expect(ruleBody(outsideWide, PANEL)).toMatch(/position:\s*absolute/);
+    for (const [rule, where] of [[PANEL, outsideWide], [PANEL_FOLDED, outsideWide], [PANEL, insideWide], [PANEL_FOLDED, insideWide]] as const) {
+      const body = ruleBody(where, rule);
+      expect(body, `falta la regla ${rule}`).not.toBe("");
+      for (const name of Object.keys(declarations(body))) {
+        expect(["position", "z-index", ...PLACEMENT], `${rule}: ${name}`).toContain(name);
+      }
+    }
+  });
+
+  // Zona de 44 px centrada en x y sobre el borde superior del panel: la mitad de la zona por encima de la altura del panel
+  it("por debajo de 900 px, desplegado: centrado en x y sobre el borde superior del panel", () => {
+    expect(placement(PANEL, outsideWide)).toEqual({
+      left: "calc(50% - var(--fold-hit) / 2)",
+      bottom: "calc(var(--panel-height) - var(--fold-hit) / 2)",
+    });
+  });
+
+  it("por debajo de 900 px, plegado: la zona pegada al borde inferior de la zona del mapa, sin cambiar de x", () => {
+    expect(placement(PANEL_FOLDED, outsideWide)).toEqual({ bottom: "0" });
+  });
+
+  // El centro de la zona de 44 px en el borde derecho de la columna de 400 px y en la mitad de la altura de la zona del mapa
+  it("desde 900 px, desplegado: sobre el borde derecho de la columna y centrado en vertical", () => {
+    expect(placement(PANEL, insideWide)).toEqual({
+      top: "calc(50% - var(--fold-hit) / 2)",
+      left: "calc(400px - var(--fold-hit) / 2)",
+      bottom: "auto",
+    });
+  });
+
+  // El bottom: auto es porque la regla plegada de por debajo de 900 px (más específica) fija bottom: 0
+  it("desde 900 px, plegado: la zona pegada al borde izquierdo de la zona del mapa y sin bottom", () => {
+    expect(placement(PANEL_FOLDED, insideWide)).toEqual({ left: "0", bottom: "auto" });
   });
 });

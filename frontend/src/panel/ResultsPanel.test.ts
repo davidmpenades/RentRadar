@@ -32,8 +32,8 @@ const escape = (text: string) =>
 const HOSTILE = ["<img src=x onerror=alert(1)>", "<script>alert(1)</script>", '"><svg onload=alert(1)>', "&lt;b&gt;"];
 const noop = () => {};
 const NBSP = String.fromCharCode(160);
-const panel = (view: ViewState) =>
-  renderToStaticMarkup(createElement(ResultsPanel, { view, onRetry: noop, onReset: noop, onClearFilters: noop }));
+const panel = (view: ViewState, folded = false) =>
+  renderToStaticMarkup(createElement(ResultsPanel, { view, folded, onRetry: noop, onReset: noop, onClearFilters: noop }));
 const card = (item: PublicAsset) => renderToStaticMarkup(createElement("ul", null, createElement(AssetCard, { asset: item })));
 const imgTags = (html: string) => html.match(/<img\b[^>]*>/g) ?? [];
 const asideTag = (html: string) => html.match(/<aside\b[^>]*>/)?.[0] ?? "";
@@ -227,14 +227,15 @@ describe("ResultsPanel", () => {
     }
   });
 
-  it("la altura sale de la variable del panel y la superficie no lleva fondo ni sombra propios", () => {
-    const classes = classesOf(asideTag(panel({ kind: "loading" })));
+  it("desplegado, la altura sale de la variable del panel y la superficie no lleva fondo ni sombra propios", () => {
+    const classes = classesOf(asideTag(panel({ kind: "loading" }, false)));
     expect(classes).toContain("h-(--panel-height)");
+    expect(classes).not.toContain("sr-only");
     for (const old of ["h-[40dvh]", "min-h-60", "bg-sky", "shadow-lg"]) expect(classes).not.toContain(old);
   });
 
-  it("redondea las esquinas superiores por debajo de 900 px y las derechas desde 900 px", () => {
-    const classes = classesOf(asideTag(panel({ kind: "loading" })));
+  it("desplegado, redondea las esquinas superiores por debajo de 900 px y las derechas desde 900 px", () => {
+    const classes = classesOf(asideTag(panel({ kind: "loading" }, false)));
     expect(classes).toEqual(expect.arrayContaining(["rounded-t-surface", "min-[900px]:rounded-t-none", "min-[900px]:rounded-r-surface"]));
   });
 
@@ -255,3 +256,76 @@ describe("ResultsPanel", () => {
     }
   });
 });
+
+describe("ResultsPanel plegado", () => {
+  const FOLDED_VIEWS: [string, ViewState][] = [
+    ["carga", { kind: "loading" }],
+    ["resultados", { kind: "results", cards: [asset(1), asset(2)], incomplete: false, filtered: false }],
+    ["resultados incompletos", { kind: "results", cards: [asset(1)], incomplete: true, filtered: true }],
+    ["vacío con filtros y vista alejada", { kind: "empty", canReset: true, filtered: true }],
+    ["acerca el mapa", { kind: "zoomIn", canReset: true }],
+    ["error", { kind: "error", failure: "network" }],
+  ];
+  const statusOf = (html: string) => /<div role="status" aria-live="polite">(.*?)<\/div>/.exec(html)?.[1];
+  // Nombres de las etiquetas que abren hasta la región de estado: si coinciden, React la conserva montada al plegar
+  const tagsUntilStatus = (html: string) => html.slice(0, html.indexOf('role="status"')).match(/<\w+/g);
+
+  // Rojo si: el plegado no se marca en el aside, o se marca también desplegado
+  it("se marca con data-folded solo plegado y conserva data-results-panel", () => {
+    for (const [, view] of FOLDED_VIEWS) {
+      expect(asideTag(panel(view, true))).toMatch(/\sdata-folded=""/);
+      expect(asideTag(panel(view, true))).toMatch(/\sdata-results-panel=""/);
+      expect(panel(view, false)).not.toContain("data-folded");
+    }
+  });
+
+  // Rojo si: queda una tarjeta, una lista, una imagen o un botón de acción
+  it.each(FOLDED_VIEWS)("(%s) no monta ni lista, ni tarjetas, ni imágenes, ni botones", (_name, view) => {
+    const html = panel(view, true);
+    expect(html).not.toMatch(/<(ul|li|img|button|a|input)\b/);
+    for (const text of ["Quitar filtros", "Reintentar", "Volver a la zona inicial"]) expect(html).not.toContain(text);
+  });
+
+  // Rojo si: la región se desmonta, cambia de sitio en el árbol o cambia su texto al plegar
+  it.each(FOLDED_VIEWS)("(%s) conserva la región de estado, en el mismo sitio del árbol y con el mismo texto", (_name, view) => {
+    const folded = panel(view, true);
+    const open = panel(view, false);
+    expect(folded).toMatch(/role="status"/);
+    expect(folded).toContain('aria-live="polite"');
+    expect(statusOf(folded)).toBeDefined();
+    expect(statusOf(folded)).not.toBe("");
+    expect(statusOf(folded)).toBe(statusOf(open));
+    expect(tagsUntilStatus(folded)).toEqual(tagsUntilStatus(open));
+  });
+
+  it("el texto de la región plegada es el de cada estado", () => {
+    expect(statusOf(panel({ kind: "loading" }, true))).toContain("Buscando bienes…");
+    expect(statusOf(panel({ kind: "results", cards: [asset(1), asset(2)], incomplete: false, filtered: false }, true))).toContain("2 bienes en esta zona");
+    expect(statusOf(panel({ kind: "empty", canReset: false, filtered: true }, true))).toContain("con estos filtros");
+    expect(statusOf(panel({ kind: "error", failure: "timeout" }, true))).toContain(es.panel.errors.timeout);
+  });
+
+  // Rojo si: se oculta con display:none, hidden, aria-hidden o inert (la región dejaría de anunciar) o si la superficie sigue pintada
+  it("se oculta a la vista con la técnica de solo lectores, no del árbol de accesibilidad", () => {
+    for (const [, view] of FOLDED_VIEWS) {
+      const aside = asideTag(panel(view, true));
+      const classes = classesOf(aside);
+      expect(classes).toContain("sr-only");
+      for (const painted of ["glass", "h-(--panel-height)", "rounded-t-surface", "min-[900px]:w-[400px]"]) expect(classes).not.toContain(painted);
+      for (const hiding of ["hidden", "invisible", "collapse", "opacity-0"]) expect(classes).not.toContain(hiding);
+      expect(aside).not.toMatch(/\s(hidden|inert|aria-hidden)\b/);
+      expect(aside).not.toMatch(/style="[^"]*(display|visibility)/);
+    }
+  });
+
+  it("sigue siendo el aside con su nombre accesible", () => {
+    const aside = asideTag(panel({ kind: "loading" }, true));
+    expect(aside).toContain(`aria-label="${es.panel.label}"`);
+  });
+
+  it("con el estilo fallido no pinta nada, plegado o no", () => {
+    expect(panel({ kind: "styleError" }, true)).toBe("");
+    expect(panel({ kind: "styleError" }, false)).toBe("");
+  });
+});
+

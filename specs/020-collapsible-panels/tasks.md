@@ -34,7 +34,7 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
   - Commit: `feat(map): make the filter bar collapsible`
   - Hecho cuando: vitest, build y eslint en verde; en el navegador, a 375 × 667 y a 1280 × 800: la zona del mapa gana 108 px y 64 px (±1), el lienzo mide lo mismo que su contenedor, sin banda vacía, la zona pulsable del círculo no corta ningún chip, la atribución ni el zoom, los filtros siguen aplicados con la barra plegada y plegar la barra hace una sola petición de bienes; consola sin errores.
 
-- [ ] **T4. Panel plegable.** RF-2, RF-9, RF-10
+- [x] **T4. Panel plegable.** RF-2, RF-9, RF-10
   - Qué: `frontend/src/panel/ResultsPanel.tsx` y `ResultsPanel.test.ts`, y el montaje del círculo del panel en `MapPage.tsx`. Primero el test: plegado, el marcado no tiene tarjetas ni botones de acción pero sí la región de estado con su texto, y lleva `data-folded`; desplegado, como hoy (se reescriben las comprobaciones de la clase de altura y de las esquinas). Después, el panel plegado queda oculto a la vista y la región sigue montada.
   - Commit: `feat(panel): make the results panel collapsible`
   - Hecho cuando: los tests fallan antes y pasan después; vitest, build y eslint en verde; en el navegador, plegar el panel no hace ninguna petición ni cambia el tamaño del mapa, el árbol de accesibilidad solo contiene el círculo y la región de estado, y un error simulado no despliega el panel.

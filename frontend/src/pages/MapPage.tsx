@@ -24,6 +24,7 @@ import { foldReducer, type FoldState } from "../state/foldState";
 import { barView } from "../state/foldView";
 import { INITIAL_REQUEST, requestCircles, startLoading, viewState, type RequestState } from "../state/viewState";
 import { FoldButton } from "../ui/FoldButton";
+import { useWideLayout } from "../ui/useWideLayout";
 
 const INITIAL_FOLD: FoldState = { barFolded: false, panelFolded: false, covered: false };
 
@@ -48,6 +49,7 @@ export function MapPage() {
     filtersActive: filtersQuery(requestedFilters) !== "",
   });
   const bar = barView(fold, filters, styleFailed);
+  const layout = useWideLayout();
   const circles = useMemo(() => circlesToFeatureCollection(requestCircles(request)), [request]);
 
   useEffect(() => {
@@ -149,8 +151,18 @@ export function MapPage() {
           onMoveStart={handleMoveStart}
           onMoveEnd={handleMoveEnd}
         />
+        {!styleFailed && (
+          <FoldButton
+            piece="panel"
+            folded={fold.panelFolded}
+            layout={layout}
+            filtersApplied={false}
+            onToggle={() => dispatchFold({ type: "togglePanel" })}
+          />
+        )}
         <ResultsPanel
           view={view}
+          folded={fold.panelFolded}
           onRetry={handleRetry}
           onReset={handleReset}
           onClearFilters={() => changeFilters(clearFilters(), "now")}

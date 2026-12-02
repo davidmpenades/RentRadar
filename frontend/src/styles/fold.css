@@ -89,6 +89,32 @@
     padding-top: 0;
   }
 
+  /* La zona de 44 px va centrada en x y sobre el borde superior del panel (la mitad por encima de su altura); plegado, pegada al borde inferior */
+  .fold-button[data-piece="panel"] {
+    position: absolute;
+    z-index: 11;
+    left: calc(50% - var(--fold-hit) / 2);
+    bottom: calc(var(--panel-height) - var(--fold-hit) / 2);
+  }
+
+  .fold-button[data-piece="panel"][aria-expanded="false"] {
+    bottom: 0;
+  }
+
+  /* Desde 900 px, sobre el borde derecho de la columna de 400 px y a media altura; el bottom: auto es porque la regla plegada de arriba, más específica, fija bottom: 0 */
+  @media (min-width: 900px) {
+    .fold-button[data-piece="panel"] {
+      top: calc(50% - var(--fold-hit) / 2);
+      left: calc(400px - var(--fold-hit) / 2);
+      bottom: auto;
+    }
+
+    .fold-button[data-piece="panel"][aria-expanded="false"] {
+      left: 0;
+      bottom: auto;
+    }
+  }
+
   /* El anillo es el global del foco: solo se mete hasta quedar a 2 px del círculo; el !important es porque la regla global no va en capa */
   .fold-button:focus-visible {
     outline-offset: -6px !important;
