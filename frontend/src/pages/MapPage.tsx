@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { fetchPublicAssets } from "../api/publicAssets";
 import { es } from "../i18n/es";
@@ -20,7 +20,7 @@ import {
   type AppliedFilters,
   type FilterState,
 } from "../search/filters";
-import { foldReducer, type FoldState } from "../state/foldState";
+import { coversMapControls, foldReducer, measuresFrom, shouldFocusPanelButton, type FoldState } from "../state/foldState";
 import { barView } from "../state/foldView";
 import { INITIAL_REQUEST, requestCircles, startLoading, viewState, type RequestState } from "../state/viewState";
 import { FoldButton } from "../ui/FoldButton";
@@ -41,6 +41,9 @@ export function MapPage() {
   // Lo que lee run: el estado llega tarde a una petición lanzada en el mismo evento
   const filtersRef = useRef<AppliedFilters>(NO_FILTERS);
   const schedulerRef = useRef<ReturnType<typeof createRequestScheduler<number>> | null>(null);
+  const zoneRef = useRef<HTMLDivElement>(null);
+  // Lo que lee el observador del tamaño de la zona: el estado de plegado de la última pintura
+  const foldRef = useRef(fold);
 
   const view = viewState({
     styleFailed,
@@ -50,6 +53,37 @@ export function MapPage() {
   });
   const bar = barView(fold, filters, styleFailed);
   const layout = useWideLayout();
+  useLayoutEffect(() => {
+    foldRef.current = fold;
+  });
+
+  // Antes de pintar, para que a 667 × 375 el panel no se vea desplegado ni un instante; después, con cada cambio de tamaño de la zona (ventana o barra)
+  useLayoutEffect(() => {
+    const zone = zoneRef.current;
+    if (!zone) return;
+    const covers = () =>
+      coversMapControls(
+        measuresFrom({
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+          rootFontSize: getComputedStyle(document.documentElement).fontSize,
+          zoneHeight: zone.clientHeight,
+        }),
+      );
+    dispatchFold({ type: "start", covers: covers() });
+    const observer = new ResizeObserver(() => {
+      const nowCovers = covers();
+      const panel = zone.querySelector("[data-results-panel]");
+      // El foco pasa al círculo antes de que el panel se pliegue, o caería en body
+      if (shouldFocusPanelButton(foldRef.current, nowCovers, panel?.contains(document.activeElement) ?? false)) {
+        zone.querySelector<HTMLElement>('.fold-button[data-piece="panel"]')?.focus();
+      }
+      dispatchFold({ type: "zoneResized", covers: nowCovers });
+    });
+    observer.observe(zone);
+    return () => observer.disconnect();
+  }, []);
+
   const circles = useMemo(() => circlesToFeatureCollection(requestCircles(request)), [request]);
 
   useEffect(() => {
@@ -132,7 +166,7 @@ export function MapPage() {
           onClearAll={() => changeFilters(clearFilters(), "now")}
         />
       )}
-      <div className="relative min-h-0 flex-1">
+      <div ref={zoneRef} className="relative min-h-0 flex-1">
         {bar.buttonMounted && (
           <FoldButton
             piece="bar"

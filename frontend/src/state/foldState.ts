@@ -39,6 +39,29 @@ export function coversMapControls(measures: Measures): boolean {
   return panelHeight > measures.zoneHeight - measures.controlsExtent;
 }
 
+// Lo que la página lee del navegador para decidir si el panel tapa un control
+export type PageReadings = {
+  innerWidth: number;
+  innerHeight: number;
+  rootFontSize: string;
+  zoneHeight: number;
+};
+
+export function measuresFrom(page: PageReadings): Measures {
+  return {
+    viewportWidth: page.innerWidth,
+    viewportHeight: page.innerHeight,
+    remPx: Number.parseFloat(page.rootFontSize),
+    zoneHeight: page.zoneHeight,
+    controlsExtent: CONTROLS_EXTENT_PX,
+  };
+}
+
+// El foco pasa al círculo antes de que el panel se pliegue con el foco dentro, o caería en body
+export function shouldFocusPanelButton(state: FoldState, covers: boolean, focusInsidePanel: boolean): boolean {
+  return focusInsidePanel && !state.panelFolded && !state.covered && covers;
+}
+
 function initialState(covers: boolean): FoldState {
   return { barFolded: false, panelFolded: covers, covered: covers };
 }

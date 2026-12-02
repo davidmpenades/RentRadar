@@ -5,7 +5,10 @@ import {
   CONTROLS_EXTENT_PX,
   coversMapControls,
   foldReducer,
+  measuresFrom,
   panelHeightFor,
+  shouldFocusPanelButton,
+  type PageReadings,
   type FoldAction,
   type FoldState,
   type Measures,
@@ -296,3 +299,123 @@ describe("foldReducer", () => {
     });
   });
 });
+
+// Lo que lee la página: el tamaño de la ventana, el cuerpo de letra de la raíz y la altura de la zona del mapa
+function readings(width: number, height: number, barFolded = false, rootFontSize = "16px"): PageReadings {
+  return { innerWidth: width, innerHeight: height, rootFontSize, zoneHeight: measures(width, height, barFolded).zoneHeight };
+}
+const coversWhenRead = (page: PageReadings) => coversMapControls(measuresFrom(page));
+
+describe("measuresFrom: de lo que lee la página a las medidas de la regla", () => {
+  it("pasa tal cual el tamaño de la ventana y la altura de la zona, con los 118 px de los controles", () => {
+    expect(measuresFrom(readings(667, 375))).toEqual({
+      viewportWidth: 667,
+      viewportHeight: 375,
+      remPx: 16,
+      zoneHeight: 211,
+      controlsExtent: 118,
+    });
+  });
+
+  it.each([
+    ["16px", 16],
+    ["20px", 20],
+    ["12.5px", 12.5],
+  ])("el tamaño de la rem sale del cuerpo de letra de la raíz (%s)", (rootFontSize, remPx) => {
+    expect(measuresFrom(readings(375, 667, false, rootFontSize)).remPx).toBe(remPx);
+  });
+
+  it("la altura de la zona es la leída, no la que saldría de la ventana", () => {
+    const page = { ...readings(375, 667), zoneHeight: 300 };
+    expect(measuresFrom(page).zoneHeight).toBe(300);
+  });
+});
+
+describe("arranque con lo que lee la página", () => {
+  it.each([
+    { width: 375, height: 667, folded: false },
+    { width: 667, height: 375, folded: true },
+    { width: 1280, height: 800, folded: false },
+    { width: 899, height: 521, folded: true },
+    { width: 899, height: 522, folded: false },
+    { width: 900, height: 200, folded: false },
+  ])("a $width × $height el panel empieza plegado = $folded y la barra desplegada", ({ width, height, folded }) => {
+    const state = foldReducer(OPEN, { type: "start", covers: coversWhenRead(readings(width, height)) });
+    expect(state).toEqual({ barFolded: false, panelFolded: folded, covered: folded });
+  });
+
+  it("una rem de 20 px agranda el panel de 240 a 300 px y lo hace tapar a 375 × 540 (quedan 258 libres)", () => {
+    expect(coversWhenRead(readings(375, 540, false, "16px"))).toBe(false);
+    expect(coversWhenRead(readings(375, 540, false, "20px"))).toBe(true);
+  });
+
+  it("girar de 375 × 667 a 667 × 375 y volver, con lo leído en cada tamaño", () => {
+    let state = foldReducer(OPEN, { type: "start", covers: coversWhenRead(readings(375, 667)) });
+    state = foldReducer(state, { type: "zoneResized", covers: coversWhenRead(readings(667, 375)) });
+    expect(state.panelFolded).toBe(true);
+    state = foldReducer(state, { type: "zoneResized", covers: coversWhenRead(readings(375, 667)) });
+    expect(state).toEqual({ barFolded: false, panelFolded: true, covered: false });
+  });
+
+  it("desplegado a mano a 667 × 375, pasar a 667 × 374 no lo pliega", () => {
+    let state = foldReducer(OPEN, { type: "start", covers: coversWhenRead(readings(667, 375)) });
+    state = foldReducer(state, { type: "togglePanel" });
+    state = foldReducer(state, { type: "zoneResized", covers: coversWhenRead(readings(667, 374)) });
+    expect(state).toEqual({ barFolded: false, panelFolded: false, covered: true });
+  });
+
+  it("899 × 450 con lo leído: plegar la barra, desplegar el panel y desplegar la barra otra vez lo pliega", () => {
+    // Con la barra plegada la zona crece y el panel cabe; al desplegar la barra la zona vuelve a encogerse
+    let state = foldReducer(OPEN, { type: "start", covers: coversWhenRead(readings(899, 450)) });
+    state = run(
+      state,
+      { type: "toggleBar" },
+      { type: "zoneResized", covers: coversWhenRead(readings(899, 450, true)) },
+      { type: "togglePanel" },
+      { type: "toggleBar" },
+      { type: "zoneResized", covers: coversWhenRead(readings(899, 450, false)) },
+    );
+    expect(state).toEqual({ barFolded: false, panelFolded: true, covered: true });
+  });
+});
+
+describe("shouldFocusPanelButton: el foco pasa al círculo si el panel se pliega con el foco dentro", () => {
+  const unfolded: FoldState = { barFolded: false, panelFolded: false, covered: false };
+
+  it("el panel desplegado pasa a tapar y el foco estaba dentro: sí", () => {
+    expect(shouldFocusPanelButton(unfolded, true, true)).toBe(true);
+  });
+
+  it("el foco estaba fuera del panel: no", () => {
+    expect(shouldFocusPanelButton(unfolded, true, false)).toBe(false);
+  });
+
+  it("el panel sigue sin tapar: no se pliega y el foco se queda donde está", () => {
+    expect(shouldFocusPanelButton(unfolded, false, true)).toBe(false);
+  });
+
+  it("el panel ya estaba plegado: no hay nada dentro que perder", () => {
+    expect(shouldFocusPanelButton({ ...unfolded, panelFolded: true }, true, true)).toBe(false);
+  });
+
+  it("el panel ya tapaba porque el visitante lo desplegó: no se pliega y el foco se queda", () => {
+    expect(shouldFocusPanelButton({ ...unfolded, covered: true }, true, true)).toBe(false);
+  });
+
+  it("coincide con el reductor: solo se mueve el foco cuando zoneResized pliega un panel que estaba desplegado", () => {
+    const bools = [false, true];
+    for (const barFolded of bools) {
+      for (const panelFolded of bools) {
+        for (const covered of bools) {
+          for (const nowCovers of bools) {
+            const state: FoldState = { barFolded, panelFolded, covered };
+            const after = foldReducer(state, { type: "zoneResized", covers: nowCovers });
+            const foldedNow = !state.panelFolded && after.panelFolded;
+            expect(shouldFocusPanelButton(state, nowCovers, true), JSON.stringify({ state, nowCovers })).toBe(foldedNow);
+          }
+        }
+      }
+    }
+  });
+});
+

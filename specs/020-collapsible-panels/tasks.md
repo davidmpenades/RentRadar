@@ -39,7 +39,7 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
   - Commit: `feat(panel): make the results panel collapsible`
   - Hecho cuando: los tests fallan antes y pasan después; vitest, build y eslint en verde; en el navegador, plegar el panel no hace ninguna petición ni cambia el tamaño del mapa, el árbol de accesibilidad solo contiene el círculo y la región de estado, y un error simulado no despliega el panel.
 
-- [ ] **T5. Estado inicial y cambios de tamaño.** RF-13
+- [x] **T5. Estado inicial y cambios de tamaño.** RF-13
   - Qué: `frontend/src/pages/MapPage.tsx`: medir la zona del mapa y el tamaño de la `rem` al montar (antes de pintar) y observar el tamaño de la zona del mapa (cambia por la ventana y por plegar o desplegar la barra), y enviar al reductor `start` al montar y `zoneResized` en cada cambio. Primero el test de T1 ampliado con las medidas reales que se pasan.
   - Commit: `feat(map): fold the panel when it would cover map controls`
   - Hecho cuando: vitest, build y eslint en verde; en el navegador, a 375 × 667 y 1280 × 800 todo desplegado, a 667 × 375 el panel plegado sin ningún control tapado; con 899 px de ancho, 521 px de alto plegado y 522 px desplegado; girando de 375 × 667 a 667 × 375 el panel se pliega y al volver sigue plegado; a 899 × 450, con la barra plegada y el panel desplegado, desplegar la barra pliega el panel y volver a plegarla no lo despliega; consola sin errores.
