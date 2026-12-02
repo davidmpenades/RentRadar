@@ -38,7 +38,7 @@ Hechos de partida que la spec fija y que la verificación en navegador confirma:
 - **Estado inicial**: el que tienen la barra y el panel cuando se muestra la página del mapa (RF-13).
 - **Anchos de verificación**: 375 × 667 px (móvil vertical), 667 × 375 px (móvil apaisado, menos de 900 px de ancho) y 1280 × 800 px (escritorio), más 899 y 900 px de ancho para el cambio de disposición.
 
-## Decisiones de la clarificación (cierran D-1 a D-11)
+## Decisiones de la clarificación (cierran D-1 a D-12)
 | Duda | Decisión | Dónde queda |
 |---|---|---|
 | D-1 recordar el estado | No se recuerda: nada en el almacenamiento del navegador | RNF «Almacenamiento» |
@@ -49,18 +49,20 @@ Hechos de partida que la spec fija y que la verificación en navegador confirma:
 | D-6 filtros con la barra plegada | El círculo lleva un punto y su descripción accesible lo dice; «Quitar filtros» del panel funciona | RF-7, RF-8 |
 | D-7 estado tras reintentar el estilo | El de por defecto (RF-13) | RF-15 |
 | D-8 espacio mínimo liberado | Toda la altura de la barra | RF-5 |
-| D-9 círculo de la barra y atribución | Por debajo de 900 px, en el extremo izquierdo del borde inferior de la barra, con la zona pulsable entera a la izquierda de donde empieza la atribución; desde 900 px, centrado sobre la parte del mapa a la derecha de la columna | RF-1 |
+| D-9 círculo de la barra y atribución | Por debajo de 900 px, en el extremo izquierdo del borde inferior de la barra, con la zona pulsable entera a la izquierda de donde empieza la atribución; desde 900 px, ver D-12 | RF-1 |
 | D-10 aviso que no cabe | Nunca tapa un control del mapa; solo cuando la zona libre es menor que el aviso puede tapar el panel y su círculo mientras está visible | RF-14, Riesgos aceptados |
 | D-11 giro de pantalla | Al cambiar el tamaño de la ventana, el panel desplegado que pasa a tapar un control del mapa se pliega; nunca se despliega solo | RF-13 |
+| D-12 círculo de la barra y chips | El círculo cruza el borde inferior de la barra; ni él ni su zona pulsable suben por encima del borde inferior de los chips (la zona no va centrada en el círculo). Por debajo de 900 px, en el extremo izquierdo (zona desde x = 0); desde 900 px, en el extremo izquierdo de la parte del mapa a la derecha de la columna (zona desde x = 400). Plegada, arriba de la zona del mapa, en el mismo x. Sustituye la posición centrada de D-9 desde 900 px | RF-1 |
 
 ## Requisitos funcionales
 
 ### Círculos
 - RF-1: EL SISTEMA muestra el círculo de la barra de filtros, con la barra desplegada y con la barra plegada:
-  - por debajo de 900 px, en el extremo izquierdo del borde inferior de la barra, con la zona pulsable entera a la izquierda de donde empieza la atribución; plegada, en el extremo izquierdo de la parte de arriba de la zona del mapa, con la misma condición;
-  - desde 900 px, centrado sobre la parte del mapa a la derecha de la columna, con la barra desplegada (sobre su borde inferior) y con la barra plegada (arriba de la zona del mapa);
+  - desplegada, el círculo cruza el borde inferior de la barra: ni el círculo visible ni su zona pulsable suben por encima del borde inferior de los chips, de modo que la zona pulsable no va centrada en el círculo;
+  - por debajo de 900 px, en el extremo izquierdo, con la zona pulsable desde x = 0 y entera a la izquierda de donde empieza la atribución; desde 900 px, en el extremo izquierdo de la parte del mapa a la derecha de la columna, con la zona pulsable desde x = 400;
+  - plegada, arriba de la zona del mapa, en el mismo x;
   - el chevron apunta hacia arriba con la barra desplegada y hacia abajo con la barra plegada.
-  - Criterio: el círculo visible mide 28 px (±1) y su zona pulsable 44 × 44 px (±1), en los tres anchos de verificación y en 899 y 900 px, en los dos estados; está entero dentro de la pantalla y no tapa ningún control del mapa ni el aviso; por debajo de 900 px, el borde derecho de su zona pulsable queda a la izquierda del borde izquierdo de la atribución; desde 900 px, su centro coincide (±1 px) con el de la parte del mapa a la derecha de la columna; el chevron tiene el sentido indicado; el contraste del chevron con el relleno del círculo y el del borde del círculo con el peor fondo del mapa (016) es de al menos 3:1.
+  - Criterio: el círculo visible mide 28 px (±1) y su zona pulsable 44 × 44 px (±1), en los tres anchos de verificación y en 899 y 900 px, en los dos estados; está entero dentro de la pantalla y no tapa ningún control del mapa ni el aviso; por debajo de 900 px, el borde derecho de su zona pulsable queda a la izquierda del borde izquierdo de la atribución; la zona pulsable empieza en x = 0 por debajo de 900 px y en x = 400 (±1 px) desde 900 px; en los anchos de verificación y con la barra plegada y desplegada, la zona pulsable no corta ningún chip, ni la atribución, ni el zoom, ni la zona del círculo del panel, y el círculo visible no corta ningún chip. Referencia con las medidas de la 008 (el plan las calcula de las medidas, no con estos números): por debajo de 900 px, círculo en y 156–184 y zona en y 156–200 (borde inferior de la barra en 164); desde 900 px, círculo en y 106–134 y zona en y 105–149 (borde en 120); el chevron tiene el sentido indicado; el contraste del chevron con el relleno del círculo y el del borde del círculo con el peor fondo del mapa (016) es de al menos 3:1.
   - Prueba: vitest del sentido del chevron por estado; verificación en navegador de las medidas, la posición y el contraste.
 - RF-2: EL SISTEMA muestra el círculo del panel, con el panel desplegado y con el panel plegado:
   - por debajo de 900 px, montado sobre el borde superior del panel, centrado; plegado, en el borde inferior de la zona del mapa, centrado;
