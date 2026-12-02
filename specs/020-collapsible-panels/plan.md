@@ -16,9 +16,12 @@ El plan se apoya en cinco ideas:
 |---|---|---|---|
 | `frontend/src/state/foldState.ts` | Crea | Lógica pura: regla `coversMapControls` con las medidas como parámetro, estado inicial y reductor (alternar la barra, alternar el panel, tamaño de la zona del mapa, reinicio) | RF-13, RF-15 |
 | `frontend/src/state/foldState.test.ts` | Crea | Umbral de 521 y 522 px, las tres medidas de la spec, transiciones, secuencia de 899 × 450, secuencia de pulsaciones, reinicio y que la fórmula de la altura del panel coincide con `index.css` | RF-13, RF-15 |
+| `frontend/src/state/foldView.ts` | Crea | Función pura `barView(fold, filters, styleFailed)`: dice si se monta la barra, si se monta su círculo y si hay filtros aplicados (`hasActiveFilters`) | RF-5 a RF-7, RF-15 |
+| `frontend/src/state/foldView.test.ts` | Crea | La barra solo se monta desplegada y sin fallo de estilo, el círculo con cualquier estado salvo el fallo, y los filtros aplicados no dependen del plegado ni cuentan los espacios | RF-5 a RF-7, RF-15 |
 | `frontend/src/ui/FoldButton.tsx` | Crea | El círculo: botón con `aria-expanded`, nombre fijo, chevron con sentido, punto y descripción accesible opcionales | RF-1 a RF-4, RF-7 |
 | `frontend/src/ui/FoldButton.test.ts` | Crea | Marcado renderizado por estado: atributo, nombre, sentido del chevron, punto y descripción | RF-1 a RF-3, RF-7 |
-| `frontend/src/styles/fold.css` | Crea | Tamaños (28 px visible, 44 px pulsable), posición del círculo en cada borde y disposición, giro del chevron de 200 ms, movimiento reducido, anillo de foco | RF-1, RF-2, RF-4 |
+| `frontend/src/styles/fold.css` | Crea | Tamaños (28 px visible, 44 px pulsable), posición del círculo en cada borde y disposición, giro del chevron de 200 ms, movimiento reducido, desfase del anillo global de foco. Las dos variables de la barra, `--fold-bar-gap` (8 px por debajo de 900 px y 15 px desde 900 px: de la barra de filtros al borde inferior de los chips) y `--fold-bar-left` (0 y 400 px), son constantes vigiladas: un test lee las clases de `FilterBar.tsx` de las que salen y falla si cambian | RF-1, RF-2, RF-4 |
+| `frontend/src/styles/fold.test.ts` | Crea | `fold.css` e `index.css` leídos como texto: tamaños, giro y movimiento reducido en cada regla con transición, anillo global de foco, posición del círculo de la barra con las medidas de la 008, y las clases de `FilterBar.tsx` de las que salen las dos variables | RF-1, RF-2, RF-4 |
 | `frontend/src/styles/index.css` | Modifica | Importa `fold.css`; variables compartidas del círculo (zona de 44 px y su mitad) junto a `--panel-height` | RF-1, RF-2, RF-14 |
 | `frontend/src/i18n/es.ts` | Modifica | «Filtros», «Resultados» y la descripción «Hay filtros aplicados» | RF-3, RF-7 |
 | `frontend/src/pages/MapPage.tsx` | Modifica | Estado de plegado, círculos, barra montada o no, medidas de la zona, observador del tamaño de la zona del mapa (ventana y barra), reinicio tras el reintento | RF-5 a RF-8, RF-11 a RF-13, RF-15 |
@@ -49,6 +52,7 @@ Funciones puras en `foldState.ts`; lo externo (medidas del navegador) entra como
   - `toggleBar` y `togglePanel`: alternan una pieza; `toggleBar` no pliega nada más;
   - `zoneResized(covers)`: cuando cambia el tamaño de la zona del mapa, por la ventana o por plegar o desplegar la barra, si antes no tapaba (`covered` falso) y ahora sí, y el panel está desplegado, lo pliega; nunca despliega; siempre actualiza `covered`. Un panel que ya tapaba porque el visitante lo desplegó no se pliega;
   - `reset(covers)`: igual que `start`, para el reintento del estilo.
+- `barView(fold, filters, styleFailed)` en `foldView.ts`: devuelve `{ barMounted, buttonMounted, filtersApplied }`. La barra se monta solo desplegada y sin fallo del estilo; su círculo, con cualquier estado salvo el fallo del estilo; `filtersApplied` es `hasActiveFilters` y no depende del plegado. `MapPage` solo lo lee.
 - El umbral de la spec (522 px de alto por debajo de 900 px de ancho) no es un número del código: sale de la fórmula con las medidas de la barra superior (56 px), de la barra de filtros (108 px), de los controles (118 px) y del panel (`max(40 %, 240 px)`). Los tests lo comprueban en 521 y en 522.
 
 ## Interfaz
