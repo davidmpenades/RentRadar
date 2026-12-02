@@ -114,6 +114,11 @@ export const es = {
     clearAll: "Quitar filtros",
     categories: "Categorías",
   },
+  fold: {
+    filters: "Filtros",
+    results: "Resultados",
+    filtersApplied: "Hay filtros aplicados",
+  },
   map: {
     heading: "Bienes en alquiler en el mapa",
     styleError: "No se ha podido cargar el mapa.",

@@ -1,0 +1,72 @@
+@layer components {
+  .fold-button {
+    display: grid;
+    place-items: center;
+    width: var(--fold-hit);
+    height: var(--fold-hit);
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--color-accent-deep);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .fold-circle {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--fold-visible);
+    height: var(--fold-visible);
+    border: 1px solid var(--color-accent-deep);
+    border-radius: 9999px;
+    background-color: #fff;
+    box-shadow: var(--shadow-btn-secondary);
+  }
+
+  /* El punto se distingue por su forma y su borde blanco, no solo por el color */
+  .fold-dot {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 12px;
+    height: 12px;
+    border: 2px solid #fff;
+    border-radius: 9999px;
+    background-color: var(--color-accent);
+  }
+
+  .fold-chevron {
+    width: 16px;
+    height: 16px;
+    transition: transform 200ms ease-out;
+  }
+
+  .fold-button[data-direction="up"] .fold-chevron {
+    transform: rotate(0deg);
+  }
+
+  .fold-button[data-direction="right"] .fold-chevron {
+    transform: rotate(90deg);
+  }
+
+  .fold-button[data-direction="down"] .fold-chevron {
+    transform: rotate(180deg);
+  }
+
+  .fold-button[data-direction="left"] .fold-chevron {
+    transform: rotate(270deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fold-chevron {
+      transition: none;
+    }
+  }
+
+  /* El anillo es el global del foco: solo se mete hasta quedar a 2 px del círculo; el !important es porque la regla global no va en capa */
+  .fold-button:focus-visible {
+    outline-offset: -6px !important;
+  }
+}

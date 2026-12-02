@@ -2,6 +2,7 @@
 @import "@fontsource-variable/bricolage-grotesque";
 @import "./buttons.css";
 @import "./fields.css";
+@import "./fold.css";
 @import "./notice.css";
 @import "./surfaces.css";
 
@@ -37,6 +38,9 @@
 /* Altura del panel: la comparten el panel y el aviso anclado a él */
 :root {
   --panel-height: max(40dvh, 15rem);
+  /* Los círculos de plegado: zona pulsable y círculo que se ve */
+  --fold-hit: 44px;
+  --fold-visible: 28px;
   color-scheme: light;
 }
 

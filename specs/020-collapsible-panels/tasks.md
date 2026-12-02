@@ -24,8 +24,8 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
   - Commit: `feat(map): add fold state rules`
   - Hecho cuando: los tests nuevos fallan antes por la función que falta y pasan después; vitest, build y eslint en verde; la regla da plegado a 667 × 375 y desplegado a 375 × 667 con las medidas de la spec.
 
-- [ ] **T2. El círculo de plegado.** RF-1, RF-2, RF-3, RF-7
-  - Qué: `frontend/src/ui/FoldButton.tsx` y `FoldButton.test.ts`, `frontend/src/styles/fold.css`, importación y variables en `frontend/src/styles/index.css`, y los textos en `frontend/src/i18n/es.ts`. Primero el test: `aria-expanded` en cada estado, nombre fijo («Filtros» y «Resultados») que no cambia, sentido del chevron por pieza, estado y disposición, y punto con descripción accesible solo con la barra plegada y filtros aplicados. `fold.css` trae el círculo de 28 px, la zona de 44 px, el anillo de foco, el giro de 200 ms y su anulación con movimiento reducido (un test lo lee como texto).
+- [x] **T2. El círculo de plegado.** RF-1, RF-2, RF-3, RF-7
+  - Qué: `frontend/src/ui/FoldButton.tsx` y `FoldButton.test.ts`, `frontend/src/styles/fold.css`, importación y variables en `frontend/src/styles/index.css`, y los textos en `frontend/src/i18n/es.ts`. Primero el test: `aria-expanded` en cada estado, nombre fijo («Filtros» y «Resultados») que no cambia, sentido del chevron por pieza, estado y disposición, y punto con descripción accesible solo con la barra plegada y filtros aplicados. `fold.css` trae el círculo de 28 px, la zona de 44 px, el desfase del anillo de foco global (no declara outline propio), el giro de 200 ms y su anulación con movimiento reducido en cada regla con transición (un test lo lee como texto).
   - Commit: `feat(ui): add the fold button`
   - Hecho cuando: los tests fallan antes y pasan después; vitest, build y eslint en verde; el componente todavía no se monta en la página.
 
