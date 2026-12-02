@@ -19,7 +19,7 @@ Antes de proponer cada commit:
 
 Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
 
-- [ ] **T1. Lógica del estado de plegado.** RF-13, RF-15
+- [x] **T1. Lógica del estado de plegado.** RF-13, RF-15
   - Qué: `frontend/src/state/foldState.ts` y `foldState.test.ts`. Primero el test: la regla con las medidas de 375 × 667 (no tapa), 667 × 375 (tapa) y 1280 × 800 (no tapa), el límite de 521 y 522 px de alto a 899 px de ancho, el estado inicial, las transiciones de la acción `zoneResized` (no tapaba y tapa pliega; tapa y tapa no cambia; tapa y no tapa no despliega), la secuencia de 899 × 450 (barra plegada y panel desplegado; desplegar la barra pliega el panel; volver a plegarla no lo despliega), una secuencia larga de pulsaciones (queda la paridad), el reinicio y que la fórmula de la altura del panel coincide con `--panel-height` de `index.css` leído como texto.
   - Commit: `feat(map): add fold state rules`
   - Hecho cuando: los tests nuevos fallan antes por la función que falta y pasan después; vitest, build y eslint en verde; la regla da plegado a 667 × 375 y desplegado a 375 × 667 con las medidas de la spec.
