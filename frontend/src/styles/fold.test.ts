@@ -169,7 +169,7 @@ describe("fold.css: posición del círculo de la barra", () => {
     };
   }
 
-  // Si cambian estas clases de FilterBar hay que recalcular --fold-bar-gap (8 y 15 px) y --fold-bar-left (400 px) en fold.css
+  // Si cambian estas clases de FilterBar hay que recalcular --fold-bar-gap (8 y 10 px) y --fold-bar-left (400 px) en fold.css
   describe("las medidas de FilterBar de las que salen las variables", () => {
     const classesAround = (pattern: RegExp) => (pattern.exec(filterBarSource)?.[1] ?? "").split(/\s+/).filter(Boolean);
     const bar = () => classesAround(/<div className="([^"]*)">\s*<form\b[^>]*role="search"/);
@@ -189,7 +189,7 @@ describe("fold.css: posición del círculo de la barra", () => {
       expect(chips()).toEqual(expect.arrayContaining(["flex-1", "py-1"]));
     });
 
-    it("desde 900 px, la barra en fila centra el grupo de chips sin relleno y su barra de desplazamiento es fina: 15 px bajo los chips", () => {
+    it("desde 900 px, la barra en fila centra el grupo de chips sin relleno y su barra de desplazamiento es fina: 10 px bajo los chips si no ocupa sitio y 15 si lo ocupa", () => {
       expect(bar()).toEqual(
         expect.arrayContaining(["min-[900px]:flex-row", "min-[900px]:items-center", "min-[900px]:py-0"]),
       );
@@ -216,8 +216,8 @@ describe("fold.css: posición del círculo de la barra", () => {
     expect(narrow()).toEqual({ gap: 8, left: 0 });
   });
 
-  it("desde 900 px: zona desde x = 400 y 15 px entre el borde de los chips y el de la barra", () => {
-    expect(wide()).toEqual({ gap: 15, left: 400 });
+  it("desde 900 px: zona desde x = 400 y 10 px entre el borde de los chips y el de la barra", () => {
+    expect(wide()).toEqual({ gap: 10, left: 400 });
   });
 
   it("desplegada, la zona empieza en el borde inferior de los chips: sube tanto como el hueco", () => {
@@ -239,8 +239,8 @@ describe("fold.css: posición del círculo de la barra", () => {
 
   it.each([
     { layout: "narrow", circle: [156, 184], zone: [156, 200] },
-    { layout: "wide", circle: [106, 134], zone: [105, 149] },
-  ] as const)("barra desplegada, $layout: círculo en y $circle y zona en y $zone (medidas de referencia de la spec)", ({ layout, circle, zone }) => {
+    { layout: "wide", circle: [110, 138], zone: [110, 154] },
+  ] as const)("barra desplegada, $layout: círculo en y $circle y zona en y $zone (medidas de referencia del plan)", ({ layout, circle, zone }) => {
     const found = rectangles(layout, false);
     expect([found.circle.y, found.circle.y + found.circle.h]).toEqual(circle);
     expect([found.zone.y, found.zone.y + found.zone.h]).toEqual(zone);
@@ -262,6 +262,13 @@ describe("fold.css: posición del círculo de la barra", () => {
     expect(found.zone.y).toBe(TOP_BAR);
     expect(found.circle.y).toBe(TOP_BAR);
     expect(found.zone.x).toBe(layout === "narrow" ? 0 : 400);
+  });
+
+  it("desde 900 px, la zona no corta los chips ni con la barra de desplazamiento que no ocupa sitio (chips hasta y = 110) ni con la fina que sí (hasta y = 105)", () => {
+    const chipsBottom = { overlay: 110, classic: 105 };
+    const found = rectangles("wide", false);
+    expect(found.zone.y).toBeGreaterThanOrEqual(chipsBottom.overlay);
+    expect(found.zone.y).toBeGreaterThanOrEqual(chipsBottom.classic);
   });
 
   it("el círculo visible queda dentro de su zona pulsable en los dos estados y los dos anchos", () => {

@@ -79,7 +79,7 @@
 
   @media (min-width: 900px) {
     .fold-button[data-piece="bar"] {
-      --fold-bar-gap: 15px;
+      --fold-bar-gap: 10px;
       --fold-bar-left: 400px;
     }
   }
