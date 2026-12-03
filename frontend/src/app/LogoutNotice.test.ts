@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { es } from "../i18n/es";
+import panelSource from "../panel/ResultsPanel.tsx?raw";
+import indexCss from "../styles/index.css?raw";
 import css from "../styles/notice.css?raw";
 import { classesOf } from "../testing/classesOf";
 import { LogoutNotice } from "./LogoutNotice";
@@ -147,3 +149,69 @@ describe("LogoutNotice", () => {
     for (const paragraph of paragraphs) expect(paragraph).toMatch(/aria-hidden="true"/);
   });
 });
+
+describe("notice.css: el aviso sigue al panel plegado o desplegado y a su círculo", () => {
+  const WIDE_HEADER = "@media (min-width: 900px)";
+  const UNFOLDED = ".notice-host:has([data-results-panel]) .notice-zone";
+  const FOLDED = ".notice-host:has([data-results-panel][data-folded]) .notice-zone";
+
+  // Contenido de un bloque, cerrado contando llaves
+  const blockBody = (source: string, header: string) => {
+    const start = source.indexOf(header);
+    const open = source.indexOf("{", start);
+    if (start === -1 || open === -1) return "";
+    let depth = 0;
+    for (let i = open; i < source.length; i++) {
+      if (source[i] === "{") depth++;
+      if (source[i] === "}" && --depth === 0) return source.slice(open + 1, i);
+    }
+    return "";
+  };
+  const wide = blockBody(css, WIDE_HEADER);
+  const narrow = css.replace(wide, "");
+  const declared = (source: string, selector: string) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const body = new RegExp(`(?:^|[}\\n])\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(source)?.[1] ?? "";
+    return Object.fromEntries([...body.matchAll(/([a-z-]+)\s*:\s*([^;]+);/g)].map((found) => [found[1], (found[2] ?? "").trim()]));
+  };
+
+  // Si cambian estas medidas hay que recalcular lo que deja libre el aviso junto al círculo
+  it("las medidas de las que salen: zona pulsable de 44 px y columna de 400 px", () => {
+    expect(indexCss).toMatch(/--fold-hit:\s*44px;/);
+    expect(indexCss).toMatch(/--panel-height:\s*max\(40dvh,\s*15rem\);/);
+    expect(panelSource).toContain("min-[900px]:w-[400px]");
+    expect(panelSource).toContain("data-results-panel");
+    expect(panelSource).toContain("data-folded");
+  });
+
+  it("la zona del aviso sigue arrancando bajo los controles del mapa y llegando hasta abajo", () => {
+    expect(declared(css, ".notice-zone")).toMatchObject({ top: "var(--free-top, 0px)", bottom: "0" });
+  });
+
+  it("por debajo de 900 px, con el panel desplegado: justo encima del panel y de la mitad de la zona de su círculo", () => {
+    expect(declared(narrow, UNFOLDED)).toEqual({ bottom: "calc(var(--panel-height) + var(--fold-hit) / 2)" });
+  });
+
+  it("por debajo de 900 px, con el panel plegado: justo encima de la zona de su círculo", () => {
+    expect(declared(narrow, FOLDED)).toEqual({ bottom: "var(--fold-hit)" });
+  });
+
+  it("desde 900 px, con el panel desplegado: a la derecha de la columna y de la mitad de la zona de su círculo", () => {
+    expect(declared(wide, UNFOLDED)).toEqual({ bottom: "0", left: "calc(400px + var(--fold-hit) / 2)" });
+  });
+
+  it("desde 900 px, con el panel plegado: a la derecha de la zona de su círculo, hasta abajo", () => {
+    expect(declared(wide, FOLDED)).toEqual({ bottom: "0", left: "var(--fold-hit)" });
+  });
+
+  it("no hay reglas del aviso con panel fuera de estas cuatro", () => {
+    const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g)].map((found) => (found[1] ?? "").trim()).filter((selector) => selector.includes("data-results-panel"));
+    expect(selectors.sort()).toEqual([FOLDED, FOLDED, UNFOLDED, UNFOLDED].sort());
+  });
+
+  it("la tarjeta se sigue abriendo con .notice-card[data-open] y conserva la animación de entrada", () => {
+    expect(css).toMatch(/\.notice-card\[data-open\]\s*\{[^}]*display:\s*flex/);
+    expect(css).toMatch(/@starting-style/);
+  });
+});
+

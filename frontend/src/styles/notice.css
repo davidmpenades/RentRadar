@@ -14,15 +14,25 @@
     pointer-events: none;
   }
 
-  /* Con panel, el aviso queda justo encima por debajo de 900 px y a la derecha de su columna desde 900 px */
+  /* Con el panel desplegado, el aviso queda justo encima de él y de la mitad de la zona de su círculo por debajo de 900 px, y a la derecha de la columna y de ese círculo desde 900 px */
   .notice-host:has([data-results-panel]) .notice-zone {
-    bottom: var(--panel-height);
+    bottom: calc(var(--panel-height) + var(--fold-hit) / 2);
+  }
+
+  /* Plegado, solo queda el círculo: el aviso va encima de su zona o a su derecha */
+  .notice-host:has([data-results-panel][data-folded]) .notice-zone {
+    bottom: var(--fold-hit);
   }
 
   @media (min-width: 900px) {
     .notice-host:has([data-results-panel]) .notice-zone {
       bottom: 0;
-      left: 400px;
+      left: calc(400px + var(--fold-hit) / 2);
+    }
+
+    .notice-host:has([data-results-panel][data-folded]) .notice-zone {
+      bottom: 0;
+      left: var(--fold-hit);
     }
   }
 

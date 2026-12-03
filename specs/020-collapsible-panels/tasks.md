@@ -44,7 +44,7 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
   - Commit: `feat(map): fold the panel when it would cover map controls`
   - Hecho cuando: vitest, build y eslint en verde; en el navegador, a 375 × 667 y 1280 × 800 todo desplegado, a 667 × 375 el panel plegado sin ningún control tapado; con 899 px de ancho, 521 px de alto plegado y 522 px desplegado; girando de 375 × 667 a 667 × 375 el panel se pliega y al volver sigue plegado; a 899 × 450, con la barra plegada y el panel desplegado, desplegar la barra pliega el panel y volver a plegarla no lo despliega; consola sin errores.
 
-- [ ] **T6. El aviso flotante sigue a los círculos y a los controles.** RF-14
+- [x] **T6. El aviso flotante sigue a los círculos y a los controles.** RF-14
   - Qué: `frontend/src/styles/notice.css`, `frontend/src/map/useFreeZoneTop.ts` y `frontend/src/app/LogoutNotice.test.ts`. Primero el test de las reglas de anclaje leídas como texto: con el panel plegado y desplegado, por debajo de 900 px y desde 900 px, y que `.notice-card[data-open]` sigue. Después, el CSS y la observación del contenedor del mapa en `useFreeZoneTop`, con la comprobación de que sigue funcionando sin mapa.
   - Commit: `feat(notice): anchor the notice to the fold buttons and map controls`
   - Hecho cuando: los tests fallan antes y pasan después; vitest, build y eslint en verde; en el navegador, con el aviso visible, a los tres anchos y en las cuatro combinaciones de barra y panel, el aviso no corta ningún control del mapa ni, con zona libre suficiente, ningún círculo; `--free-top` sigue a los controles al plegar la barra; la entrada y el registro siguen mostrando el aviso.

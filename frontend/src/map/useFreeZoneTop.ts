@@ -3,6 +3,7 @@ import { useEffect, type RefObject } from "react";
 import { freeZoneTop } from "./freeZoneTop";
 
 const MAP_CONTROLS = ".maplibregl-ctrl-top-right";
+const MAP_CONTAINER = ".maplibregl-map";
 
 // Escribe en la zona dónde acaban el zoom y la atribución; va por style y no por estado de React para no repintar la página cuando cambia
 export function useFreeZoneTop(zoneRef: RefObject<HTMLElement | null>) {
@@ -10,6 +11,7 @@ export function useFreeZoneTop(zoneRef: RefObject<HTMLElement | null>) {
     const zone = zoneRef.current;
     if (!zone) return;
     let controls: Element | null = null;
+    let mapContainer: Element | null = null;
     let published: number | null = null;
 
     const publish = () => {
@@ -20,13 +22,17 @@ export function useFreeZoneTop(zoneRef: RefObject<HTMLElement | null>) {
     };
 
     const resizeObserver = new ResizeObserver(publish);
-    // Los controles nacen y mueren con el mapa; mientras sea el mismo elemento, su tamaño lo sigue el ResizeObserver
+    // Los controles nacen y mueren con el mapa; mientras sea el mismo elemento, su tamaño lo sigue el ResizeObserver.
+    // Plegar la barra de filtros los mueve sin cambiar su tamaño, así que se observa también el contenedor del mapa, que sí cambia
     const findControls = () => {
       const found = zone.querySelector(MAP_CONTROLS);
       if (found === controls) return;
       if (controls) resizeObserver.unobserve(controls);
-      if (found) resizeObserver.observe(found);
+      if (mapContainer) resizeObserver.unobserve(mapContainer);
       controls = found;
+      mapContainer = found?.closest(MAP_CONTAINER) ?? null;
+      if (controls) resizeObserver.observe(controls);
+      if (mapContainer) resizeObserver.observe(mapContainer);
       publish();
     };
 
