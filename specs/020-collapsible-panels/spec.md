@@ -1,5 +1,5 @@
 # Spec 020 — Paneles plegables
-Estado: aprobada
+Estado: implementada
 Depende de: spec 006 (mapa público, panel de resultados, controles del mapa y región de estado), spec 007 (interacción del mapa, aún sin redactar: conserva las alturas intermedias del panel y su arrastre; esta spec le quita el plegado), spec 008 (barra de filtros), spec 009 (aviso de fallo de salida) y spec 016 (aviso flotante, anillo de foco, superficies y movimiento reducido).
 
 ## Contexto y objetivo
