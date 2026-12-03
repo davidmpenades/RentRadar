@@ -1,0 +1,131 @@
+@layer components {
+  .fold-button {
+    display: grid;
+    place-items: center;
+    width: var(--fold-hit);
+    height: var(--fold-hit);
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--color-accent-deep);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  /* El halo blanco separa el borde azul de los círculos de datos del mapa, que son del mismo azul */
+  .fold-circle {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--fold-visible);
+    height: var(--fold-visible);
+    border: 1px solid var(--color-accent-deep);
+    border-radius: 9999px;
+    background-color: #fff;
+    box-shadow:
+      0 0 0 2px #fff,
+      var(--shadow-btn-secondary);
+  }
+
+  /* El punto se distingue por su forma y su borde blanco, no solo por el color */
+  .fold-dot {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 12px;
+    height: 12px;
+    border: 2px solid #fff;
+    border-radius: 9999px;
+    background-color: var(--color-accent);
+  }
+
+  .fold-chevron {
+    width: 16px;
+    height: 16px;
+    transition: transform 200ms ease-out;
+  }
+
+  .fold-button[data-direction="up"] .fold-chevron {
+    transform: rotate(0deg);
+  }
+
+  .fold-button[data-direction="right"] .fold-chevron {
+    transform: rotate(90deg);
+  }
+
+  .fold-button[data-direction="down"] .fold-chevron {
+    transform: rotate(180deg);
+  }
+
+  .fold-button[data-direction="left"] .fold-chevron {
+    transform: rotate(270deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fold-chevron {
+      transition: none;
+    }
+  }
+
+  /* Los dos números salen de las clases de FilterBar: hueco entre el borde de los chips y el de la barra, y ancho del formulario */
+  .fold-button[data-piece="bar"] {
+    --fold-bar-gap: 8px;
+    --fold-bar-left: 0px;
+    /* Hasta donde llegan el halo y el anillo desde el centro; el círculo baja lo que sobresalen para no subir por encima de los chips ni de la zona del mapa */
+    --fold-reach: 18px;
+    position: absolute;
+    z-index: 10;
+    top: calc(-1 * var(--fold-bar-gap));
+    left: var(--fold-bar-left);
+    align-content: start;
+    padding-top: calc(var(--fold-reach) - var(--fold-visible) / 2);
+  }
+
+  @media (min-width: 900px) {
+    .fold-button[data-piece="bar"] {
+      --fold-bar-gap: 10px;
+      --fold-bar-left: 400px;
+    }
+  }
+
+  .fold-button[data-piece="bar"][aria-expanded="false"] {
+    top: 0;
+  }
+
+  /* La zona de 44 px va centrada en x y sobre el borde superior del panel (la mitad por encima de su altura); plegado, pegada al borde inferior */
+  .fold-button[data-piece="panel"] {
+    position: absolute;
+    z-index: 11;
+    left: calc(50% - var(--fold-hit) / 2);
+    bottom: calc(var(--panel-height) - var(--fold-hit) / 2);
+  }
+
+  .fold-button[data-piece="panel"][aria-expanded="false"] {
+    bottom: 0;
+  }
+
+  /* Desde 900 px, sobre el borde derecho de la columna de 400 px y a media altura; el bottom: auto es porque la regla plegada de arriba, más específica, fija bottom: 0 */
+  @media (min-width: 900px) {
+    .fold-button[data-piece="panel"] {
+      top: calc(50% - var(--fold-hit) / 2);
+      left: calc(400px - var(--fold-hit) / 2);
+      bottom: auto;
+    }
+
+    .fold-button[data-piece="panel"][aria-expanded="false"] {
+      left: 0;
+      bottom: auto;
+    }
+  }
+
+  /* El anillo va en el círculo visible, no en la zona de 44 px, que en la barra no va centrada en él; el !important es porque la regla global no va en capa */
+  .fold-button:focus-visible {
+    outline: none !important;
+  }
+
+  .fold-button:focus-visible .fold-circle {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}

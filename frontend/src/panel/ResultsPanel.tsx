@@ -7,6 +7,7 @@ import { statusText } from "./header";
 
 type ResultsPanelProps = {
   view: ViewState;
+  folded: boolean;
   onRetry: () => void;
   onReset: () => void;
   onClearFilters: () => void;
@@ -14,7 +15,12 @@ type ResultsPanelProps = {
 
 const BUTTON = "btn btn-primary mt-3";
 
-type PanelActionProps = ResultsPanelProps & { afterAction: () => void };
+// Plegado queda solo para lectores: la región de estado sigue anunciando y no se pinta nada
+const FOLDED_CLASSES = "sr-only";
+const OPEN_CLASSES =
+  "glass absolute inset-x-0 bottom-0 z-10 flex h-(--panel-height) flex-col rounded-t-surface min-[900px]:inset-y-0 min-[900px]:right-auto min-[900px]:h-auto min-[900px]:w-[400px] min-[900px]:rounded-t-none min-[900px]:rounded-r-surface";
+
+type PanelActionProps = Omit<ResultsPanelProps, "folded"> & { afterAction: () => void };
 
 function PanelAction({ view, onRetry, onReset, onClearFilters, afterAction }: PanelActionProps) {
   const run = (action: () => void) => () => {
@@ -46,7 +52,7 @@ function PanelAction({ view, onRetry, onReset, onClearFilters, afterAction }: Pa
   );
 }
 
-export function ResultsPanel({ view, onRetry, onReset, onClearFilters }: ResultsPanelProps) {
+export function ResultsPanel({ view, folded, onRetry, onReset, onClearFilters }: ResultsPanelProps) {
   const status = statusText(view);
   const headerRef = useRef<HTMLDivElement>(null);
   // El botón pulsado desaparece al cambiar el estado: el foco pasa antes a la cabecera, que no se anuncia por enfocarla
@@ -57,7 +63,8 @@ export function ResultsPanel({ view, onRetry, onReset, onClearFilters }: Results
     <aside
       aria-label={es.panel.label}
       data-results-panel=""
-      className="glass absolute inset-x-0 bottom-0 z-10 flex h-(--panel-height) flex-col rounded-t-surface min-[900px]:inset-y-0 min-[900px]:right-auto min-[900px]:h-auto min-[900px]:w-[400px] min-[900px]:rounded-t-none min-[900px]:rounded-r-surface"
+      data-folded={folded ? "" : undefined}
+      className={folded ? FOLDED_CLASSES : OPEN_CLASSES}
     >
       <div className="shrink-0 px-4 py-3">
         <div ref={headerRef} tabIndex={-1}>
@@ -65,16 +72,18 @@ export function ResultsPanel({ view, onRetry, onReset, onClearFilters }: Results
           <div role="status" aria-live="polite">
             {status && <h2 className="text-lg leading-snug font-semibold">{status}</h2>}
           </div>
-          <PanelAction
-            view={view}
-            onRetry={onRetry}
-            onReset={onReset}
-            onClearFilters={onClearFilters}
-            afterAction={focusHeader}
-          />
+          {!folded && (
+            <PanelAction
+              view={view}
+              onRetry={onRetry}
+              onReset={onReset}
+              onClearFilters={onClearFilters}
+              afterAction={focusHeader}
+            />
+          )}
         </div>
       </div>
-      {view.kind === "results" && (
+      {!folded && view.kind === "results" && (
         <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-ink/10 px-4">
           {view.cards.map((asset) => (
             <AssetCard key={asset.public_id} asset={asset} />

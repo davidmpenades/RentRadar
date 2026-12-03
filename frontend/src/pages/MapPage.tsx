@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { fetchPublicAssets } from "../api/publicAssets";
 import { es } from "../i18n/es";
@@ -20,20 +20,52 @@ import {
   type AppliedFilters,
   type FilterState,
 } from "../search/filters";
+import {
+  coversMapControls,
+  foldReducer,
+  measuresFrom,
+  shouldFocusPanelButton,
+  shouldResetFolds,
+  type FoldState,
+} from "../state/foldState";
+import { barView } from "../state/foldView";
 import { INITIAL_REQUEST, requestCircles, startLoading, viewState, type RequestState } from "../state/viewState";
+import { FoldButton } from "../ui/FoldButton";
+import { useWideLayout } from "../ui/useWideLayout";
+
+const INITIAL_FOLD: FoldState = { barFolded: false, panelFolded: false, covered: false };
+
+// Las lecturas con las que arrancan los círculos y con las que se reinician tras un fallo del estilo
+function readCovers(zone: HTMLElement): boolean {
+  return coversMapControls(
+    measuresFrom({
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      rootFontSize: getComputedStyle(document.documentElement).fontSize,
+      zoneHeight: zone.clientHeight,
+    }),
+  );
+}
 
 export function MapPage() {
   const [request, setRequest] = useState<RequestState>(INITIAL_REQUEST);
   const [styleFailed, setStyleFailed] = useState(false);
+  // Si el foco estaba en un círculo cuando falló el estilo: «Reintentar» lo recibe al montarse
+  const [focusRetry, setFocusRetry] = useState(false);
+  const styleWasFailed = useRef(false);
   const [atInitial, setAtInitial] = useState(true);
   const [resetSignal, setResetSignal] = useState(0);
   const [filters, setFilters] = useState<FilterState>(clearFilters);
+  const [fold, dispatchFold] = useReducer(foldReducer, INITIAL_FOLD);
   // Los filtros de la petición lanzada: el panel los usa para decir «con estos filtros» solo de lo pedido con ellos
   const [requestedFilters, setRequestedFilters] = useState<AppliedFilters>(NO_FILTERS);
   const boundsRef = useRef<VisibleBounds | null>(null);
   // Lo que lee run: el estado llega tarde a una petición lanzada en el mismo evento
   const filtersRef = useRef<AppliedFilters>(NO_FILTERS);
   const schedulerRef = useRef<ReturnType<typeof createRequestScheduler<number>> | null>(null);
+  const zoneRef = useRef<HTMLDivElement>(null);
+  // Lo que lee el observador del tamaño de la zona: el estado de plegado de la última pintura
+  const foldRef = useRef(fold);
 
   const view = viewState({
     styleFailed,
@@ -41,6 +73,39 @@ export function MapPage() {
     atInitialView: atInitial,
     filtersActive: filtersQuery(requestedFilters) !== "",
   });
+  const bar = barView(fold, filters, styleFailed);
+  const layout = useWideLayout();
+  useLayoutEffect(() => {
+    foldRef.current = fold;
+  });
+
+  // Antes de pintar, para que a 667 × 375 el panel no se vea desplegado ni un instante; después, con cada cambio de tamaño de la zona (ventana o barra)
+  useLayoutEffect(() => {
+    const zone = zoneRef.current;
+    if (!zone) return;
+    dispatchFold({ type: "start", covers: readCovers(zone) });
+    const observer = new ResizeObserver(() => {
+      const nowCovers = readCovers(zone);
+      const panel = zone.querySelector("[data-results-panel]");
+      // El foco pasa al círculo antes de que el panel se pliegue, o caería en body
+      if (shouldFocusPanelButton(foldRef.current, nowCovers, panel?.contains(document.activeElement) ?? false)) {
+        zone.querySelector<HTMLElement>('.fold-button[data-piece="panel"]')?.focus();
+      }
+      dispatchFold({ type: "zoneResized", covers: nowCovers });
+    });
+    observer.observe(zone);
+    return () => observer.disconnect();
+  }, []);
+
+  // Tras el commit del reintento la barra ya está montada: la zona se lee con ella, no con la altura que tenía durante el fallo
+  useLayoutEffect(() => {
+    const zone = zoneRef.current;
+    if (zone && shouldResetFolds(styleWasFailed.current, styleFailed)) {
+      dispatchFold({ type: "reset", covers: readCovers(zone) });
+    }
+    styleWasFailed.current = styleFailed;
+  }, [styleFailed]);
+
   const circles = useMemo(() => circlesToFeatureCollection(requestCircles(request)), [request]);
 
   useEffect(() => {
@@ -87,7 +152,11 @@ export function MapPage() {
     schedulerRef.current?.schedule();
   }, []);
 
-  const handleStyleFailed = useCallback(() => setStyleFailed(true), []);
+  const handleStyleFailed = useCallback(() => {
+    // Los círculos siguen montados hasta que se pinte el fallo: es la última vez que se sabe dónde estaba el foco
+    setFocusRetry(document.activeElement?.closest(".fold-button") != null);
+    setStyleFailed(true);
+  }, []);
 
   const handleStyleRetry = useCallback(() => {
     setStyleFailed(false);
@@ -113,7 +182,7 @@ export function MapPage() {
   return (
     <main className="flex h-full flex-col overflow-hidden">
       <h1 className="sr-only">{es.map.heading}</h1>
-      {!styleFailed && (
+      {bar.barMounted && (
         <FilterBar
           filters={filters}
           onToggleCategory={(slug) => changeFilters(toggleCategory(filters, slug), "now")}
@@ -123,10 +192,19 @@ export function MapPage() {
           onClearAll={() => changeFilters(clearFilters(), "now")}
         />
       )}
-      <div className="relative min-h-0 flex-1">
+      <div ref={zoneRef} className="relative min-h-0 flex-1">
+        {bar.buttonMounted && (
+          <FoldButton
+            piece="bar"
+            folded={fold.barFolded}
+            filtersApplied={bar.filtersApplied}
+            onToggle={() => dispatchFold({ type: "toggleBar" })}
+          />
+        )}
         <MapView
           circles={circles}
           styleFailed={styleFailed}
+          focusRetry={focusRetry}
           resetSignal={resetSignal}
           onStyleFailed={handleStyleFailed}
           onStyleRetry={handleStyleRetry}
@@ -134,8 +212,18 @@ export function MapPage() {
           onMoveStart={handleMoveStart}
           onMoveEnd={handleMoveEnd}
         />
+        {!styleFailed && (
+          <FoldButton
+            piece="panel"
+            folded={fold.panelFolded}
+            layout={layout}
+            filtersApplied={false}
+            onToggle={() => dispatchFold({ type: "togglePanel" })}
+          />
+        )}
         <ResultsPanel
           view={view}
+          folded={fold.panelFolded}
           onRetry={handleRetry}
           onReset={handleReset}
           onClearFilters={() => changeFilters(clearFilters(), "now")}

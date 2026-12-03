@@ -31,7 +31,9 @@ Marketplace de alquiler de bienes (productos y espacios) entre particulares o pr
 - Al terminar, resume qué ha cambiado y qué decisiones debo revisar.
 - Cada spec es vertical y pequeña: entrega una funcionalidad completa, de la BD a la pantalla, y su criterio de finalización incluye comprobarla en el navegador. Si la spec no tiene pantalla, se comprueba con una petición real de punta a punta.
 - Tope de unos 10 a 15 RF por spec; si salen más, se parte en dos funcionalidades.
-- Las pruebas de mecanismo y las mediciones se reservan para lo que toca privacidad o seguridad; en lo demás bastan los tests y la comprobación en el navegador.
+- Tests solo donde un fallo no se ve en el navegador: lógica pura, reductores y estado, permisos, privacidad y contratos de la API. La interfaz (CSS, posiciones, tamaños, contraste, foco) se comprueba en el navegador con capturas; solo un número copiado de otro fichero se vigila con un test que lee su origen.
+- Un test que pasa sin implementar se demuestra con una mutación.
+- Validación de cada spec: navegador a 375 × 667 y 1280 × 800 (más los anchos que pida la spec), consola y capturas; contraste solo si la spec trae colores nuevos o pone algo sobre el mapa.
 
 ## Límites
 - ✅ Siempre: `git log --oneline -3` después de cada commit; actualizar MEMORY.md al cerrar una fase o una spec (el progreso por tarea vive en tasks.md).
