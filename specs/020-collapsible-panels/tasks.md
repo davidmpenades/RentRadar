@@ -1,7 +1,7 @@
 # Tareas 020 — Paneles plegables
 Spec: specs/020-collapsible-panels/spec.md · Plan: specs/020-collapsible-panels/plan.md
 
-Orden de cada tarea con código (T1 a T7):
+Orden de cada tarea con código (T1 a T7 y T9):
 1. Se escriben solo los tests y se ejecutan.
 2. Se devuelve el rojo: cada test que falla, con la razón por la que falla, y la lista de los tests que pasan sin implementar, con el motivo de cada uno, demostrado con una mutación (sobre copias, con sha256 antes y después, sin tocar ficheros versionados).
 3. PARA hasta el OK expreso del responsable. No se implementa nada antes.
@@ -59,13 +59,12 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
   - Commit: `docs(spec-020): record the validation`
   - Hecho cuando: cada RF tiene su prueba o su verificación registrada con su resultado, y el veredicto está escrito; lo que no se cumple (y por qué) queda dicho sin matizar.
 
-- [ ] **T9. Spec implementada.** —
-  - Empieza solo cuando `/sdd-validate` ha pasado sin bloqueantes sobre `validation.md` y el responsable lo ha aprobado.
-  - Qué: `specs/020-collapsible-panels/spec.md`: «Estado: implementada».
-  - Commit: `docs(spec-020): mark as implemented`
-  - Hecho cuando: el veredicto de T8 es afirmativo, `/sdd-validate` no tiene bloqueantes y la validación está aprobada.
+- [ ] **T9. Contorno de dos tonos (D-14).** RF-1, RF-2, RF-4
+  - Qué: `frontend/src/styles/fold.test.ts` y `frontend/src/styles/fold.css`. Primero el test, con el CSS leído como texto igual que los actuales: el halo blanco de 2 px alrededor del círculo y el anillo de foco pegado a él, sin que ninguno pase del radio 18 px. Si el rojo es el esperado y cada test que pasa sin implementar cae con una mutación, se sigue sin esperar el OK; si no, se para. La implementación toca solo `fold.css`.
+  - Commit: `fix(map): add a white halo to the fold buttons and their focus ring`
+  - Hecho cuando: vitest (suite entera), `npm run build` y `npx eslint` de lo tocado, en verde; en el navegador, con el método de «Borde y anillo contra el mapa real» de la validación (corona de 14,5 a 20 px, las 12 combinaciones, con y sin bienes, movimiento reducido emulado): borde o halo de 3:1 como mínimo en cada píxel; con foco, anillo contra halo de 3:1 como mínimo; distancia del radio 18 px al borde inferior de los chips medida en los cinco anchos, sin solape (si se solapa, se para); una captura de cada combinación, fuera del repositorio.
 
-- [ ] **T10. Memoria del proyecto.** —
-  - Qué: `MEMORY.md`: la 020 pasa a cerrada, la hoja de ruta sigue con la 012 y se anotan los aprendizajes de la spec (máximo unas 50 líneas).
-  - Commit: `docs: record spec 020 in the project memory`
-  - Hecho cuando: `MEMORY.md` refleja el estado, sin datos sensibles y dentro del límite de líneas.
+- [ ] **T10. Cierre.** —
+  - Empieza solo cuando la T9 está hecha, `/sdd-validate` ha pasado sin bloqueantes sobre `validation.md` y el responsable lo ha aprobado.
+  - Qué: dos commits, uno por fichero. `specs/020-collapsible-panels/spec.md`: «Estado: implementada» (`docs(spec-020): mark as implemented`). `MEMORY.md`: la 020 pasa a cerrada, la hoja de ruta sigue con la 012 y se anotan los aprendizajes de la spec, máximo unas 50 líneas (`docs: record spec 020 in the project memory`).
+  - Hecho cuando: el veredicto de la validación es afirmativo y está aprobado, la spec dice «implementada» y `MEMORY.md` refleja el estado, sin datos sensibles y dentro del límite de líneas.
