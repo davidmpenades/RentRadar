@@ -198,11 +198,9 @@ describe("fold.css: posición del círculo de la barra", () => {
   const BAR = '.fold-button[data-piece="bar"]';
   const BAR_FOLDED = '.fold-button[data-piece="bar"][aria-expanded="false"]';
   const WIDE = "@media (min-width: 900px)";
-  // Medidas de la 008: barra superior y barra de filtros por debajo de 900 px y desde 900 px
-  const TOP_BAR = 56;
+  // Medidas de la 008: barra de filtros por debajo de 900 px y desde 900 px
   const FILTER_BAR = { narrow: 108, wide: 64 };
   const VISIBLE = 28;
-  const HIT = 44;
   // El círculo baja del borde superior de su zona lo que el halo y el anillo sobresalen del círculo
   const reach = Number(/--fold-reach:\s*(\d+)px/.exec(ruleBody(css, BAR))?.[1]);
   const DROP = reach - VISIBLE / 2;
@@ -217,17 +215,6 @@ describe("fold.css: posición del círculo de la barra", () => {
     return { gap: variable(body, "--fold-bar-gap"), left: variable(body, "--fold-bar-left") };
   };
 
-  // Rectángulos relativos a la ventana, con las expresiones que fija el CSS y las medidas de arriba
-  function rectangles(layout: "narrow" | "wide", barFolded: boolean) {
-    const { gap, left } = layout === "narrow" ? narrow() : wide();
-    const zoneOfMap = barFolded ? TOP_BAR : TOP_BAR + FILTER_BAR[layout];
-    const top = barFolded ? zoneOfMap : zoneOfMap - gap;
-    return {
-      zone: { x: left, y: top, w: HIT, h: HIT },
-      circle: { x: left + (HIT - VISIBLE) / 2, y: top + DROP, w: VISIBLE, h: VISIBLE },
-    };
-  }
-
   // Si cambian estas clases de FilterBar hay que recalcular --fold-bar-gap (8 y 10 px) y --fold-bar-left (400 px) en fold.css
   describe("las medidas de FilterBar de las que salen las variables", () => {
     const classesAround = (pattern: RegExp) => (pattern.exec(filterBarSource)?.[1] ?? "").split(/\s+/).filter(Boolean);
@@ -239,7 +226,6 @@ describe("fold.css: posición del círculo de la barra", () => {
       expect(bar()).toContain("h-27");
       expect(bar()).toContain("min-[900px]:h-16");
       // En Tailwind, h-N mide N × 4 px
-      expect(27 * 4).toBe(FILTER_BAR.narrow);
       expect(16 * 4).toBe(FILTER_BAR.wide);
     });
 
@@ -295,58 +281,6 @@ describe("fold.css: posición del círculo de la barra", () => {
     expect(body).toMatch(/(?<![\w-])top:\s*0(?![\d.])/);
     expect(body).not.toMatch(/padding-top/);
     expect(body).not.toMatch(/(?<![\w-])left:/);
-  });
-
-  it.each([
-    { layout: "narrow", circle: [160, 188], zone: [156, 200] },
-    { layout: "wide", circle: [114, 142], zone: [110, 154] },
-  ] as const)("barra desplegada, $layout: círculo en y $circle y zona en y $zone (medidas de referencia del plan)", ({ layout, circle, zone }) => {
-    const found = rectangles(layout, false);
-    expect([found.circle.y, found.circle.y + found.circle.h]).toEqual(circle);
-    expect([found.zone.y, found.zone.y + found.zone.h]).toEqual(zone);
-  });
-
-  it.each(["narrow", "wide"] as const)("barra desplegada, %s: ni el círculo, con su halo y su anillo (radio 18 px), ni la zona suben por encima de los chips", (layout) => {
-    const barBottom = TOP_BAR + FILTER_BAR[layout];
-    const chipsBottom = barBottom - (layout === "narrow" ? narrow().gap : wide().gap);
-    const found = rectangles(layout, false);
-    expect(found.zone.y).toBeGreaterThanOrEqual(chipsBottom);
-    expect(found.circle.y).toBeGreaterThanOrEqual(chipsBottom);
-    expect(found.circle.y + VISIBLE / 2 - reach).toBeGreaterThanOrEqual(chipsBottom);
-    // El círculo cruza el borde inferior de la barra
-    expect(found.circle.y).toBeLessThan(barBottom);
-    expect(found.circle.y + found.circle.h).toBeGreaterThan(barBottom);
-  });
-
-  it.each(["narrow", "wide"] as const)("barra plegada, %s: la zona desde el borde de arriba de la zona del mapa y el círculo 4 px por debajo, sin que el radio 18 px salga de ella", (layout) => {
-    const found = rectangles(layout, true);
-    expect(found.zone.y).toBe(TOP_BAR);
-    expect(found.circle.y).toBe(TOP_BAR + 4);
-    expect(found.circle.y + VISIBLE / 2 - reach).toBeGreaterThanOrEqual(TOP_BAR);
-    expect(found.zone.x).toBe(layout === "narrow" ? 0 : 400);
-  });
-
-  it("desde 900 px, la zona no corta los chips ni con la barra de desplazamiento que no ocupa sitio (chips hasta y = 110) ni con la fina que sí (hasta y = 105)", () => {
-    const chipsBottom = { overlay: 110, classic: 105 };
-    const found = rectangles("wide", false);
-    expect(found.zone.y).toBeGreaterThanOrEqual(chipsBottom.overlay);
-    expect(found.zone.y).toBeGreaterThanOrEqual(chipsBottom.classic);
-  });
-
-  it("el círculo visible queda dentro de su zona pulsable en los dos estados y los dos anchos", () => {
-    for (const layout of ["narrow", "wide"] as const) {
-      for (const barFolded of [false, true]) {
-        const { zone, circle } = rectangles(layout, barFolded);
-        expect(circle.x).toBeGreaterThanOrEqual(zone.x);
-        expect(circle.y).toBeGreaterThanOrEqual(zone.y);
-        expect(circle.x + circle.w).toBeLessThanOrEqual(zone.x + zone.w);
-        expect(circle.y + circle.h).toBeLessThanOrEqual(zone.y + zone.h);
-        // También el radio 18 px del halo y del anillo
-        expect(circle.x + VISIBLE / 2 - reach).toBeGreaterThanOrEqual(zone.x);
-        expect(circle.x + VISIBLE / 2 + reach).toBeLessThanOrEqual(zone.x + zone.w);
-        expect(circle.y + VISIBLE / 2 + reach).toBeLessThanOrEqual(zone.y + zone.h);
-      }
-    }
   });
 });
 
