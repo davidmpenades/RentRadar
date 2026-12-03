@@ -22,8 +22,7 @@ export function useFreeZoneTop(zoneRef: RefObject<HTMLElement | null>) {
     };
 
     const resizeObserver = new ResizeObserver(publish);
-    // Los controles nacen y mueren con el mapa; mientras sea el mismo elemento, su tamaño lo sigue el ResizeObserver.
-    // Plegar la barra de filtros los mueve sin cambiar su tamaño, así que se observa también el contenedor del mapa, que sí cambia
+    // Los controles nacen y mueren con el mapa; se observa también su contenedor, porque plegar la barra los mueve sin cambiar su tamaño
     const findControls = () => {
       const found = zone.querySelector(MAP_CONTROLS);
       if (found === controls) return;
