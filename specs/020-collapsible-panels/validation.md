@@ -1,7 +1,7 @@
 # Validación — 020-collapsible-panels
 Rama: `feature/020-collapsible-panels` (último commit al empezar, `dbf5c06`) · Entorno: frontend en el host (Vite de desarrollo, puerto 5173), Chrome DevTools MCP con `emulate` solo de viewport (sin móvil ni táctil) y stack de Docker Compose con `backend` y `db` arriba (API pública y de sesión).
 
-Fecha: 2026-12-03 · T1 a T7 hechas. Esta validación cierra la T8: cada RF contra su criterio y su «Prueba», a 375 × 667, 667 × 375, 1280 × 800, 899 × 800 y 900 × 800. Revisada tras la vuelta 1 de `/sdd-validate`: contraste del borde y del anillo contra el mapa real, zona del aviso a 375 y 667 px y consola en los cinco anchos.
+Fecha: 2026-12-03 · T1 a T7 hechas. Esta validación cierra la T8: cada RF contra su criterio y su «Prueba», a 375 × 667, 667 × 375, 1280 × 800, 899 × 800 y 900 × 800. Revisada tras la vuelta 1 de `/sdd-validate`: contraste del borde y del anillo contra el mapa real, zona del aviso a 375 y 667 px y consola en los cinco anchos. Y tras la vuelta 2: recuento de combinaciones del aviso y teclado a 667 × 375 con el círculo de la barra cubierto.
 
 Veredictos: **cumple**, **con límite** (fallo conocido frente al texto del RF, descrito en «Límites registrados») y **sin probar** (se cumple con lo medido, pero una parte del criterio no se pudo medir; la nota dice cuál).
 
@@ -21,7 +21,7 @@ Veredictos: **cumple**, **con límite** (fallo conocido frente al texto del RF, 
 - **Cálculos** de contraste con la fórmula de WCAG 2.x sobre los colores calculados por el navegador.
 
 ## Medidas por ancho
-Resumen de las cuatro combinaciones por ancho. En todas: círculo visible de 28 × 28 px y zona pulsable de 44 × 44 px, zona pulsable entera dentro de la pantalla, 0 cortes de la zona o del círculo de la barra con ningún chip, ni con la atribución, ni con el zoom, ni con la zona del círculo del panel, ni del círculo del panel con ningún control; lienzo y contenedor del mapa con la misma medida (diferencia 0 px en ancho y alto) y extensión de los controles de 118 px desde el borde superior de la zona (zoom hasta 118 px, atribución hasta 20 px). Desbordamiento horizontal: ninguno (`scrollWidth` igual a `clientWidth`).
+Resumen de las cuatro combinaciones por ancho. En todas: círculo visible de 28 × 28 px y zona pulsable de 44 × 44 px, zona pulsable entera dentro de la pantalla, 0 cortes (salvo el panel desplegado a mano a 667 × 375 que cubre el círculo de la barra, ver «Límites registrados») de la zona o del círculo de la barra con ningún chip, ni con la atribución, ni con el zoom, ni con la zona del círculo del panel, ni del círculo del panel con ningún control; lienzo y contenedor del mapa con la misma medida (diferencia 0 px en ancho y alto) y extensión de los controles de 118 px desde el borde superior de la zona (zoom hasta 118 px, atribución hasta 20 px). Desbordamiento horizontal: ninguno (`scrollWidth` igual a `clientWidth`).
 
 | Ancho | Arranque (barra / panel) | Zona del mapa, barra desplegada → plegada | Círculo y zona de la barra desplegada | Zona del círculo del panel |
 |---|---|---|---|---|
@@ -38,7 +38,7 @@ Resumen de las cuatro combinaciones por ancho. En todas: círculo visible de 28 
 - **Lienzo** igual al contenedor tras cada pulsación (p. ej. `375x611` y `375x503`; `canvas.width` y `canvas.height` coinciden).
 
 ## Contraste (3:1 en elementos gráficos)
-Criterio de la spec. RF-1: «el contraste del chevron con el relleno del círculo y el del borde del círculo con el peor fondo del mapa (016) es de al menos 3:1». RF-4: «el círculo tiene el anillo de foco de la 016, visible sobre el mapa y sobre el cristal», y «el anillo se mide en el navegador». RF-4 no da cifra; se aplica el 3:1 que la 016 pide al anillo (RF-15 de la 016: contra la página, el cristal y el blanco). Esa spec añade que el anillo «no se usa sobre el mapa sin superficie, donde la línea azul de los círculos lo anularía».
+Criterio de la spec. RF-1: «el contraste del chevron con el relleno del círculo y el del borde del círculo con el peor fondo del mapa (016) es de al menos 3:1». RF-4: «el círculo tiene el anillo de foco de la 016, visible sobre el mapa y sobre el cristal», y «el anillo se mide en el navegador». RF-4 no da cifra; se aplica el 3:1 que la 016 pide al anillo (RF-15 de la 016: contra la página, el cristal y el blanco), que es el del criterio 1.4.11 de WCAG 2.x (contraste de componentes de interfaz; el 2.4.7 solo exige que el foco sea visible). Esa spec añade que el anillo «no se usa sobre el mapa sin superficie, donde la línea azul de los círculos lo anularía».
 
 Colores calculados por el navegador: relleno `rgb(255, 255, 255)`; borde de 1 px y chevron `rgb(18, 63, 159)`; punto y anillo de foco `rgb(22, 71, 184)`; el punto con borde blanco de 2 px.
 
@@ -51,7 +51,7 @@ Colores calculados por el navegador: relleno `rgb(255, 255, 255)`; borde de 1 px
 ### Borde y anillo contra el mapa real
 - **Cómo se obtienen los colores:** captura de la página a 1× con `take_screenshot`, con la animación terminada y el movimiento reducido emulado (para que cada estado esté asentado); centro de cada círculo con `getBoundingClientRect` sobre `.fold-circle`; lectura de los píxeles con Python (Pillow) en la corona de 14,5 a 20 px de radio alrededor del centro, que es justo fuera del borde y donde se dibuja el anillo (de 16 a 18 px). Contraste de WCAG 2.x del borde y del anillo contra cada color de la corona.
 - **Qué se cuenta:** en la barra no se cuentan los píxeles por encima del círculo (chips y cabecera, que son interfaz). Cada caso se mide dos veces: con los bienes tal como salen en el mapa y con un texto sin resultados («zzzzzz», sin círculos de datos: solo el estilo). Con la barra plegada y filtros, el punto entra en la corona, así que para esa pieza solo vale la medida con los bienes (sin filtros, sin punto).
-- **Anillo comprobado por píxeles:** con el círculo del panel enfocado con el teclado a 1280 × 800, los píxeles con el color del anillo caen a 17 px del centro (104 píxeles a 17 px y 8 a 18 px); el `outline` calculado es de 2 px sólido `rgb(22, 71, 184)` con desfase de −6 px.
+- **Anillo comprobado por píxeles (la visibilidad, no el 3:1 de 1.4.11, que está en la tabla de abajo):** con el círculo del panel enfocado con el teclado a 1280 × 800, los píxeles con el color del anillo caen a 17 px del centro (104 píxeles a 17 px y 8 a 18 px); el `outline` calculado es de 2 px sólido `rgb(22, 71, 184)` con desfase de −6 px.
 
 Mínimo contraste del borde / del anillo en la corona, y porcentaje de píxeles por debajo de 3:1 (borde / anillo):
 
@@ -63,14 +63,14 @@ Mínimo contraste del borde / del anillo en la corona, y porcentaje de píxeles 
 | 375 × 667 | panel plegado | 3,42 / 2,91 (0 % / 0,2 %, 1 píxel) | igual |
 | 667 × 375 | barra desplegada | 6,90 / 5,87 (0 % / 0 %) | igual |
 | 667 × 375 | barra plegada | no medible (punto) | 5,44 / 4,63 (0 % / 0 %) |
-| 667 × 375 | panel plegado | 3,52 / ≈3,00 (0 % / 0,2 %, 1 píxel) | **1,16 / 1,00 (12,5 % / 15,5 %)** |
+| 667 × 375 | panel plegado | 3,52 / ≈3,00 (0 % / 0,2 %, 1 píxel; el ≈3,00 se cuenta por debajo de 3:1) | **1,16 / 1,00 (12,5 % / 15,5 %)** |
 | 667 × 375 | panel desplegado | **1,47 / 1,25 (4,8 % / 6,3 %)** | **1,13 / 1,00 (11,0 % / 12,7 %)** |
 | 1280 × 800 | barra desplegada | **1,26 / 1,07 (16,1 % / 17,7 %)** | igual |
 | 1280 × 800 | barra plegada | no medible (punto) | 7,33 / 6,24 (0 % / 0 %) |
 | 1280 × 800 | panel desplegado | **1,01 / 1,03 (4,9 % / 5,8 %)** | igual |
 | 1280 × 800 | panel plegado | 6,33 / 5,39 (0 % / 0 %) | igual |
 
-- **Qué hay en los píxeles por debajo de 3:1** (recortes revisados a 1280 con la barra y el panel desplegados y a 667 con el panel desplegado): etiquetas oscuras del estilo (texto en cursiva y un trazo gris, p. ej. `rgb(84, 85, 89)` y `rgb(69, 71, 77)`), texto del panel (`rgb(94, 95, 96)`) y, con los bienes, los círculos de datos del mapa, en un azul casi igual que el del borde y el del anillo (`rgb(23, 68, 170)`, `rgb(22, 71, 183)`). Los píxeles sueltos del anillo (de 2,91 a ≈3,00) son un azul grisáceo claro, `rgb(136–140, 157–159, 195–197)`.
+- **Qué hay en los píxeles por debajo de 3:1** (recortes revisados a 1280 con la barra y el panel desplegados y a 667 con el panel desplegado): etiquetas oscuras del estilo (texto en cursiva y un trazo gris, p. ej. `rgb(84, 85, 89)` y `rgb(69, 71, 77)`), texto del panel (`rgb(94, 95, 96)`) y, con los bienes, los círculos de datos del mapa, en un azul casi igual que el del borde y el del anillo (`rgb(23, 68, 170)`, `rgb(22, 71, 183)`). Los píxeles sueltos del anillo (de 2,91 a ≈3,00, todos contados por debajo de 3:1) son un azul grisáceo claro, `rgb(136–140, 157–159, 195–197)`.
 - **Resultado según la regla de la validación** (ningún fondo por debajo de 3:1, cumple; alguno, con límite): sin ningún fondo por debajo en 6 de las 12 combinaciones (las dos barras a 375 y 667 en sus dos estados, la barra plegada y el panel plegado a 1280) y con algún fondo por debajo en las otras 6 (el borde en 5 de ellas; el anillo en las 6). **RF-1 y RF-2 (borde) y RF-4 (anillo): con límite.**
 - **Referencia anterior** (fondos de la 016, no medidos sobre el mapa): borde contra `#F2F3F0`, `#E6E9E5`, `#C2C8CA`, `#EAEAE5`, `#E0E0E0`, `#D5D5D5`, `#FFFFFF` y `#B2B2B2`, de 4,43 a 9,39; contra el negro puro 2,24; contra las etiquetas `#666666` y `#495E91`, 1,63 y 1,47; relleno blanco contra esos tres fondos oscuros, 21,00, 5,74 y 6,38.
 
@@ -99,6 +99,7 @@ Recorrido con Tab real desde el inicio del documento, a 375 × 667 y 1280 × 800
 
 - Con la barra plegada, el orden es «Registrarse» → «Filtros» → mapa (Mayús+Tab y Tab reales, a los dos anchos).
 - **Intro y Espacio** sobre cada círculo, con cada pieza desplegada y plegada: pliegan y despliegan, y el foco sigue en el mismo círculo (`document.activeElement` es el botón, nunca `body`).
+- **667 × 375, panel desplegado a mano y barra desplegada (círculo de la barra cubierto por el panel):** siete Mayús+Tab reales desde «Resultados» (las seis paradas del mapa del orden de Tab y el círculo; solo se comprobó dónde caía la última) llegan a «Filtros»; un Mayús+Tab más y un Tab real vuelven a «Filtros». Con el foco ahí: rectángulo x 0–44, y 156–200 (dentro del panel, x 0–667 e y 135–375; el centro del círculo cae bajo un elemento del panel), `outline` de 2 px sólido y `:focus-visible` verdadero. Intro y Espacio reales sobre ese círculo cubierto: `aria-expanded` pasa de `true` a `false` (la barra se desmonta) y vuelve a `true` (la barra reaparece), con cada una de las dos teclas y el foco siempre en «Filtros», nunca en `body`; «Resultados» sigue en `true` (el panel ya tapaba un control, así que plegar la barra no lo pliega: RF-13). Consola sin errores. No se midió si el anillo se ve a través del panel: el botón enfocado está dentro del rectángulo del panel, que lo cubre.
 - **Anillo de foco:** en los círculos, `outline` de 2 px sólido `rgb(22, 71, 184)` con desfase de −6 px (el anillo queda a 2 px del círculo de 28 px); en los chips, 2 px con desfase −5 px; en el mapa y sus controles, 3 px `rgb(20, 24, 31)` con desfase 2 px (el de la 006).
 
 ## Aviso real de salida (RF-14)
@@ -121,7 +122,7 @@ Con sesión iniciada (`t20-a@example.com`), solo el `POST` de salida rechazado, 
 
 - **Zona del aviso** (`.notice-zone`): su borde superior es el borde inferior de los controles más 8 px. A 1280 px: y 246 con los controles hasta 238 (barra desplegada) y y 182 con los controles hasta 174 (barra plegada). A 375 × 667 y 667 × 375, con `data-open` puesto a mano en la tarjeta (sin sesión, como en la T6) y en las cuatro combinaciones de barra y panel: controles hasta 282 y zona desde 290 con la barra desplegada, controles hasta 174 y zona desde 182 con la plegada; la diferencia es de 8 px en las 8 combinaciones. En las combinaciones en que el aviso no cabe, su tarjeta empieza justo ahí (8 px).
 - **`--free-top`:** 190 px con la barra desplegada y 126 px con la plegada (el desplazamiento de los controles, 64 px), a 1280 px; 234 y 126 px a 375 y 667 px (108 px de diferencia, medidos en las cuatro combinaciones a cada ancho).
-- **Resultado:** ninguna medida muestra el aviso cortando un control del mapa; en las dos combinaciones en que la zona libre es menor que el aviso, cubre el panel y su círculo, como admite la spec (D-10).
+- **Resultado:** ninguna medida muestra el aviso cortando un control del mapa; en las cuatro combinaciones en que la zona libre es menor que el aviso, cubre el panel o la zona de su círculo, como admite la spec (D-10).
 - **Cierre:** el reintento de la salida con la red de vuelta retiró el aviso y cerró la sesión.
 
 ## Fallo del estilo (RF-15)
@@ -160,7 +161,7 @@ Medido en la T7 (commit `dbf5c06`), con un `initScript` que deja pendiente el `f
 | RNF rendimiento | cumple | Una petición por pulsación de la barra; ninguna por el panel. |
 
 ## Límites registrados
-- **RF-1, círculo de la barra cubierto por el panel (667 × 375 con el panel desplegado a mano):** el círculo de la barra tiene `z-index: 10` en `fold.css`, el mismo que el `aside` del panel, que va después en el DOM y lo cubre. Con la barra desplegada, el centro del círculo cae bajo el panel (`elementFromPoint` devuelve un elemento del panel), de modo que no se puede pulsar con ratón ni con el dedo, y el clic del MCP falla por no poder interactuar; con el teclado funciona (Tab e Intro). No se cambia el CSS en esta validación.
+- **RF-1, círculo de la barra cubierto por el panel (667 × 375 con el panel desplegado a mano):** el círculo de la barra tiene `z-index: 10` en `fold.css`, el mismo que el `aside` del panel y en el mismo contexto de apilamiento (deducido del resultado, no comprobado en el árbol de estilos), que va después en el DOM y lo cubre. Con la barra desplegada, el centro del círculo cae bajo el panel (`elementFromPoint` devuelve un elemento del panel), de modo que no se puede pulsar con ratón ni con el dedo, y el clic del MCP falla por no poder interactuar; con el teclado funciona (Tab, Intro y Espacio, medido a 667 × 375: ver «Teclado»), aunque el botón enfocado queda tapado por el panel. No se cambia el CSS en esta validación.
 - **RF-13, 667 × 375 con el panel desplegado a mano:** el panel de 240 px tapa el «−» del zoom; el panel solo se pliega al pasar de no tapar a tapar, no cuando ya tapaba porque el visitante lo desplegó.
 - **RF-1, RF-2 y RF-4, contraste del borde y del anillo con el mapa real:** con los colores reales alrededor de cada círculo (ver «Contraste»), alguno baja de 3:1 en 6 de las 12 combinaciones: etiquetas oscuras del estilo, texto del panel y, con los bienes en el mapa, los círculos de datos, que tienen casi el mismo azul que el borde y el anillo (1,0 a 1,2:1). La 016 ya decía que el anillo no se usa sobre el mapa sin superficie por esa línea azul. El círculo se sigue reconociendo por su relleno blanco, pero el borde y el anillo solos no llegan a 3:1 en esas combinaciones.
 - **RF-14, zona libre insuficiente (D-10):** el aviso cubre la zona pulsable del círculo del panel (667 × 375 con el panel plegado y la barra desplegada: aviso y 290–364, zona y 331–375) o el panel entero (375 × 667 con todo desplegado: aviso y 290–420, panel desde y 400,2) mientras está visible. Nunca cubre un control del mapa.
