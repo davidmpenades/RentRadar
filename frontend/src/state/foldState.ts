@@ -62,6 +62,11 @@ export function shouldFocusPanelButton(state: FoldState, covers: boolean, focusI
   return focusInsidePanel && !state.panelFolded && !state.covered && covers;
 }
 
+// Los círculos vuelven con el estado de un arranque nuevo cuando el reintento quita el fallo del estilo
+export function shouldResetFolds(styleWasFailed: boolean, styleFailed: boolean): boolean {
+  return styleWasFailed && !styleFailed;
+}
+
 function initialState(covers: boolean): FoldState {
   return { barFolded: false, panelFolded: covers, covered: covers };
 }

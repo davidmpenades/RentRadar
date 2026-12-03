@@ -33,6 +33,8 @@ const EMPTY_CIRCLES: CircleCollection = { type: "FeatureCollection", features: [
 type MapViewProps = {
   circles: CircleCollection;
   styleFailed: boolean;
+  // Con el fallo del estilo, «Reintentar» recibe el foco al montarse
+  focusRetry: boolean;
   // Cada cambio de este contador devuelve el mapa a la vista inicial
   resetSignal: number;
   onStyleFailed: () => void;
@@ -93,6 +95,7 @@ function createMap(container: HTMLElement, style: StyleSpecification, allowedOri
 export function MapView({
   circles,
   styleFailed,
+  focusRetry,
   resetSignal,
   onStyleFailed,
   onStyleRetry,
@@ -101,6 +104,7 @@ export function MapView({
   onMoveEnd,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
   const handledResetSignal = useRef(resetSignal);
   const [attempt, setAttempt] = useState(0);
   const [loadedMap, setLoadedMap] = useState<MapLibreMap | null>(null);
@@ -156,6 +160,10 @@ export function MapView({
     loadedMap.easeTo({ center: [INITIAL_CENTER.longitude, INITIAL_CENTER.latitude], zoom: INITIAL_ZOOM });
   }, [loadedMap, resetSignal]);
 
+  useEffect(() => {
+    if (styleFailed && focusRetry) retryRef.current?.focus();
+  }, [styleFailed, focusRetry]);
+
   function retry() {
     onStyleRetry();
     setAttempt((current) => current + 1);
@@ -165,7 +173,7 @@ export function MapView({
     return (
       <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-4 text-center">
         <p className="text-lg font-semibold">{es.map.styleError}</p>
-        <button type="button" onClick={retry} className="btn btn-primary">
+        <button ref={retryRef} type="button" onClick={retry} className="btn btn-primary">
           {es.map.retry}
         </button>
       </div>

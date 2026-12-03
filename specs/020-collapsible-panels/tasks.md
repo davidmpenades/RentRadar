@@ -49,7 +49,7 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
   - Commit: `feat(notice): anchor the notice to the fold buttons and map controls`
   - Hecho cuando: los tests fallan antes y pasan después; vitest, build y eslint en verde; en el navegador, con el aviso visible, a los tres anchos y en las cuatro combinaciones de barra y panel, el aviso no corta ningún control del mapa ni, con zona libre suficiente, ningún círculo; `--free-top` sigue a los controles al plegar la barra; la entrada y el registro siguen mostrando el aviso.
 
-- [ ] **T7. Fallo del estilo y reintento.** RF-15
+- [x] **T7. Fallo del estilo y reintento.** RF-15
   - Qué: `frontend/src/pages/MapPage.tsx` y `frontend/src/map/MapView.tsx`: con el estilo fallido no se montan círculos; si el foco estaba en uno, «Reintentar» lo recibe al montarse; tras el reintento con éxito, el reductor `reset` con las medidas nuevas. Primero el test del reinicio en `foldState.test.ts`.
   - Commit: `feat(map): reset the folds and focus retry after a style failure`
   - Hecho cuando: vitest, build y eslint en verde; en el navegador, con el estilo bloqueado, no hay círculos, el foco no cae en `body` y, tras un «Reintentar» con éxito, los círculos vuelven con el estado de un arranque nuevo aunque antes hubiera algo plegado.

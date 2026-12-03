@@ -8,6 +8,7 @@ import {
   measuresFrom,
   panelHeightFor,
   shouldFocusPanelButton,
+  shouldResetFolds,
   type PageReadings,
   type FoldAction,
   type FoldState,
@@ -376,6 +377,57 @@ describe("arranque con lo que lee la página", () => {
       { type: "zoneResized", covers: coversWhenRead(readings(899, 450, false)) },
     );
     expect(state).toEqual({ barFolded: false, panelFolded: true, covered: true });
+  });
+});
+
+describe("shouldResetFolds: cuándo vuelve el estado inicial tras un fallo del estilo", () => {
+  it("al mostrar la página, con el estilo sin fallar, no reinicia: ya arranca la página", () => {
+    expect(shouldResetFolds(false, false)).toBe(false);
+  });
+
+  it("cuando el estilo falla no reinicia: no hay círculos que devolver", () => {
+    expect(shouldResetFolds(false, true)).toBe(false);
+  });
+
+  it("mientras el estilo sigue fallido no reinicia", () => {
+    expect(shouldResetFolds(true, true)).toBe(false);
+  });
+
+  it("cuando el reintento quita el fallo reinicia", () => {
+    expect(shouldResetFolds(true, false)).toBe(true);
+  });
+});
+
+describe("reinicio tras el reintento del estilo", () => {
+  // Con el estilo fallido la barra no está montada y la zona del mapa mide más; al reintentar vuelve y se lee con ella
+  function failAndRetry(width: number, height: number, ...userActions: FoldAction[]): FoldState {
+    let state = foldReducer(OPEN, { type: "start", covers: coversWhenRead(readings(width, height)) });
+    state = run(state, ...userActions);
+    state = foldReducer(state, { type: "zoneResized", covers: coversWhenRead(readings(width, height, true)) });
+    return foldReducer(state, { type: "reset", covers: coversWhenRead(readings(width, height, false)) });
+  }
+  const bar: FoldAction = { type: "toggleBar" };
+  const panel: FoldAction = { type: "togglePanel" };
+
+  it.each([
+    { width: 375, height: 667, expected: { barFolded: false, panelFolded: false, covered: false } },
+    { width: 667, height: 375, expected: { barFolded: false, panelFolded: true, covered: true } },
+    { width: 1280, height: 800, expected: { barFolded: false, panelFolded: false, covered: false } },
+    { width: 899, height: 450, expected: { barFolded: false, panelFolded: true, covered: true } },
+  ])("a $width × $height, con la barra y el panel plegados antes del fallo, queda el estado de un arranque nuevo", ({ width, height, expected }) => {
+    const state = failAndRetry(width, height, bar, panel);
+    expect(state).toEqual(expected);
+    expect(state).toEqual(foldReducer(OPEN, { type: "start", covers: coversWhenRead(readings(width, height)) }));
+  });
+
+  it("a 667 × 375, con el panel desplegado a mano antes del fallo, vuelve plegado", () => {
+    expect(failAndRetry(667, 375, panel)).toEqual({ barFolded: false, panelFolded: true, covered: true });
+  });
+
+  it("a 899 × 450 las lecturas de la zona sin barra darían otro estado: el reinicio las toma con la barra de vuelta", () => {
+    expect(coversWhenRead(readings(899, 450, true))).toBe(false);
+    expect(coversWhenRead(readings(899, 450, false))).toBe(true);
+    expect(failAndRetry(899, 450).panelFolded).toBe(true);
   });
 });
 
