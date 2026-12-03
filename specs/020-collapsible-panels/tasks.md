@@ -54,7 +54,7 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
   - Commit: `feat(map): reset the folds and focus retry after a style failure`
   - Hecho cuando: vitest, build y eslint en verde; en el navegador, con el estilo bloqueado, no hay círculos, el foco no cae en `body` y, tras un «Reintentar» con éxito, los círculos vuelven con el estado de un arranque nuevo aunque antes hubiera algo plegado.
 
-- [ ] **T8. Validación en navegador.** RF-1 a RF-15
+- [x] **T8. Validación en navegador.** RF-1 a RF-15
   - Qué: `specs/020-collapsible-panels/validation.md` y, al terminar, `/sdd-validate` sobre él. Recorrido RF por RF con el MCP de Chrome DevTools a 375 × 667, 667 × 375, 1280 × 800, 899 y 900 px, con las medidas de círculos, controles del mapa, lienzo, peticiones y aviso, el contraste, el recorrido solo con teclado y su orden de Tab, el almacenamiento vacío, el movimiento reducido y la consola sin errores. Se registran también las medidas de los controles a cada ancho frente a los 118 px, el criterio nuevo de RF-1: con la barra plegada y desplegada, la zona pulsable no corta ningún chip, la atribución, el zoom ni la zona del círculo del panel, y el círculo visible no corta ningún chip, con las medidas de referencia de la spec. Veredicto: la spec se cumple o no y qué falta.
   - Commit: `docs(spec-020): record the validation`
   - Hecho cuando: cada RF tiene su prueba o su verificación registrada con su resultado, y el veredicto está escrito; lo que no se cumple (y por qué) queda dicho sin matizar.
