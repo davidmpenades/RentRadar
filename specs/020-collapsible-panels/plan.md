@@ -106,7 +106,7 @@ Funciones puras en `foldState.ts`; lo externo (medidas del navegador) entra como
 |---|---|
 | RF-1 | vitest: sentido del chevron de la barra por estado (`FoldButton.test.ts`) y el halo blanco de 2 px en `fold.css` (`fold.test.ts`); navegador: 28 px y 44 × 44 px, zona desde x = 0 por debajo de 900 px y desde x = 400 desde 900 px, y, con la barra plegada y desplegada, que la zona pulsable no corta ningún chip, la atribución, el zoom ni la zona del círculo del panel y el círculo visible no corta ningún chip; contraste de 3:1 del chevron y, en cada píxel de la corona, del borde o del halo |
 | RF-2 | vitest: sentido del chevron del panel por estado y disposición; navegador: tamaño, posición y contraste del borde o del halo |
-| RF-3 | vitest: `aria-expanded` y nombre en las cuatro combinaciones (`FoldButton.test.ts`, `ResultsPanel.test.ts`); navegador: árbol de accesibilidad |
+| RF-3 | vitest: `aria-expanded` y nombre en las cuatro combinaciones (`FoldButton.test.ts`); navegador: árbol de accesibilidad |
 | RF-4 | vitest: el anillo de foco en el círculo visible, el botón sin anillo propio y el anillo pegado al halo en `fold.css` (`fold.test.ts`); navegador, solo con teclado: Intro, Espacio, anillo de foco con el centro, medido por píxeles, a ±1 px del círculo visible, foco que no cae en `body`, orden de Tab, y el anillo contra el halo de 3:1 como mínimo en cada fondo |
 | RF-5 | navegador: la zona del mapa gana 108 px (por debajo de 900 px) y 64 px (desde 900 px), ±1 px; los controles de filtro no están en el árbol |
 | RF-6 | vitest: el estado de filtros no cambia al plegar (`filters.ts`, ya probado) y el reductor no toca filtros; navegador con la red |
@@ -115,7 +115,7 @@ Funciones puras en `foldState.ts`; lo externo (medidas del navegador) entra como
 | RF-9 | vitest: marcado plegado sin tarjetas ni acciones (`ResultsPanel.test.ts`); navegador: árbol de accesibilidad y lista de peticiones |
 | RF-10 | vitest: la región de estado está montada y con su texto plegada y desplegada; navegador: no se desmonta al plegar y el panel no se despliega solo ante un error simulado |
 | RF-11 | navegador: lienzo igual a su contenedor tras plegar y desplegar la barra, a los tres anchos |
-| RF-12 | vitest: la regla de petición existente (`scheduler.test.ts`); navegador: una petición por pulsación de la barra y ninguna por el panel |
+| RF-12 | vitest: `scheduler.test.ts` solo cubre la espera, la cancelación y el descarte de respuestas viejas; la regla de petición con un cambio de zona no tiene test y la cubre el navegador: una petición por pulsación de la barra y ninguna por el panel |
 | RF-13 | vitest: la regla y sus transiciones, en 521 y 522 px y en los tres anchos, y la secuencia de 899 × 450 con plegar y desplegar la barra (`foldState.test.ts`); navegador: arranque a los tres anchos, girando de 375 × 667 a 667 × 375 y de vuelta, y a 899 × 450 plegando y desplegando la barra |
 | RF-14 | vitest: las reglas de anclaje del texto de `notice.css` con el panel plegado y desplegado (`LogoutNotice.test.ts`); navegador: rectángulos del aviso frente a círculos y controles en las cuatro combinaciones |
 | RF-15 | vitest: el reinicio vuelve al estado inicial; navegador: estilo bloqueado, foco en «Reintentar» y círculos de vuelta |
