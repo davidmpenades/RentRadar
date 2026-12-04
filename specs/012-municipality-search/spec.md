@@ -1,5 +1,5 @@
 # Spec 012 — Búsqueda por municipio: datos y lectura pública
-Estado: aprobada
+Estado: en curso
 Depende de: spec 006 (lista pública: formato único de errores, límite de peticiones y respuesta idéntica para cualquier visitante), spec 008 (texto buscado: recorte, longitud, caracteres de control y plegado), spec 009 y spec 015 (límites por IP con las direcciones IPv6 agrupadas por /64).
 Le sigue la spec 026 (buscador en pantalla), reservada.
 
@@ -64,9 +64,9 @@ Los demás números los fija el plan: los rectángulos del ámbito de España, l
   - Ejecutarla otra vez con el mismo fichero deja el mismo resultado, sin duplicados.
   - La base de datos impide por sí misma dos municipios con el mismo código INE.
   - La carga no vacía la tabla para volver a llenarla.
-  - Quien pide sugerencias mientras dura la carga ve los municipios de antes o los de después, nunca una mezcla ni una lista vacía.
+  - Quien pide sugerencias mientras dura la carga ve los municipios de antes o los de después, nunca una mezcla ni una lista vacía. Es una garantía de la transacción de PostgreSQL y no tiene test propio.
 - RF-2: SI el fichero de municipios no es válido, ENTONCES EL SISTEMA termina con error y no cambia nada de lo ya cargado. El mensaje dice el tipo del primer fallo y, si es de una fila, su número, sin repetir el contenido del fichero. No es válido si se da cualquiera de estas condiciones:
-  - no se puede leer, su codificación no es ISO-8859-1 o su cabecera no es la del formato documentado;
+  - no se puede leer o su cabecera no es la del formato documentado;
   - trae menos de 8 000 filas de datos;
   - una fila tiene un número de columnas distinto del de la cabecera;
   - una fila tiene un código INE que no es válido o que ya ha salido en otra fila;
@@ -130,7 +130,7 @@ Los demás números los fija el plan: los rectángulos del ámbito de España, l
 - Llega un HEAD: responde como un GET, sin cuerpo; cuenta para el límite. Llega un método de escritura u OPTIONS: error de método no admitido, salvo con el límite superado (RF-7, Permisos).
 - Llega la misma petición con cookie de sesión y sin ella, o con cookies mal formadas: la misma respuesta, sin crear ni cambiar cookies (RF-8).
 - La orden de carga se ejecuta dos veces con el mismo fichero: el mismo resultado, sin duplicados (RF-1).
-- La orden de carga recibe un fichero con: una fila con una columna de más; un código INE repetido, que no acaba en seis ceros o con la provincia 53; un nombre con U+0007 o con U+202E; coordenadas en el Atlántico, entre la península y Canarias; otra cabecera; otra codificación (UTF-8); o 7 999 filas. Con cualquiera de ellos termina con error, dice el tipo y la fila, y lo ya cargado no cambia (RF-2).
+- La orden de carga recibe un fichero con: una fila con una columna de más; un código INE repetido, que no acaba en seis ceros o con la provincia 53; un nombre con U+0007 o con U+202E; coordenadas en el Atlántico, entre la península y Canarias; otra cabecera; o 7 999 filas. Con cualquiera de ellos termina con error, dice el tipo y la fila, y lo ya cargado no cambia (RF-2).
 - La carga falla a mitad por un error de la base de datos: no queda nada cambiado (RF-1).
 - Una recarga con un fichero en el que dos municipios se han fusionado: el que ya no está deja de estar cargado y la orden lo cuenta (RF-1).
 - Se piden sugerencias mientras dura una recarga: se ven los municipios de antes o los de después (RF-1).
@@ -156,6 +156,7 @@ Los demás números los fija el plan: los rectángulos del ámbito de España, l
 - El texto buscado viaja en la dirección de la petición y queda en el log de accesos del servidor de desarrollo; el proxy y Sentry se tratan en la 011.
 - Probando textos dentro del límite se puede descargar la lista entera de municipios: son datos públicos con licencia abierta.
 - El orden por población deja deducir la población relativa entre municipios que coinciden: es un dato público del INE.
+- La orden decodifica siempre como ISO-8859-1: un fichero en otra codificación pasado por otra ruta se cargaría sin aviso. El fichero versionado queda protegido por su huella.
 - Dos cargas a la vez se pisan, y una recarga con un fichero de 8 000 o más filas que quite muchos municipios borra los que faltan.
 - El límite por IP penaliza a quien comparte IP (NAT). En desarrollo, cada proceso cuenta por separado y los contadores viven en la caché por defecto, sin tope propio hasta la 011.
 - Los municipios quedan como en la versión cargada hasta que alguien vuelva a ejecutar la orden; las fusiones y los cambios de nombre posteriores no se ven.

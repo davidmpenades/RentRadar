@@ -1,7 +1,7 @@
 # Tareas 012 — Búsqueda por municipio: datos y lectura pública
 Plan: specs/012-municipality-search/plan.md
 
-Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que deja pytest y ruff en verde. [mecanismo] marca las tareas de privacidad o seguridad con pruebas de mecanismo, hechas sobre copias con los scripts de mutación del responsable, fuera del repo. [permiso] marca las que no avanzan sin permiso expreso.
+Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que deja pytest y ruff en verde. [mecanismo] marca las tareas de privacidad o seguridad con pruebas de mecanismo, hechas sobre copias con los scripts de mutación del responsable, fuera del repo. [permiso] marca las que tocan algo que pide permiso (la migración y el contrato), preaprobado por el responsable solo para esta spec.
 
 - [ ] **T1. Mover `ip_bucket` a core.** RF-7
   - Commit: `refactor(core): move ip_bucket to core`
@@ -13,7 +13,7 @@ Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que dej
   - Hecho cuando:
     - pytest y ruff están en verde, con los tests de registro y de entrada intactos;
     - ningún fichero importa `ip_bucket` desde `apps.users`;
-    - se ha avisado de que los scripts de mutación de la 009 y la 015 pueden apuntar a users/throttling.py.
+    - la suite completa de pytest está en verde tras mover (los scripts de mutación de la 009 y la 015 no se tocan).
 
 - [ ] **T2. Carácter prohibido y reglas puras del texto y de las formas buscables.** RF-4, RF-6
   - Commit: `feat(places): add place text and searchable form rules`
@@ -34,19 +34,18 @@ Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que dej
   - Hecho cuando:
     - el test de huella está en verde: sha256 del plan, 1 311 940 bytes, 8 133 CRLF sin LF sueltos, sin BOM, cabecera exacta y cita;
     - `git ls-files -s` da 100644 y `git diff --cached` no lo convierte;
-    - hay un test por condición de RF-2 (UTF-8 con «ú», cabecera, 7 999 y 8 000 filas, columnas, INE repetido, sin seis ceros o provincia 53, U+0007, U+202E, byte 0x85, longitudes, Atlántico, números mal formados) con su código y su línea;
+    - hay un test por condición de RF-2 (cabecera, 7 999 y 8 000 filas, columnas, INE repetido, sin seis ceros o provincia 53, U+0007, U+202E, byte 0x85, longitudes, Atlántico, números mal formados) con su código y su línea;
     - las 8 132 filas reales se analizan sin error.
 
 - [ ] **T4. Modelo, app y migración.** RF-1 · [permiso]
   - Commit: `feat(places): add the municipality model`
   - `apps.py`, `models.py` con la unicidad y los CHECK con nombre del plan, `apps.places` en `INSTALLED_APPS` y `migrations/0001_initial.py`.
   - Hecho cuando:
-    - el responsable ha dado permiso expreso antes de crear la migración;
-    - se ha generado con `makemigrations` en un contenedor sin BD (`DB_HOST` inválido);
+    - se ha generado con `makemigrations` en un contenedor sin BD (`DB_HOST` inválido), con el permiso preaprobado del responsable;
     - el SQL se ha revisado con `sqlmigrate` sobre la BD de test;
     - `test_migrations.py` está en verde;
     - los tests de BD están en verde: duplicado con el nombre de la restricción y cada CHECK rechaza (longitudes, población, superficie 0 y NaN, punto fuera de España y NaN);
-    - nada se ha aplicado en la BD de desarrollo.
+    - la migración está aplicada en la BD de desarrollo con `migrate` (permiso preaprobado solo para esta migración), sin cargar ningún dato.
 
 - [ ] **T5. Servicio y orden de carga.** RF-1, RF-2, RF-3 · [mecanismo]
   - Commit: `feat(places): add the municipality load command`
@@ -55,13 +54,14 @@ Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que dej
   - AGENTS.md: la excepción de la BD de desarrollo cubre también la orden de carga, solo con orden expresa del usuario en ese momento y solo desde la sesión principal.
   - Hecho cuando hay tests en verde de:
     - recuentos, fusión, idempotencia (0/0/0 sin escrituras) y cambio solo de punto o de forma;
+    - que, si la carga falla a mitad, la tabla queda como estaba, y que las claves primarias de los municipios que no cambian se conservan tras recargar (no hay test de aislamiento: es garantía de PostgreSQL);
     - el SQL del upsert con `ON CONFLICT` y `location`;
     - el fichero real: 8 132 la primera vez y 0/0/0 la segunda;
     - un fichero malo por condición, que no cambia nada;
     - centinelas que no aparecen en la salida ni en los logs, y `__cause__`/`__context__` a `None`.
   - Pruebas de mecanismo:
     - escribir antes de validar o quitar el `atomic` hace fallar el test del fallo a mitad;
-    - borrar todo e insertar hace fallar el test de las sentencias y del COMMIT único;
+    - borrar todo e insertar hace fallar el test de las claves primarias conservadas;
     - una llamada a `urlopen` hace fallar el test con la red bloqueada.
 
 - [ ] **T6. Selector de sugerencias y medición.** RF-4 · [mecanismo]
@@ -114,7 +114,7 @@ Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que dej
   - `tests/test_contract.py` lee el openapi.json versionado.
   - docs/architecture.md: la app places, la carga y su API pública, con el 301 de `APPEND_SLASH`.
   - Hecho cuando:
-    - el responsable ha dado permiso expreso antes de tocar el contrato;
+    - el contrato se regenera con el permiso preaprobado del responsable;
     - pytest y ruff están en verde;
     - la generación con `--validate --fail-on-warn` y el `diff` del control de desfase están limpios;
     - `npm run api:check`, `npx vitest run`, `npm run build` y `npx eslint` de los ficheros tocados están en verde.

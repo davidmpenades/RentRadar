@@ -2,7 +2,7 @@
 Spec: specs/012-municipality-search/spec.md (aprobada)
 
 ## Resumen
-App nueva `places`. Una orden de gestión (`load_municipalities <ruta>`) lee el fichero NGMEP versionado, lo valida entero con un analizador puro y, si es válido, deja en una sola transacción exactamente sus municipios: inserta los nuevos, actualiza los que cambian y borra los que faltan, sin TRUNCATE. Una vista pública `GET|HEAD /api/v1/public/municipalities/?q=` valida el texto del lugar y devuelve como máximo 8 sugerencias, en el orden de RF-4, con la cita de la licencia. La vista no tiene sesión ni cookies, guarda la respuesta solo en la caché privada del navegador y tiene su propio límite de 120 por minuto por cubo de IP. `ip_bucket` pasa a `apps/core`. No hay dependencias, extensiones ni índices nuevos. La migración y el contrato requieren permiso expreso.
+App nueva `places`. Una orden de gestión (`load_municipalities <ruta>`) lee el fichero NGMEP versionado, lo valida entero con un analizador puro y, si es válido, deja en una sola transacción exactamente sus municipios: inserta los nuevos, actualiza los que cambian y borra los que faltan, sin TRUNCATE. Una vista pública `GET|HEAD /api/v1/public/municipalities/?q=` valida el texto del lugar y devuelve como máximo 8 sugerencias, en el orden de RF-4, con la cita de la licencia. La vista no tiene sesión ni cookies, guarda la respuesta solo en la caché privada del navegador y tiene su propio límite de 120 por minuto por cubo de IP. `ip_bucket` pasa a `apps/core`. No hay dependencias, extensiones ni índices nuevos. La migración y el contrato tienen permiso preaprobado del responsable.
 
 ## Archivos y responsabilidades
 | Archivo | Crea/Modifica | Responsabilidad | RF |
@@ -29,7 +29,7 @@ App nueva `places`. Una orden de gestión (`load_municipalities <ruta>`) lee el 
 | docs/architecture.md | M | (T1) `ip_bucket` en core; (T10) app places y su sección de API | — |
 
 ## Modelo de datos y migraciones
-`places.Municipality`; la migración 0001_initial requiere permiso expreso antes de crearla y de aplicarla:
+`places.Municipality`; la migración 0001_initial tiene el permiso preaprobado del responsable para crearla y aplicarla en la BD de desarrollo, solo para esta migración:
 - `ine_code`: `CharField(max_length=5)`, las 5 primeras cifras. Unicidad con `UniqueConstraint(fields=["ine_code"], name="places_municipality_ine_code_unique")`, sin `unique=True`.
 - `name` y `province`: `TextField`, tal como vienen.
 - `location`: `PointField(geography=True, srid=4326, spatial_index=False)`. No se consulta por distancia.
@@ -71,14 +71,14 @@ App nueva `places`. Una orden de gestión (`load_municipalities <ruta>`) lee el 
   - `WORD_SEPARATORS`: espacio, guion, barra, coma, apóstrofo recto y U+2019. `PART_SEPARATORS`: «/» y «, ».
   - `normalize_for_search(text)`, en este orden: NFC → `fold_for_search` (importado de apps/assets/folding.py) → cada separador a un espacio → se trocea por espacios y se descartan los trozos vacíos. Esto colapsa los espacios y vuelve a recortar; sin el recorte final, «-aro» quedaría « aro» y no coincidiría nunca.
   - `searchable_forms(name)`: el nombre entero y cada parte, separadas por «/» o «, », normalizadas y sin repetir.
-  - `search_text_of(name)`: une las formas con «\n» y pone un «\n» delante y otro detrás. El texto del lugar nunca contiene «\n», porque es Cc y se rechaza. El nombre tampoco, porque no está en la lista permitida (D-4).
+  - `search_text_of(name)`: une las formas con «\n» y pone un «\n» delante y otro detrás. El texto del lugar nunca contiene «\n», porque es Cc y se rechaza. El nombre tampoco, porque Cc se rechaza en la carga (D-4).
   - `folded_name(name) = fold_for_search(NFC(name))`.
   - `parse_place_text(values: list[str] | None) -> SearchText | PlaceTextError` (dataclasses inmutables). Valida en este orden: falta → repetido → NFC y `strip()` → vacío → menos de 2 → más de 64 → carácter prohibido. Después normaliza. Si el resultado queda vacío (solo separadores), la respuesta es una lista vacía, no un error.
   - `is_inside_spain(longitude, latitude)` y `ATTRIBUTION`.
 - `apps/places/parsing.py` (puro, sin E/S ni BD):
   - `parse_municipality_file(data: bytes) -> list[MunicipalityRow] | FileError`. `FileError(code, line)` es un valor y no se lanza.
-  - Orden de las comprobaciones: codificación → cabecera → filas en orden → número de filas.
-  - **Codificación**: es `encoding` si los bytes decodifican como UTF-8 estricto y alguno es ≥ 0x80. Si no, se decodifica en ISO-8859-1, que nunca falla.
+  - Orden de las comprobaciones: cabecera → filas en orden → número de filas.
+  - **Codificación**: se decodifica siempre en ISO-8859-1, que nunca falla. No se detecta un UTF-8 tomado por ISO-8859-1 (D-2): el fichero versionado lo protege su huella sha256.
   - **Lectura**: `csv.reader(io.StringIO(texto, newline=""), delimiter=";", quoting=csv.QUOTE_NONE, strict=True)`. Nunca `splitlines()`, que partiría la fila en el byte 0x85 (U+0085). La línea del error es `reader.line_num`, con la cabecera en la línea 1.
   - **Cabecera**: exactamente las 18 columnas documentadas.
   - **Columnas**: 18 en cada fila.
@@ -87,9 +87,9 @@ App nueva `places`. Una orden de gestión (`load_municipalities <ruta>`) lee el 
     - población: `[0-9]{1,7}`;
     - superficie: `[0-9]{1,6}(,[0-9]{1,4})?` como `Decimal` > 0;
     - coordenadas: `-?[0-9]{1,3}(,[0-9]{1,9})?`, pasadas por `Decimal` a float, y `is_inside_spain`.
-  - **Nombres y provincias**: vacío, longitud por encima del tope o carácter fuera de la lista permitida (D-4).
+  - **Nombres y provincias**: vacío, longitud por encima del tope o un carácter de las categorías Cc, Cf, Zl, Zp, Cs o Co, con la función de core de la T2 (D-4).
   - **Recuento**: como mínimo 8 000 filas.
-  - Códigos de error: `encoding`, `header`, `column_count`, `ine_code_invalid`, `ine_code_repeated`, `name_empty`, `name_too_long`, `name_invalid_character`, `province_empty`, `province_too_long`, `province_invalid_character`, `coordinates_invalid`, `coordinates_out_of_bounds`, `population_invalid`, `area_invalid` y `too_few_rows`.
+  - Códigos de error: `header`, `column_count`, `ine_code_invalid`, `ine_code_repeated`, `name_empty`, `name_too_long`, `name_invalid_character`, `province_empty`, `province_too_long`, `province_invalid_character`, `coordinates_invalid`, `coordinates_out_of_bounds`, `population_invalid`, `area_invalid` y `too_few_rows`.
 - `apps/places/services.py`: `load_municipalities(rows) -> LoadSummary(total, added, changed, removed)`.
   - Recibe las filas ya validadas, sin ruta ni fichero.
   - Dentro de `transaction.atomic()`:
@@ -124,21 +124,21 @@ Sin pantalla: la hace la 026. Esta spec se valida con una petición real de punt
 | Decisión | Opciones | Elegida | Qué evita | Coste |
 |---|---|---|---|---|
 | D-1 Capas | a) todo en la orden y en la vista; b) reglas, analizador, servicio, selector, vista y orden separados | b | Probar la validación del fichero y del texto sin BD; la ruta y la red entran como parámetro | Más módulos |
-| D-2 Codificación | a) decodificar siempre en ISO-8859-1; b) rechazar si es UTF-8 estricto con bytes ≥ 0x80; c) detección heurística | b | Un UTF-8 con «ú» se cargaría como «Ãº» | Un ISO-8859-1 que por casualidad fuera UTF-8 válido con bytes altos se rechazaría (no pasa con el real) |
+| D-2 Codificación | a) decodificar siempre en ISO-8859-1; b) rechazar si es UTF-8 estricto con bytes ≥ 0x80; c) detección heurística | a (decisión del responsable) | Detectar la codificación: la huella sha256 del fichero versionado ya detecta cualquier cambio | Un UTF-8 pasado a la orden por otra ruta se cargaría como «Ãº» sin error; lo ejecuta el responsable |
 | D-3 Lectura | a) `splitlines()` y `split(";")`; b) `csv.reader` con `QUOTE_NONE`, `strict` y `StringIO(newline="")` | b | U+0085 (byte 0x85) partiría una fila; el número de fila sería falso | Ninguno |
-| D-4 Caracteres de nombres y provincias | a) solo las categorías prohibidas de RF-2; b) lista explícita: letras ASCII, letras de Latin-1 con tilde, diéresis o cedilla (las de la tabla de plegado), espacio, apóstrofo recto, coma, guion y barra | b | Detecta un fichero en otra codificación de un byte (CP850 daría «¤» por «ñ»), que RF-2 declara inválido; excluye C1, Cc, Cf, Zl, Zp, Cs y Co por construcción | Más estricta que la lista literal de RF-2: un nomenclátor futuro con «·» fallaría con `name_invalid_character` y su fila (se trataría con /sdd-change) |
+| D-4 Caracteres de nombres y provincias | a) rechazo por categorías Unicode (Cc, Cf, Zl, Zp, Cs, Co), como dice RF-2; b) lista explícita de caracteres permitidos | a (decisión del responsable) | Rechazar un nomenclátor futuro con un carácter nuevo, como «·» | No detecta una codificación de un byte distinta de ISO-8859-1; lo cubre la huella del fichero versionado |
 | D-5 Carácter prohibido del texto | a) ampliar `filters.py` de la 008; b) función nueva en core solo para la 012 | b | No cambia la 008; su test de pureza lo impide | La 008 sigue aceptando Cf en `q`: incoherencia anotada para un /sdd-change |
 | D-6 Separadores y normalización | a) solo el espacio; b) espacio, guion, barra, coma, apóstrofo recto y U+2019, colapsados y recortados después | b | «d'aro», «aiara» y «-aro» encuentran lo esperado | NBSP no es separador |
 | D-7 Cómo se guardan las formas | a) tabla de formas aparte; b) `ArrayField`; c) un `TextField` con delimitadores «\n» y `contains`; d) pg_trgm | c | Sin JOIN, sin extensión ni índice nuevo; comienzo de forma o de palabra con un solo `LIKE` escapado | Escaneo secuencial de 8 132 filas (medido en T6) |
 | D-8 `name_folded` | a) `GeneratedField` con `translate()` como `title_folded`; b) columna normal calculada con `fold_for_search(NFC(name))` | b | La spec pliega después de NFC y `translate()` no normaliza; no hay que comprobar si `GeneratedField` admite `update_conflicts`; misma función que el texto | Solo la carga la mantiene (es la única vía de escritura) |
 | D-9 Consulta | a) regex o SQL escrito a mano; b) `contains` con `Case/When` desde los mismos Q | b | Los comodines valen como texto literal (el ORM escapa `%`, `_` y `\`); el rango no se desfasa del filtro | Ninguno |
 | D-10 Escritura de la carga | a) TRUNCATE y volver a insertar; b) borrar todo e insertar; c) upsert de nuevos y cambiados y `DELETE … IN` de los que faltan | c | Ni lista vacía ni mezcla para el lector; una recarga igual no escribe nada | Lee los 8 132 existentes y los compara en Python |
-| D-11 Prueba de «antes o después» | a) dos conexiones; b) una conexión: envoltorio de ejecución que anota cada sentencia con el número de COMMIT, más un fallo a mitad | b | Una segunda conexión lanza `NetworkBlockedError` bajo la guarda de red (test_database_platform.py:207-215) | La garantía de aislamiento la da MVCC (afirmación no verificada); la prueba con dos conexiones exigiría relajar la guarda de red y es decisión del responsable |
+| D-11 Prueba de «antes o después» | a) solo el fallo a mitad; b) una conexión con las sentencias anotadas por COMMIT; c) dos conexiones | a (decisión del responsable) | Tocar la guarda de red de los tests (una segunda conexión lanza `NetworkBlockedError`, test_database_platform.py:207-215) y un test de aislamiento | Que los lectores vean los municipios de antes o los de después es garantía de la transacción de PostgreSQL: queda anotado, sin test |
 | D-12 Errores de la orden | a) `str(exc)`; b) `raise … from None` dentro del `except`; c) código y fila guardados en el `except` y `CommandError` lanzado después | c | `from None` deja `__context__` con el valor; c es la convención de `run_guarded` | Ninguno |
 | D-13 Límite | a) heredar de `AnonRateThrottle`; b) `SimpleRateThrottle` con `ip_bucket` | b | Limita también a quien tiene sesión, agrupa IPv6 por /64 y la clave nunca es `None` | Contadores en la caché por defecto (300 entradas, compartidas) hasta la 011 |
 | D-14 Caché | a) `public` como la lista; b) `private, max-age=60`; c) `no-store` | b | Ninguna caché compartida guarda la respuesta (RF-8) | El navegador puede servir una sugerencia de hasta 60 s después de una recarga |
 | D-15 Dónde va la cita | a) solo en los metadatos; b) en el cuerpo y en la descripción, con la misma constante | b | La 026 la tiene junto a los datos sin otra petición | Unos 40 bytes por respuesta |
-| D-16 Sitio de `ip_bucket` | a) places importa de users; b) módulo nuevo `apps/core/ip.py`, sin reexportarlo | b | Places no depende de users | Hay que mover los tests y revisar los scripts de mutación del responsable de la 009 y la 015 |
+| D-16 Sitio de `ip_bucket` | a) places importa de users; b) módulo nuevo `apps/core/ip.py`, sin reexportarlo | b | Places no depende de users | Hay que mover los tests; los scripts de mutación del responsable de la 009 y la 015 no se tocan y tras mover se ejecuta la suite completa |
 | D-17 Plegado | a) moverlo a core ahora; b) importar apps/assets/folding.py | b | No toca assets ni su test de importaciones | Deuda: se extrae a core en el tercer uso |
 | D-18 Fichero y huella | a) huella en plan.md leída por el test; b) huella como constante del test, que el plan repite | b | El contenedor solo monta `backend/` y no ve `specs/` | La copia del plan se coteja en la validación con `sha256sum` |
 | D-19 Superficie en JSON | a) cadena (como `price`); b) `DecimalField(coerce_to_string=False)`; c) número con `FloatField` | c | La 026 calcula el zoom sin convertir; `COERCE_DECIMAL_TO_STRING` no se puede tocar (test_api_settings.py) | Pierde la exactitud decimal, que es irrelevante en hectáreas |
@@ -151,7 +151,7 @@ Sin pantalla: la hace la 026. Esta spec se valida con una petición real de punt
 - **T1**: apps/users/throttling.py y apps/users/tests/test_throttling.py (el import y los tests que se mueven).
   - apps/users/tests/test_login_throttling.py y apps/users/views.py importan `client_bucket`, que no cambia: tienen que seguir en verde.
   - apps/core/tests/test_api_import.py.
-  - Los scripts de mutación del responsable, fuera del repo, de la 009 y la 015 pueden apuntar a `ip_bucket` en apps/users/throttling.py: hay que revisarlos.
+  - Los scripts de mutación del responsable, fuera del repo, de la 009 y la 015 no se tocan (decisión del responsable); tras T1 se ejecuta la suite completa.
 - **T2**: apps/core/text.py y apps/core/tests/test_text.py. `filters.py` de la 008 y apps/assets/tests/test_filters.py no se tocan.
 - **T4**: config/settings/base.py (`INSTALLED_APPS`).
   - config/tests/test_api_settings.py solo exige `rest_framework` y `drf_spectacular` y no cambia `REST_FRAMEWORK`.
@@ -165,12 +165,12 @@ Sin pantalla: la hace la 026. Esta spec se valida con una petición real de punt
 ## Riesgos
 | Riesgo | Mitigación |
 |---|---|
-| La lista permitida de nombres rechaza un nomenclátor futuro con un carácter nuevo | Error con código y fila; se amplía por /sdd-change |
 | `bulk_create(update_conflicts)` no admite `PointField(geography)` | Un test de T5 lo comprueba con `CaptureQueriesContext`; alternativa: `bulk_create` de los nuevos y `bulk_update` de los que cambian |
 | Contadores en la caché por defecto (300 entradas, compartidas con la lista pública): la expulsión reinicia un contador | Riesgo aceptado hasta la 011 |
 | El 301 de `APPEND_SLASH` sale sin `Cache-Control` y lleva `q` en `Location` | Igual que la 006; la 026 usa la ruta con barra; documentado en architecture.md |
 | La lista pública de la 006 tiene el mismo hueco de `TooManyFieldsSent` y la 008 acepta Cf en `q` | Hallazgos anotados para un /sdd-change de la 006 y otro de la 008; no se tocan aquí |
-| Los scripts de mutación de la 009 y la 015 apuntan a `ip_bucket` en users | Revisión del responsable tras T1 |
+| Los scripts de mutación de la 009 y la 015 apuntan a `ip_bucket` en users | No se tocan (decisión del responsable); suite completa tras T1 |
+| La orden decodifica siempre como ISO-8859-1 y un UTF-8 pasado por otra ruta se cargaría sin aviso | Riesgo aceptado (D-2); la huella protege el fichero versionado |
 | git cambia los finales de línea del CSV | `.gitattributes` con `-text`; test de CRLF y de huella |
 | El texto buscado queda en el log de accesos | Riesgo aceptado por la spec; lo decide la 011 |
 | Tests lentos con el fichero real | Pocos tests de BD con él; la mayoría, con filas pequeñas |
@@ -178,8 +178,8 @@ Sin pantalla: la hace la 026. Esta spec se valida con una petición real de punt
 ## Estrategia de tests
 | RF | Cómo se verifica (pytest / validación) |
 |---|---|
-| RF-1 | T5:<br>- servicio con filas pequeñas: deja exactamente las del fichero; recuentos de nuevos, cambian (también un cambio solo de punto o de forma) y dejan de estar; fusión de dos municipios; segunda pasada con 0/0/0 y sin escrituras;<br>- unicidad en la BD (`IntegrityError` con `places_municipality_ine_code_unique`, en T4);<br>- [mecanismo] fallo a mitad con `connection.execute_wrapper`, en el segundo lote y en el DELETE: no cambia nada;<br>- [mecanismo] sentencias anotadas con su número de COMMIT (`transaction=True, serialized_rollback=True`): todas las escrituras antes del único COMMIT, sin TRUNCATE y sin DELETE sin `WHERE`;<br>- el SQL del upsert lleva `ON CONFLICT ("ine_code")` y escribe `location`;<br>- la orden con el fichero real: 8 132 cargados y la segunda vez 0/0/0. |
-| RF-2 | T3, analizador puro, un test por condición de RF-2 y de los casos límite:<br>- UTF-8 cuyo único carácter no ASCII es «ú», cabecera distinta, 7 999 filas (rechazo) y 8 000 (acepta), columna de más;<br>- código INE repetido, sin seis ceros o de la provincia 53;<br>- nombre con U+0007 o con U+202E, el byte 0x85 (`name_invalid_character` en su línea, no `column_count`), nombre de 101 caracteres;<br>- punto en el Atlántico, coordenada no numérica, población negativa, superficie 0;<br>- cada uno con su código y su número de línea;<br>- las 8 132 filas reales se analizan sin error.<br>T5, la orden: un fichero malo por condición no cambia nada de lo cargado; el mensaje no lleva el centinela del campo malo ni la ruta (stdout, stderr y caplog); un error de BD simulado con un centinela tampoco lo deja ver; `__cause__` y `__context__` son `None`. |
+| RF-1 | T5:<br>- servicio con filas pequeñas: deja exactamente las del fichero; recuentos de nuevos, cambian (también un cambio solo de punto o de forma) y dejan de estar; fusión de dos municipios; segunda pasada con 0/0/0 y sin escrituras;<br>- unicidad en la BD (`IntegrityError` con `places_municipality_ine_code_unique`, en T4);<br>- [mecanismo] fallo a mitad con `connection.execute_wrapper`, en el segundo lote y en el DELETE: la tabla queda como estaba (`transaction=True, serialized_rollback=True`);<br>- [mecanismo] la carga no vacía la tabla: las claves primarias de los municipios que no cambian se conservan tras recargar;<br>- sin test de aislamiento entre lectores y carga: es garantía de PostgreSQL (D-11);<br>- el SQL del upsert lleva `ON CONFLICT ("ine_code")` y escribe `location`;<br>- la orden con el fichero real: 8 132 cargados y la segunda vez 0/0/0. |
+| RF-2 | T3, analizador puro, un test por condición de RF-2 y de los casos límite:<br>- cabecera distinta, 7 999 filas (rechazo) y 8 000 (acepta), columna de más;<br>- código INE repetido, sin seis ceros o de la provincia 53;<br>- nombre con U+0007 o con U+202E, el byte 0x85 (`name_invalid_character` en su línea, no `column_count`), nombre de 101 caracteres;<br>- punto en el Atlántico, coordenada no numérica, población negativa, superficie 0;<br>- cada uno con su código y su número de línea;<br>- las 8 132 filas reales se analizan sin error.<br>T5, la orden: un fichero malo por condición no cambia nada de lo cargado; el mensaje no lleva el centinela del campo malo ni la ruta (stdout, stderr y caplog); un error de BD simulado con un centinela tampoco lo deja ver; `__cause__` y `__context__` son `None`. |
 | RF-3 | T5: [mecanismo] la orden termina bien con la guarda de red de conftest activa (mutación: una llamada a `urlopen` la hace fallar); recibe la ruta como argumento. |
 | RF-4 | T2 (puro), resultado declarado de `normalize_for_search`:<br>- «aro» → «aro», «d'aro» → «d aro», «ayala/aiara» → «ayala aiara»;<br>- «-aro» → «aro»; «a-» → «a»; «--» y «''» → «» (lista vacía);<br>- NFD → NFC; la ñ se mantiene.<br>T6, selector con filas pequeñas: orden por rango, población, nombre plegado y código INE; como máximo 8; homónimos con su provincia; «ayala», «aiara», «platja», «aro» y «d'aro»; «a coruña» y «coruña» encuentran A Coruña y «coruna» no; «Ea»; un texto vacío no consulta la BD.<br>[mecanismo] `%`, `_`, `\`, `.*` y comillas se buscan literalmente (mutación: `__regex` o un LIKE sin escapar).<br>T6, también contra el fichero real: València, La Zarza y Ea.<br>T7, el mismo contrato por HTTP. |
 | RF-5 | T7: [mecanismo] claves exactas de cada resultado y de la raíz, sin total; el selector devuelve solo los 6 campos (mutaciones: añadir `population` en el serializer y en `.values`). |
@@ -197,12 +197,11 @@ Sin pantalla: la hace la 026. Esta spec se valida con una petición real de punt
 - Que HEAD se resuelva con `get` (`View.setup`). Lo respalda el test de HEAD de la lista pública.
 - Que `contains` escape la barra invertida además de `%` y `_`. Lo cierran un test y una mutación de T6.
 - El tope de 300 entradas de la caché local por defecto (lo fija test_cache_settings.py) y que ahí bastan los contadores de las dos vistas públicas.
-- La fórmula de la cita del IGN («NGMEP CC-BY 4.0 ign.es» y «Obra derivada de …»): la valida el responsable.
+- La fórmula de la cita del IGN («NGMEP CC-BY 4.0 ign.es» y «Obra derivada de …»): comprobada por el responsable en la página oficial del producto en el Centro de Descargas del CNIG.
 - La documentación de DRF consultada fue la de la rama principal, no la de la 3.18.3 fijada.
 - Que leer `query_params` con más de 1 000 parámetros lance `TooManyFieldsSent` y que, sin capturarlo, salga un 400 HTML sin `no-store` ni marca. T8 lo comprueba antes de capturarlo.
 - Que drf-spectacular acepte un esquema en crudo en `OpenApiParameter` para `minLength`/`maxLength`.
-- Que MVCC en READ COMMITTED garantice que un lector ve los municipios de antes o los de después. No se prueba con dos conexiones (D-11).
-- Que una segunda conexión abierta con la IP de la primera pasara la guarda de red. No se usa.
+- Que un lector vea los municipios de antes o los de después durante la carga: garantía de la transacción de PostgreSQL, sin test (D-11).
 - Que comparar el punto como (x, y) sea exacto. Lo respalda `test_geography_round_trip_returns_the_same_float`.
 - Que el rango de un CHECK rechace un NaN en `numeric`, como ya pasa en float. Lo cierra un test de T4.
 - Que la unidad de SUPERFICIE sea la hectárea. Lo dice la memoria del IGN y la spec no lo comprobó en el fichero.
