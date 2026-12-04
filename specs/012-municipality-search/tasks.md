@@ -3,7 +3,7 @@ Plan: specs/012-municipality-search/plan.md
 
 Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que deja pytest y ruff en verde. [mecanismo] marca las tareas de privacidad o seguridad con pruebas de mecanismo, hechas sobre copias con los scripts de mutación del responsable, fuera del repo. [permiso] marca las que tocan algo que pide permiso (la migración y el contrato), preaprobado por el responsable solo para esta spec.
 
-- [ ] **T1. Mover `ip_bucket` a core.** RF-7
+- [x] **T1. Mover `ip_bucket` a core.** RF-7
   - Commit: `refactor(core): move ip_bucket to core`
   - `apps/core/ip.py` con `ip_bucket`, `UNKNOWN_BUCKET` e `IPV6_PREFIX`, solo con la biblioteca estándar.
   - `users/throttling.py` lo importa de core, sin reexportarlo; `client_bucket` y las clases se quedan en users.
