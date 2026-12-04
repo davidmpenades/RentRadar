@@ -80,8 +80,8 @@ backend/
     │   ├── parsing.py     # parse_municipality_file (puro): valida el fichero y devuelve las filas o un FileError con código y línea
     │   ├── data/          # municipalities_ngmep_2026.csv (ISO-8859-1, CRLF, sin tocar) y ATTRIBUTION.txt
     │   ├── models.py      # Municipality: código INE único, punto en geography y CHECK con nombre
-    │   ├── services.py    # load_municipalities: carga atómica e idempotente, con el recuento de altas, cambios y sin cambios
-    │   ├── selectors.py   # suggest_municipalities: hasta 8 sugerencias, solo con el ORM
+    │   ├── services.py    # load_municipalities: carga atómica e idempotente (upsert por código INE), con el recuento de total, altas, cambios y bajas
+    │   ├── selectors.py   # suggest_municipalities: las sugerencias de un texto con el máximo que se le pasa, solo con el ORM
     │   ├── serializers.py # Lista blanca de seis campos y esquemas de la documentación
     │   ├── views.py       # MunicipalitySuggestionView y su límite propio de 120 por minuto
     │   ├── urls.py        # Ruta public/municipalities/, montada bajo api/v1/ en config/urls.py
@@ -125,7 +125,7 @@ La lista pública (`GET|HEAD /api/v1/public/assets/`) no autentica al visitante 
 ## Municipios
 La app `places` guarda los municipios del fichero NGMEP del IGN, versionado sin cambios de bytes (`.gitattributes` con `-text`) y protegido por un test de huella. La carga (`load_municipalities <ruta>`) analiza y valida el fichero entero antes de escribir, y lo escribe en una transacción: si algo falla, la tabla queda como estaba, y una segunda carga no escribe nada y conserva las claves primarias. Es una orden manual: nada la ejecuta al arrancar ni en el despliegue.
 
-Las sugerencias (`GET|HEAD /api/v1/public/municipalities/?q=<texto>`) siguen el mismo patrón que la lista pública de bienes: sin autenticación, sin sesión y sin cookies. `q` es obligatorio, una sola vez y de 2 a 64 caracteres tras NFC y recorte; devuelve como máximo 8 resultados con seis campos y la cita de la fuente, que la descripción del contrato repite con la misma constante. El 200 lleva `Cache-Control: private, max-age=60`; los errores, `no-store`. El límite propio es de 120 peticiones por minuto y `REMOTE_ADDR`, con contador distinto del de la lista pública; cuentan también las peticiones inválidas, HEAD y OPTIONS, pero no las rechazadas. Con más de 1 000 parámetros en la consulta, la respuesta es un `bad_request`. La ruta sin barra final recibe el 301 de `APPEND_SLASH` hacia la ruta con barra, sin `Cache-Control` y con `q` en `Location`; los clientes usan siempre la ruta con barra.
+Las sugerencias (`GET|HEAD /api/v1/public/municipalities/?q=<texto>`) siguen el mismo patrón que la lista pública de bienes: sin autenticación, sin sesión y sin cookies. `q` es obligatorio, una sola vez y de 2 a 64 caracteres tras NFC y recorte; devuelve como máximo 8 resultados con seis campos y la cita de la fuente, que la descripción del contrato repite con la misma constante. El 200 lleva `Cache-Control: private, max-age=60`; los errores, `no-store`. El límite propio es de 120 peticiones por minuto y por IP (`REMOTE_ADDR`, con IPv6 agrupada por /64), con contador distinto del de la lista pública; cuentan también las peticiones inválidas, HEAD y OPTIONS, pero no las rechazadas. Con más de 1 000 parámetros en la consulta, la respuesta es un `bad_request`. La ruta sin barra final recibe el 301 de `APPEND_SLASH` hacia la ruta con barra, sin `Cache-Control` y con `q` en `Location`; los clientes usan siempre la ruta con barra.
 
 ## Autenticación y sesión
 Registro, entrada, «quién soy» y salida (`/api/v1/auth/register/`, `/login/`, `/session/` y `/logout/`, en `apps/users`). La autenticación es la sesión de Django con CSRF, en el mismo origen que la página; JWT y la aplicación móvil quedan fuera por ahora.
