@@ -71,6 +71,8 @@ class MunicipalitySuggestionView(APIView):
         responses={
             200: MunicipalitySuggestionListSerializer,
             400: ApiErrorSerializer,
+            405: ApiErrorSerializer,
+            429: ApiErrorSerializer,
         },
     )
     def get(self, request):

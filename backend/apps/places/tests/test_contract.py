@@ -24,6 +24,12 @@ def test_the_versioned_contract_carries_the_attribution(operation):
     assert ATTRIBUTION in operation["description"]
 
 
+def test_the_versioned_contract_documents_the_error_responses(operation):
+    for status in ("400", "405", "429"):
+        schema = operation["responses"][status]["content"]["application/json"]["schema"]
+        assert schema == {"$ref": "#/components/schemas/ApiError"}
+
+
 def test_the_versioned_contract_publishes_the_limits_of_q(operation):
     (parameter,) = [item for item in operation["parameters"] if item["name"] == "q"]
 
