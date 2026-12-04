@@ -1,6 +1,6 @@
 # Validación 012 — Búsqueda por municipio: datos y lectura pública
 Spec: specs/012-municipality-search/spec.md · Plan: specs/012-municipality-search/plan.md · Tareas: specs/012-municipality-search/tasks.md
-Rama: `feature/012-municipality-search`, sobre `dev`. Fecha de la validación: 04-12-2026, sobre `59b8905`.
+Rama: `feature/012-municipality-search`, sobre `dev`. Fecha de la validación: 04-12-2026. Las peticiones reales y la medición, sobre `59b8905`; las puertas, sobre `a8724cc`.
 Sin pantalla: la comprobación en navegador se sustituye por peticiones reales de punta a punta (apartado «Petición real»).
 
 ## Commits
@@ -16,6 +16,7 @@ Sin pantalla: la comprobación en navegador se sustituye por peticiones reales d
 - T9 `9bd5bd8` feat(places): rate limit municipality suggestions
 - Retirada de tests que pasaban sin implementación (cookie de sesión caducada en la T8): `c7bc506`.
 - T10 `59b8905` feat(api): publish municipality suggestions in the contract
+- Este registro `4bbd003`, la corrección de la sección «Municipios» de `docs/architecture.md` `451ae8e` y la vuelta de /sdd-validate `a8724cc` fix(api): document 405 and 429 for municipality suggestions.
 
 ## Carga en la base de datos de desarrollo
 Con orden expresa del responsable en ese momento, desde la sesión principal. Antes de la carga la base de datos de desarrollo tenía 25 bienes de demostración (24 activos y 1 en pausa) y ningún municipio.
@@ -72,14 +73,23 @@ Los tests de cada RF están en `backend/apps/places/tests/` (y `backend/apps/cor
 - RF-6: `test_rules.py` (cada código, 64 y 65 caracteres, NFD) y `test_suggestions_api.py` (cada 400 sin el valor recibido y sin consultas).
 - RF-7: `test_suggestions_throttle.py`, con reloj falso (la 121, `Retry-After`, el límite antes del 405, contador propio, X-Forwarded-For ignorado, /64, clave `unknown`) y `test_ip.py`.
 - RF-8: `test_suggestions_privacy.py` (`private, max-age=60`, errores con `no-store`, sin `Set-Cookie` ni `Vary: Cookie` con cookies válidas o mal formadas, ninguna consulta a `django_session`, la misma respuesta para anónimo, usuario y staff). El caso de la cookie de sesión caducada se retiró en `c7bc506` porque pasaba sin la implementación; siguen los casos de cookies cortas, con nulos, en mayúsculas y la válida.
-- RF-9: `test_suggestions_api.py` (`attribution` igual a la constante) y `test_contract.py` (el `openapi.json` versionado contiene la ruta, la cita y los límites de `q`).
+- RF-9: `test_suggestions_api.py` (`attribution` igual a la constante) y `test_contract.py` (el `openapi.json` versionado contiene la ruta, la cita, los límites de `q` y las respuestas 400, 405 y 429).
 
 Las pruebas de mecanismo de las T5 a T9 se hicieron en cada tarea sobre copias, con los scripts del responsable, fuera del repositorio; aquí no se repiten.
 
 ## Puertas
-Sobre `59b8905`, el 04-12-2026, con el stack ya levantado:
-- `docker compose exec backend pytest -q`: 4 568 en verde y 58 saltados.
+Sobre `a8724cc`, el 04-12-2026, con el stack ya levantado:
+- `docker compose exec backend pytest -q`: 4 569 en verde y 58 saltados.
 - `ruff check .` y `ruff format --check .`: «All checks passed!» y 239 ficheros formateados.
 - Control de desfase del contrato, la orden de CI (`spectacular --validate --fail-on-warn` y `diff` con `openapi.json`): sin diferencias, código 0.
 - `npm run api:check`: código 0. `npx vitest run`: 1 556 tests en verde. `npm run build`: código 0, con el aviso de chunks que ya existía.
 - `npx eslint src/api/schema.gen.ts`: el fichero está ignorado por la configuración; 0 errores.
+
+## /sdd-validate
+Una vuelta, con la revisión de calidad, de seguridad y de documentación hecha en la sesión principal, sin subagentes. Sin bloqueantes.
+- Corregido en `a8724cc`: el contrato de la ruta no declaraba el 405 ni el 429, que la lista pública sí declara. Ahora `test_contract.py` los exige junto al 400.
+- Aceptado como está: la lectura durante una recarga no tiene test (garantía de PostgreSQL, ya en la spec); el resultado de las pruebas de mecanismo de las T5 a T9 queda fuera del repositorio; la comprobación en navegador no aplica, porque la spec no tiene pantalla.
+- Fuera de esta spec, para la auditoría antes de lanzar: la lista pública de la 006 no captura el límite de más de 1 000 parámetros y la `q` de la 008 acepta caracteres de formato.
+
+## Veredicto
+La spec 012 se cumple: RF-1 a RF-9 tienen test automático o una petición real registrada, el fichero versionado coincide con su huella, la carga deja 8 132 municipios y las puertas están en verde. Queda para la 026 la pantalla del buscador.

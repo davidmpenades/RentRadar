@@ -1,5 +1,5 @@
 # Spec 012 — Búsqueda por municipio: datos y lectura pública
-Estado: en curso
+Estado: implementada
 Depende de: spec 006 (lista pública: formato único de errores, límite de peticiones y respuesta idéntica para cualquier visitante), spec 008 (texto buscado: recorte, longitud, caracteres de control y plegado), spec 009 y spec 015 (límites por IP con las direcciones IPv6 agrupadas por /64).
 Le sigue la spec 026 (buscador en pantalla), reservada.
 
