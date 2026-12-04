@@ -9,6 +9,7 @@ from django.conf import settings
 MODULES = [
     "apps.core.api",
     "apps.core.csrf",
+    "apps.core.ip",
     "apps.core.negotiation",
     "apps.core.request_body",
     "apps.core.session_store",

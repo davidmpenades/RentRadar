@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 
 from apps.core.text import (
     contains_control_character,
+    contains_control_or_format_character,
     contains_lone_surrogate,
     reject_control_characters,
 )
@@ -65,3 +66,70 @@ def test_detects_lone_surrogates(text):
 )
 def test_ignores_text_without_lone_surrogates(text):
     assert contains_lone_surrogate(text) is False
+
+
+@pytest.mark.parametrize(
+    "character",
+    [
+        chr(0x00),
+        chr(0x07),
+        chr(0x85),
+        chr(0xAD),
+        chr(0x200B),
+        chr(0x200D),
+        chr(0x202E),
+        chr(0xFEFF),
+        chr(0x2028),
+        chr(0x2029),
+        chr(0xD800),
+        chr(0xDFFF),
+        chr(0xE000),
+    ],
+    ids=[
+        "nul",
+        "bell",
+        "next-line",
+        "soft-hyphen",
+        "zero-width-space",
+        "zero-width-joiner",
+        "right-to-left-override",
+        "byte-order-mark",
+        "line-separator",
+        "paragraph-separator",
+        "high-surrogate",
+        "low-surrogate",
+        "private-use",
+    ],
+)
+def test_detects_control_format_separator_surrogate_and_private_use(character):
+    assert contains_control_or_format_character("a" + character + "b") is True
+    assert contains_control_or_format_character(character) is True
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "València",
+        "Castell d'Aro, Platja d'Aro",
+        "ñandú",
+        "a" + chr(0xA0) + "b",
+        "d" + chr(0x2019) + "aro",
+        "☃",
+        chr(0x1F600),
+        "ayala/aiara",
+    ],
+    ids=[
+        "empty",
+        "accents",
+        "commas-and-apostrophes",
+        "enye",
+        "no-break-space",
+        "right-single-quote",
+        "symbol",
+        "emoji",
+        "slash",
+    ],
+)
+def test_ignores_visible_text_and_the_no_break_space(text):
+    assert contains_control_or_format_character(text) is False

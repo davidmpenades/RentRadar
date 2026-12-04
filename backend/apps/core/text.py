@@ -7,6 +7,16 @@ def contains_control_character(text: str) -> bool:
     return any(unicodedata.category(char) == "Cc" for char in text)
 
 
+# Control, formato invisible, separadores de línea y párrafo, sustitutos y uso privado
+CONTROL_OR_FORMAT_CATEGORIES = frozenset({"Cc", "Cf", "Zl", "Zp", "Cs", "Co"})
+
+
+def contains_control_or_format_character(text: str) -> bool:
+    return any(
+        unicodedata.category(char) in CONTROL_OR_FORMAT_CATEGORIES for char in text
+    )
+
+
 def contains_lone_surrogate(text: str) -> bool:
     return any(unicodedata.category(char) == "Cs" for char in text)
 

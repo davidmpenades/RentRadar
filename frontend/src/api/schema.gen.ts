@@ -132,6 +132,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/municipalities/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Sugerencias de municipios de España por nombre o código INE, hasta 8. Obra derivada de NGMEP CC-BY 4.0 ign.es. */
+        get: operations["listMunicipalitySuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -152,6 +169,21 @@ export interface components {
         LoginRequest: {
             email: string | null;
             password: string | null;
+        };
+        MunicipalitySuggestion: {
+            readonly ine_code: string;
+            readonly name: string;
+            readonly province: string;
+            /** Format: double */
+            readonly latitude: number;
+            /** Format: double */
+            readonly longitude: number;
+            /** Format: double */
+            readonly area_hectares: number;
+        };
+        MunicipalitySuggestionList: {
+            readonly results: components["schemas"]["MunicipalitySuggestion"][];
+            readonly attribution: string;
         };
         Photo: {
             /** Format: uuid */
@@ -726,6 +758,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicAssetList"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listMunicipalitySuggestions: {
+        parameters: {
+            query: {
+                /** @description Texto a buscar; se admite una sola vez. */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MunicipalitySuggestionList"];
                 };
             };
             400: {

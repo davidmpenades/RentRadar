@@ -1,34 +1,15 @@
 import time
-from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
 from math import ceil
 
 from django.core.cache import caches
 from django.utils.crypto import salted_hmac
 from rest_framework.throttling import BaseThrottle, SimpleRateThrottle
 
+from apps.core.ip import ip_bucket
 from apps.users.models import User
 
-UNKNOWN_BUCKET = "unknown"
-IPV6_PREFIX = 64
 LOGIN_CACHE_ALIAS = "login"
 LOGIN_PAIR_KEY_SALT = "rentradar.users.login_pair_key"
-
-
-def ip_bucket(address):
-    # El texto recibido nunca es la clave: solo una dirección válida, normalizada
-    if not isinstance(address, str):
-        return UNKNOWN_BUCKET
-    try:
-        parsed = ip_address(address)
-    except ValueError:
-        return UNKNOWN_BUCKET
-    if isinstance(parsed, IPv4Address):
-        return str(parsed)
-    if parsed.ipv4_mapped is not None:
-        return str(parsed.ipv4_mapped)
-    # Sin bits de host la red conserva la zona: se quita antes de truncar
-    without_zone = IPv6Address(int(parsed))
-    return str(ip_network((without_zone, IPV6_PREFIX), strict=False))
 
 
 def client_bucket(request):

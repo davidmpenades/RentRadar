@@ -29,6 +29,7 @@ backend/
     │   ├── request_body.py # read_json_object (cuerpo JSON acotado en bytes), read_text_fields y declared_length
     │   ├── negotiation.py # Negociación de contenido que siempre elige JSON y no importa rest_framework.views
     │   ├── middleware.py  # mark_response_cookieless y el middleware que limpia las cookies de las respuestas marcadas; RequestBodyLimitMiddleware, el tope del cuerpo de las vistas con limits_request_body
+    │   ├── ip.py          # ip_bucket: el cubo de una IP para los límites (IPv6 por /64, IPv4 mapeada como IPv4), solo con la biblioteca estándar
     │   ├── session_store.py # SessionStore: el motor de sesión de BD con una clave mal formada como «sin sesión»
     │   ├── management/commands/wait_for_db.py
     │   └── migrations/    # 0001 declara la extensión PostGIS (necesaria en BD gestionadas)
@@ -36,7 +37,7 @@ backend/
     │   ├── models.py      # User y su gestor (normaliza el email y delega el alta en el servicio)
     │   ├── services.py    # Alta de usuarios y superusuarios, registro (register_user y reglas de contraseña), cambio de email
     │   ├── login.py       # Prefiltro de forma (is_queryable_email, is_checkable_password) y check_credentials
-    │   ├── throttling.py  # ip_bucket (IPv6 por /64), RegistrationThrottle y los límites de la entrada: LoginIpThrottle, login_pair_key y LoginFailureLimit
+    │   ├── throttling.py  # client_bucket, RegistrationThrottle y los límites de la entrada: LoginIpThrottle, login_pair_key y LoginFailureLimit
     │   ├── serializers.py # Lista blanca de la sesión (solo el email) y esquemas de la documentación del registro y de la entrada
     │   ├── views.py       # RegisterView, LoginView, CurrentSessionView («quién soy») y LogoutView
     │   └── urls.py        # auth/register/, auth/session/, auth/logout/ y auth/login/, montadas bajo api/v1/ en config/urls.py
@@ -74,6 +75,18 @@ backend/
     │   ├── urls.py        # assets/<id>/photos/, assets/<id>/photo-preview/ y assets/<id>/photos/<id>/, bajo api/v1/
     │   ├── management/commands/clean_orphan_photos.py  # Comando de limpieza: por defecto solo lista
     │   └── migrations/    # 0001 crea Photo y PhotoUploadWindow
+    ├── places/            # Municipios de España y sus sugerencias de búsqueda
+    │   ├── rules.py       # Reglas puras: texto de búsqueda, formas buscables, ámbito de España y la cita
+    │   ├── parsing.py     # parse_municipality_file (puro): valida el fichero y devuelve las filas o un FileError con código y línea
+    │   ├── data/          # municipalities_ngmep_2026.csv (ISO-8859-1, CRLF, sin tocar) y ATTRIBUTION.txt
+    │   ├── models.py      # Municipality: código INE único, punto en geography y CHECK con nombre
+    │   ├── services.py    # load_municipalities: carga atómica e idempotente (upsert por código INE), con el recuento de total, altas, cambios y bajas
+    │   ├── selectors.py   # suggest_municipalities: las sugerencias de un texto con el máximo que se le pasa, solo con el ORM
+    │   ├── serializers.py # Lista blanca de seis campos y esquemas de la documentación
+    │   ├── views.py       # MunicipalitySuggestionView y su límite propio de 120 por minuto
+    │   ├── urls.py        # Ruta public/municipalities/, montada bajo api/v1/ en config/urls.py
+    │   ├── management/commands/load_municipalities.py  # Orden de carga: recibe la ruta del fichero
+    │   └── migrations/    # 0001 crea Municipality
     └── <app>/
         ├── models.py
         ├── services.py    # Escrituras y reglas de negocio
@@ -109,6 +122,11 @@ Los servicios no devuelven los errores de Django tal cual: los traducen a `Domai
 ## API pública
 La lista pública (`GET|HEAD /api/v1/public/assets/`) no autentica al visitante ni toca la sesión: `authentication_classes` está vacío y la respuesta no depende de cookies ni de cabeceras. El límite de peticiones (`PublicListThrottle`) se aplica antes de comprobar el método y de validar la zona y los filtros, y cuenta por `REMOTE_ADDR` (`NUM_PROXIES = 0`). `category` y `q` son opcionales: `parse_public_query` los valida junto con la zona dentro de `get`. Si fallan a la vez zona y filtros, `invalid_parameters` lleva los códigos de todos; `zone_inverted` y `zone_too_large` solo salen si los filtros son válidos. El selector los aplica en la misma consulta; la comparación del texto usa `title_folded`, una columna generada por `translate()` con la tabla de `folding.py`, y el texto buscado no se registra en logs ni se devuelve en los errores. Todas las respuestas de la vista, errores incluidos, llevan la marca de `mark_response_cookieless` y salen sin cookies. Los errores salen con `Cache-Control: no-store`, y solo el 200 es cacheable. El módulo de negociación no importa `rest_framework.views`: DRF resuelve esa clase al importar la vista. Aunque exista el middleware de autenticación, la vista sigue sin leer la sesión: un test cuenta sus consultas y exige que ninguna toque `django_session`, también con una cookie de sesión válida, caducada o mal formada. Con una cookie mal formada, también la de nulos, `SessionMiddleware` añade a la respuesta el borrado de la cookie y la marca lo quita.
 
+## Municipios
+La app `places` guarda los municipios del fichero NGMEP del IGN, versionado sin cambios de bytes (`.gitattributes` con `-text`) y protegido por un test de huella. La carga (`load_municipalities <ruta>`) analiza y valida el fichero entero antes de escribir, y lo escribe en una transacción: si algo falla, la tabla queda como estaba, y una segunda carga no escribe nada y conserva las claves primarias. Es una orden manual: nada la ejecuta al arrancar ni en el despliegue.
+
+Las sugerencias (`GET|HEAD /api/v1/public/municipalities/?q=<texto>`) siguen el mismo patrón que la lista pública de bienes: sin autenticación, sin sesión y sin cookies. `q` es obligatorio, una sola vez y de 2 a 64 caracteres tras NFC y recorte; devuelve como máximo 8 resultados con seis campos y la cita de la fuente, que la descripción del contrato repite con la misma constante. El 200 lleva `Cache-Control: private, max-age=60`; los errores, `no-store`. El límite propio es de 120 peticiones por minuto y por IP (`REMOTE_ADDR`, con IPv6 agrupada por /64), con contador distinto del de la lista pública; cuentan también las peticiones inválidas, HEAD y OPTIONS, pero no las rechazadas. Con más de 1 000 parámetros en la consulta, la respuesta es un `bad_request`. La ruta sin barra final recibe el 301 de `APPEND_SLASH` hacia la ruta con barra, sin `Cache-Control` y con `q` en `Location`; los clientes usan siempre la ruta con barra.
+
 ## Autenticación y sesión
 Registro, entrada, «quién soy» y salida (`/api/v1/auth/register/`, `/login/`, `/session/` y `/logout/`, en `apps/users`). La autenticación es la sesión de Django con CSRF, en el mismo origen que la página; JWT y la aplicación móvil quedan fuera por ahora.
 - **Sesión**: motor de BD de `django.contrib.sessions` a través de `apps.core.session_store` (`SESSION_ENGINE`), con la misma tabla y el mismo modelo. Una cookie mal formada (todo lo que no sean 32 caracteres de a-z y 0-9) equivale a no tener sesión: no se consulta la BD con ella y la respuesta la retira. La cookie es `HttpOnly` y `SameSite=Lax` (y `Secure` en producción), y caduca a los 14 días fijos: `SESSION_SAVE_EVERY_REQUEST` está apagado y la actividad no la renueva. Una sesión es válida si existe, no ha caducado y su cuenta está activa.
@@ -116,9 +134,9 @@ Registro, entrada, «quién soy» y salida (`/api/v1/auth/register/`, `/login/`,
 - **CSRF de doble envío**: la cookie `csrftoken` es legible por la página y la petición debe repetirla en la cabecera `X-CSRFToken`. El token no está ligado a la sesión; lo que se garantiza es que cambia al abrir una sesión. «Quién soy» lo deja en la cookie con `get_token`.
 - **CSRF explícito en vistas anónimas** (`core/csrf.py`): DRF marca sus vistas como exentas y su autenticación por sesión solo comprueba el token a quien ya está autenticado, así que el registro, la entrada y la salida, que son anónimos, heredan `CsrfEnforcedMixin`. Este ejecuta `CSRFCheck` sobre el `HttpRequest` de Django con `POST` vacío, en `initial()` y para los métodos no seguros que la vista admite, y lanza `csrf_failed` (403, distinto de `forbidden`) sin el motivo. Un test recorre el URLconf y exige el mixin a toda vista con un método no seguro: si se monta el admin o una `ViewSet`, esa guarda falla y hay que decidir.
 - **Cuerpo acotado** (`core/request_body.py`): `read_json_object` lee como mucho 4096 bytes (más uno, para detectar el exceso), rechaza `Transfer-Encoding` y una longitud declarada mayor con `payload_too_large` (413), y todo lo que no sea un objeto JSON con `invalid_request` (400). `read_text_fields` exige texto o nulo en cada campo. Estas vistas no usan `request.data` ni `request.body`.
-- **Límite de registro** (`users/throttling.py`): `RegistrationThrottle` (un `SimpleRateThrottle`) permite 10 peticiones por hora y por IP, la de la conexión (`NUM_PROXIES = 0`). `ip_bucket` agrupa las direcciones IPv6 por su prefijo /64, desenvuelve las IPv4 mapeadas y manda las vacías o no válidas a un cubo fijo. Solo anota las peticiones que deja pasar: las que rechaza él mismo no cuentan, y DRF no devuelve `retry_after` si el historial pasara de 10. Los contadores viven en la caché por defecto, en memoria y por proceso, hasta la spec de despliegue.
+- **Límite de registro** (`users/throttling.py`): `RegistrationThrottle` (un `SimpleRateThrottle`) permite 10 peticiones por hora y por IP, la de la conexión (`NUM_PROXIES = 0`). `ip_bucket` (`core/ip.py`) agrupa las direcciones IPv6 por su prefijo /64, desenvuelve las IPv4 mapeadas y manda las vacías o no válidas a un cubo fijo. Solo anota las peticiones que deja pasar: las que rechaza él mismo no cuentan, y DRF no devuelve `retry_after` si el historial pasara de 10. Los contadores viven en la caché por defecto, en memoria y por proceso, hasta la spec de despliegue.
 - **Límites de la entrada** (`users/throttling.py`), los dos en el almacén `login`:
-  - `LoginIpThrottle`: 20 peticiones por minuto y por IP (`ip_bucket`), con ventana deslizante. Cuenta toda petición que deja pasar, también las que acaban en otro rechazo; las que rechaza él mismo no cuentan ni alargan la espera.
+  - `LoginIpThrottle`: 20 peticiones por minuto y por IP (`ip_bucket` de `core/ip.py`), con ventana deslizante. Cuenta toda petición que deja pasar, también las que acaban en otro rechazo; las que rechaza él mismo no cuentan ni alargan la espera.
   - `LoginFailureLimit`: 5 entradas fallidas en 15 minutos por par de IP y email normalizado. Solo anota los fallos de credenciales; un acierto no reinicia el contador, y con el par bloqueado se rechaza también la contraseña correcta, sin comprobarla. La clave (`login_pair_key`) es `login_pair:<cubo de la IP>:<HMAC-SHA256 del email normalizado>`, con sal propia y `SECRET_KEY` en el HMAC: lleva el cubo de la IP en claro y no lleva el email, y al cambiar `SECRET_KEY` los contadores anteriores dejan de contar.
   - La espera de los dos sale de la anotación que deja el recuento por debajo del límite (`wait_seconds`), no de la más antigua.
 - **Almacén `login`** (`CACHES` en `config/settings/base.py`): `LocMemCache` aparte de `default`, con `LOCATION` propia, 20 000 entradas y `CULL_FREQUENCY` 10, para que el tráfico del mapa y del registro no expulse sus contadores. Está en memoria y por proceso, como el de `default`, hasta la spec de despliegue.
