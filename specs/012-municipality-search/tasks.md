@@ -84,7 +84,7 @@ Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que dej
     - la cita en el cuerpo.
   - La mutación que añade `population` al serializer o a `.values` hace fallar los tests de la lista blanca.
 
-- [ ] **T8. Caché privada y respuesta sin cookies.** RF-8 · [mecanismo]
+- [x] **T8. Caché privada y respuesta sin cookies.** RF-8 · [mecanismo]
   - Commit: `feat(places): keep suggestions private and cookieless`
   - `patch_cache_control(private=True, max_age=60)` en el 200 y `finalize_response` con `mark_response_cookieless`.
   - Captura de `TooManyFieldsSent`, comprobada primero sin capturarlo, con `ApiError("bad_request")` lanzado fuera del `except`.
