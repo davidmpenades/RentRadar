@@ -73,7 +73,7 @@ Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que dej
     - la mutación que cambia `contains` por `__regex` o por un LIKE sin escapar hace fallar los tests de `%`, `_`, `\`, `.*` y comillas;
     - `pytest --run-measurement` da una mediana ≤ 20 ms y un máximo ≤ 100 ms en «sa», «valencia» y «zzzz», con el resultado anotado para validation.md.
 
-- [ ] **T7. Vista, serializer y ruta.** RF-4, RF-5, RF-6, RF-9 · [mecanismo]
+- [x] **T7. Vista, serializer y ruta.** RF-4, RF-5, RF-6, RF-9 · [mecanismo]
   - Commit: `feat(places): add the municipality suggestions endpoint`
   - `serializers.py` con la lista blanca de 6 campos y el serializer de documentación.
   - `views.py` con `MunicipalitySuggestionView`: sin autenticación, `AllowAny`, GET y HEAD, `ApiError("invalid_parameters", {"q": código})`, y `results` más `attribution`.
