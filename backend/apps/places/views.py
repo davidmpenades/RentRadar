@@ -3,9 +3,11 @@ from django.utils.cache import patch_cache_control
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from apps.core.api import ApiError
+from apps.core.ip import ip_bucket
 from apps.core.middleware import mark_response_cookieless
 from apps.core.serializers import ApiErrorSerializer
 from apps.places.rules import (
@@ -23,10 +25,25 @@ from apps.places.serializers import (
 SUGGESTIONS_MAX_AGE = 60
 
 
+class MunicipalitySuggestionThrottle(SimpleRateThrottle):
+    # La tasa va en la clase: THROTTLE_RATES se lee al importar y no se puede cambiar
+    # No hereda de AnonRateThrottle: quien ya tiene sesión también queda limitado
+    rate = "120/min"
+    scope = "municipality_suggestions"
+
+    def get_cache_key(self, request, view):
+        # Sin proxy de confianza, el identificador es REMOTE_ADDR
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": ip_bucket(self.get_ident(request)),
+        }
+
+
 class MunicipalitySuggestionView(APIView):
     # Sin autenticación: la respuesta es igual para todos y la sesión no se toca
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [MunicipalitySuggestionThrottle]
     http_method_names = ["get", "head"]
 
     @extend_schema(

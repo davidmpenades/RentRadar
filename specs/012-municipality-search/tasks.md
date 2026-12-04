@@ -96,7 +96,7 @@ Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que dej
     - la misma respuesta para anónimo, usuario y staff.
   - Pruebas de mecanismo: `public=True`, quitar `finalize_response` y quitar la captura hacen fallar sus tests.
 
-- [ ] **T9. Límite propio de 120 por minuto.** RF-7 · [mecanismo]
+- [x] **T9. Límite propio de 120 por minuto.** RF-7 · [mecanismo]
   - Commit: `feat(places): rate limit municipality suggestions`
   - `MunicipalitySuggestionThrottle(SimpleRateThrottle)` con `rate`, `scope` y `get_cache_key` con `ip_bucket`, sin claves nuevas en `REST_FRAMEWORK` ni en `CACHES`.
   - Hecho cuando hay tests en verde, con reloj falso, de:
