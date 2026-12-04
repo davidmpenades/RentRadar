@@ -15,7 +15,7 @@ Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que dej
     - ningún fichero importa `ip_bucket` desde `apps.users`;
     - la suite completa de pytest está en verde tras mover (los scripts de mutación de la 009 y la 015 no se tocan).
 
-- [ ] **T2. Carácter prohibido y reglas puras del texto y de las formas buscables.** RF-4, RF-6
+- [x] **T2. Carácter prohibido y reglas puras del texto y de las formas buscables.** RF-4, RF-6
   - Commit: `feat(places): add place text and searchable form rules`
   - `contains_control_or_format_character` en `apps/core/text.py` (Cc, Cf, Zl, Zp, Cs, Co).
   - `apps/places/__init__.py` y `rules.py`: constantes de la spec, `WORD_SEPARATORS`, `normalize_for_search`, `searchable_forms`, `search_text_of`, `folded_name`, `parse_place_text`, `is_inside_spain` y `ATTRIBUTION`.
