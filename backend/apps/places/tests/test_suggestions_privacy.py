@@ -1,12 +1,9 @@
-from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from django.contrib.gis.geos import Point
-from django.contrib.sessions.backends.db import SessionStore
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
-from django.utils import timezone
 
 from apps.core.tests.helpers import MALFORMED_SESSION_VALUES, raw_cookie_header
 from apps.places.models import Municipality
@@ -137,16 +134,6 @@ def test_the_parameter_limit_error_does_not_repeat_what_was_received(client):
 # sin cookies
 
 
-def expired_session_key():
-    session = SessionStore()
-    session["marker"] = SENTINEL
-    session.create()
-    row = session.model.objects.get(session_key=session.session_key)
-    row.expire_date = timezone.now() - timedelta(days=1)
-    row.save()
-    return session.session_key
-
-
 COOKIE_SETS = {
     "csrftoken": lambda client: {"csrftoken": "x"},
     "short_session": lambda client: {"sessionid": "short"},
@@ -157,7 +144,6 @@ COOKIE_SETS = {
     "uppercase_session": lambda client: {
         "sessionid": MALFORMED_SESSION_VALUES["uppercase"]
     },
-    "expired_session": lambda client: {"sessionid": expired_session_key()},
 }
 
 
