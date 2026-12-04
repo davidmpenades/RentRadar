@@ -1,3 +1,7 @@
+from decimal import Decimal
+
+from apps.places.parsing import MunicipalityRow
+
 HEADER = (
     "COD_INE;ID_REL;COD_GEO;COD_PROV;PROVINCIA;NOMBRE_ACTUAL;POBLACION_MUNI;"
     "SUPERFICIE;PERIMETRO;COD_INE_CAPITAL;CAPITAL;POBLACION_CAPITAL;HOJA_MTN25;"
@@ -47,3 +51,17 @@ def build_file(rows, *, header=HEADER, ending="\r\n"):
     # Como el del IGN: ISO-8859-1, «;» y CRLF también en la última línea
     lines = [header, *(";".join(row) for row in rows)]
     return "".join(line + ending for line in lines).encode("iso-8859-1")
+
+
+def make_municipality_row(index=0, **overrides):
+    # Una fila ya validada, como las que entrega el analizador: código de cinco cifras
+    values = {
+        "ine_code": f"{index + 1:05d}",
+        "name": f"Municipio {index}",
+        "province": "Provincia",
+        "longitude": -2.5 + (index % 100) / 100,
+        "latitude": 40.0 + (index % 40) / 10,
+        "population": 1000 + index,
+        "area_hectares": Decimal("10.5"),
+    }
+    return MunicipalityRow(**{**values, **overrides})

@@ -47,7 +47,7 @@ Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que dej
     - los tests de BD están en verde: duplicado con el nombre de la restricción y cada CHECK rechaza (longitudes, población, superficie 0 y NaN, punto fuera de España y NaN);
     - la migración está aplicada en la BD de desarrollo con `migrate` (permiso preaprobado solo para esta migración), sin cargar ningún dato.
 
-- [ ] **T5. Servicio y orden de carga.** RF-1, RF-2, RF-3 · [mecanismo]
+- [x] **T5. Servicio y orden de carga.** RF-1, RF-2, RF-3 · [mecanismo]
   - Commit: `feat(places): add the municipality load command`
   - `services.py` con `load_municipalities(rows)` y `LoadSummary`.
   - `management/commands/load_municipalities.py`: recibe la ruta, sin guarda de entorno; el error es un código y una fila y se lanza fuera del `except`.
