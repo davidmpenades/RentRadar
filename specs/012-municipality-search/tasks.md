@@ -25,7 +25,7 @@ Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que dej
     - de las formas de «Ayala/Aiara» y de «Castell d'Aro, Platja d'Aro i s'Agaró», y de que `search_text_of` delimita con «\n»;
     - de `is_inside_spain`: bordes, Atlántico y NaN.
 
-- [ ] **T3. Fichero versionado, su cita y su analizador puro.** RF-2
+- [x] **T3. Fichero versionado, su cita y su analizador puro.** RF-2
   - Commit: `feat(places): add the NGMEP municipality file and its parser`
   - `backend/apps/places/data/municipalities_ngmep_2026.csv`, copiado byte a byte.
   - `ATTRIBUTION.txt` con la única línea `NGMEP CC-BY 4.0 ign.es`.
