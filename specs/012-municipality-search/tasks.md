@@ -37,7 +37,7 @@ Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que dej
     - hay un test por condición de RF-2 (cabecera, 7 999 y 8 000 filas, columnas, INE repetido, sin seis ceros o provincia 53, U+0007, U+202E, byte 0x85, longitudes, Atlántico, números mal formados) con su código y su línea;
     - las 8 132 filas reales se analizan sin error.
 
-- [ ] **T4. Modelo, app y migración.** RF-1 · [permiso]
+- [x] **T4. Modelo, app y migración.** RF-1 · [permiso]
   - Commit: `feat(places): add the municipality model`
   - `apps.py`, `models.py` con la unicidad y los CHECK con nombre del plan, `apps.places` en `INSTALLED_APPS` y `migrations/0001_initial.py`.
   - Hecho cuando:
