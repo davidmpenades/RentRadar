@@ -107,7 +107,7 @@ Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que dej
     - X-Forwarded-For ignorado; el /64 compartido; la clave `unknown` sin `REMOTE_ADDR`.
   - Cada mutación tiene su test que falla: el límite dentro de `get`, anotar las rechazadas, `get_ident` sin cubo, X-Forwarded-For, clave `None` y el scope de la lista pública.
 
-- [ ] **T10. Contrato regenerado y documentación de la app.** RF-9 · [permiso]
+- [x] **T10. Contrato regenerado y documentación de la app.** RF-9 · [permiso]
   - Commit: `feat(api): publish municipality suggestions in the contract`
   - `extend_schema` con `operation_id`, la etiqueta, `q` (con `minLength`/`maxLength` o en la descripción) y `ATTRIBUTION` en la descripción.
   - `backend/openapi.json` y `frontend/src/api/schema.gen.ts` regenerados.

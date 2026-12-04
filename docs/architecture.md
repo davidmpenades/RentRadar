@@ -75,6 +75,18 @@ backend/
     │   ├── urls.py        # assets/<id>/photos/, assets/<id>/photo-preview/ y assets/<id>/photos/<id>/, bajo api/v1/
     │   ├── management/commands/clean_orphan_photos.py  # Comando de limpieza: por defecto solo lista
     │   └── migrations/    # 0001 crea Photo y PhotoUploadWindow
+    ├── places/            # Municipios de España y sus sugerencias de búsqueda
+    │   ├── rules.py       # Reglas puras: texto de búsqueda, formas buscables, ámbito de España y la cita
+    │   ├── parsing.py     # parse_municipality_file (puro): valida el fichero y devuelve las filas o un FileError con código y línea
+    │   ├── data/          # municipalities_ngmep_2026.csv (ISO-8859-1, CRLF, sin tocar) y ATTRIBUTION.txt
+    │   ├── models.py      # Municipality: código INE único, punto en geography y CHECK con nombre
+    │   ├── services.py    # load_municipalities: carga atómica e idempotente, con el recuento de altas, cambios y sin cambios
+    │   ├── selectors.py   # suggest_municipalities: hasta 8 sugerencias, solo con el ORM
+    │   ├── serializers.py # Lista blanca de seis campos y esquemas de la documentación
+    │   ├── views.py       # MunicipalitySuggestionView y su límite propio de 120 por minuto
+    │   ├── urls.py        # Ruta public/municipalities/, montada bajo api/v1/ en config/urls.py
+    │   ├── management/commands/load_municipalities.py  # Orden de carga: recibe la ruta del fichero
+    │   └── migrations/    # 0001 crea Municipality
     └── <app>/
         ├── models.py
         ├── services.py    # Escrituras y reglas de negocio
@@ -109,6 +121,11 @@ Los servicios no devuelven los errores de Django tal cual: los traducen a `Domai
 
 ## API pública
 La lista pública (`GET|HEAD /api/v1/public/assets/`) no autentica al visitante ni toca la sesión: `authentication_classes` está vacío y la respuesta no depende de cookies ni de cabeceras. El límite de peticiones (`PublicListThrottle`) se aplica antes de comprobar el método y de validar la zona y los filtros, y cuenta por `REMOTE_ADDR` (`NUM_PROXIES = 0`). `category` y `q` son opcionales: `parse_public_query` los valida junto con la zona dentro de `get`. Si fallan a la vez zona y filtros, `invalid_parameters` lleva los códigos de todos; `zone_inverted` y `zone_too_large` solo salen si los filtros son válidos. El selector los aplica en la misma consulta; la comparación del texto usa `title_folded`, una columna generada por `translate()` con la tabla de `folding.py`, y el texto buscado no se registra en logs ni se devuelve en los errores. Todas las respuestas de la vista, errores incluidos, llevan la marca de `mark_response_cookieless` y salen sin cookies. Los errores salen con `Cache-Control: no-store`, y solo el 200 es cacheable. El módulo de negociación no importa `rest_framework.views`: DRF resuelve esa clase al importar la vista. Aunque exista el middleware de autenticación, la vista sigue sin leer la sesión: un test cuenta sus consultas y exige que ninguna toque `django_session`, también con una cookie de sesión válida, caducada o mal formada. Con una cookie mal formada, también la de nulos, `SessionMiddleware` añade a la respuesta el borrado de la cookie y la marca lo quita.
+
+## Municipios
+La app `places` guarda los municipios del fichero NGMEP del IGN, versionado sin cambios de bytes (`.gitattributes` con `-text`) y protegido por un test de huella. La carga (`load_municipalities <ruta>`) analiza y valida el fichero entero antes de escribir, y lo escribe en una transacción: si algo falla, la tabla queda como estaba, y una segunda carga no escribe nada y conserva las claves primarias. Es una orden manual: nada la ejecuta al arrancar ni en el despliegue.
+
+Las sugerencias (`GET|HEAD /api/v1/public/municipalities/?q=<texto>`) siguen el mismo patrón que la lista pública de bienes: sin autenticación, sin sesión y sin cookies. `q` es obligatorio, una sola vez y de 2 a 64 caracteres tras NFC y recorte; devuelve como máximo 8 resultados con seis campos y la cita de la fuente, que la descripción del contrato repite con la misma constante. El 200 lleva `Cache-Control: private, max-age=60`; los errores, `no-store`. El límite propio es de 120 peticiones por minuto y `REMOTE_ADDR`, con contador distinto del de la lista pública; cuentan también las peticiones inválidas, HEAD y OPTIONS, pero no las rechazadas. Con más de 1 000 parámetros en la consulta, la respuesta es un `bad_request`. La ruta sin barra final recibe el 301 de `APPEND_SLASH` hacia la ruta con barra, sin `Cache-Control` y con `q` en `Location`; los clientes usan siempre la ruta con barra.
 
 ## Autenticación y sesión
 Registro, entrada, «quién soy» y salida (`/api/v1/auth/register/`, `/login/`, `/session/` y `/logout/`, en `apps/users`). La autenticación es la sesión de Django con CSRF, en el mismo origen que la página; JWT y la aplicación móvil quedan fuera por ahora.

@@ -1,6 +1,6 @@
 from django.core.exceptions import TooManyFieldsSent
 from django.utils.cache import patch_cache_control
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
@@ -13,6 +13,8 @@ from apps.core.serializers import ApiErrorSerializer
 from apps.places.rules import (
     ATTRIBUTION,
     MAX_SUGGESTIONS,
+    MAX_TEXT_LENGTH,
+    MIN_TEXT_LENGTH,
     PlaceTextError,
     parse_place_text,
 )
@@ -49,6 +51,23 @@ class MunicipalitySuggestionView(APIView):
     @extend_schema(
         operation_id="listMunicipalitySuggestions",
         tags=["public"],
+        description=(
+            "Sugerencias de municipios de España por nombre o código INE, "
+            f"hasta {MAX_SUGGESTIONS}. {ATTRIBUTION}."
+        ),
+        parameters=[
+            OpenApiParameter(
+                name="q",
+                location=OpenApiParameter.QUERY,
+                required=True,
+                type={
+                    "type": "string",
+                    "minLength": MIN_TEXT_LENGTH,
+                    "maxLength": MAX_TEXT_LENGTH,
+                },
+                description="Texto a buscar; se admite una sola vez.",
+            )
+        ],
         responses={
             200: MunicipalitySuggestionListSerializer,
             400: ApiErrorSerializer,

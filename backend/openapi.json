@@ -814,6 +814,53 @@
                     }
                 }
             }
+        },
+        "/api/v1/public/municipalities/": {
+            "get": {
+                "operationId": "listMunicipalitySuggestions",
+                "description": "Sugerencias de municipios de España por nombre o código INE, hasta 8. Obra derivada de NGMEP CC-BY 4.0 ign.es.",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 64
+                        },
+                        "description": "Texto a buscar; se admite una sola vez.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "public"
+                ],
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MunicipalitySuggestionList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -879,6 +926,66 @@
                 "required": [
                     "email",
                     "password"
+                ]
+            },
+            "MunicipalitySuggestion": {
+                "type": "object",
+                "properties": {
+                    "ine_code": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "province": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "latitude": {
+                        "type": "number",
+                        "format": "double",
+                        "readOnly": true
+                    },
+                    "longitude": {
+                        "type": "number",
+                        "format": "double",
+                        "readOnly": true
+                    },
+                    "area_hectares": {
+                        "type": "number",
+                        "format": "double",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "area_hectares",
+                    "ine_code",
+                    "latitude",
+                    "longitude",
+                    "name",
+                    "province"
+                ]
+            },
+            "MunicipalitySuggestionList": {
+                "type": "object",
+                "properties": {
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MunicipalitySuggestion"
+                        },
+                        "readOnly": true
+                    },
+                    "attribution": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "attribution",
+                    "results"
                 ]
             },
             "Photo": {
