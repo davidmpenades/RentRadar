@@ -64,7 +64,7 @@ Cada tarea es un commit atómico, en inglés, en una línea y sin firma, que dej
     - borrar todo e insertar hace fallar el test de las claves primarias conservadas;
     - una llamada a `urlopen` hace fallar el test con la red bloqueada.
 
-- [ ] **T6. Selector de sugerencias y medición.** RF-4 · [mecanismo]
+- [x] **T6. Selector de sugerencias y medición.** RF-4 · [mecanismo]
   - Commit: `feat(places): add the municipality suggestion selector`
   - `selectors.py` con `suggest_municipalities(*, text, limit)`, solo con el ORM: `contains`, y `Case/When` desde los mismos Q.
   - `tests/test_measurement.py` con el marcador `measurement`.
