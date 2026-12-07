@@ -4,12 +4,15 @@ import { fetchPublicAssets } from "../api/publicAssets";
 import { es } from "../i18n/es";
 import { circlesToFeatureCollection } from "../map/circles";
 import { loadAssetsForView } from "../map/loadAssets";
-import { MapView } from "../map/MapView";
+import { centering, freeZoneFrom } from "../map/centering";
+import { MapView, type CenterRequest } from "../map/MapView";
+import { assetsRequestKey, canReuseLoaded } from "../map/requestReuse";
 import type { VisibleBounds } from "../map/requestBox";
 import { createRequestScheduler, REQUEST_DELAY_MS } from "../map/scheduler";
 import { atInitialView, type Viewport } from "../map/viewport";
 import { ResultsPanel } from "../panel/ResultsPanel";
 import { FilterBar } from "../search/FilterBar";
+import { PlaceField } from "../search/PlaceField";
 import {
   appliedFilters,
   clearFilters,
@@ -20,6 +23,8 @@ import {
   type AppliedFilters,
   type FilterState,
 } from "../search/filters";
+import type { PlaceSuggestion } from "../search/placeSearch";
+import { usePlaceSuggestions } from "../search/usePlaceSuggestions";
 import {
   coversMapControls,
   foldReducer,
@@ -64,8 +69,16 @@ export function MapPage() {
   const filtersRef = useRef<AppliedFilters>(NO_FILTERS);
   const schedulerRef = useRef<ReturnType<typeof createRequestScheduler<number>> | null>(null);
   const zoneRef = useRef<HTMLDivElement>(null);
+  // Verdadero desde que el mapa terminó de cargar, con su estilo; falso mientras el estilo falla
+  const mapReadyRef = useRef(false);
   // Lo que lee el observador del tamaño de la zona: el estado de plegado de la última pintura
   const foldRef = useRef(fold);
+  const [centerRequest, setCenterRequest] = useState<CenterRequest | null>(null);
+  const centerCountRef = useRef(0);
+  // Lo que lee el fin de un movimiento para saber si la respuesta cargada sirve tras centrar
+  const requestRef = useRef(request);
+  const lastKeyRef = useRef<string | null>(null);
+  const centeringRef = useRef(false);
 
   const view = viewState({
     styleFailed,
@@ -75,8 +88,32 @@ export function MapPage() {
   });
   const bar = barView(fold, filters, styleFailed);
   const layout = useWideLayout();
+  const isMapReady = useCallback(() => mapReadyRef.current, []);
+  // La zona libre se mide al elegir: depende de qué hay desplegado y de dónde están el zoom y la atribución en ese momento
+  const handleCenter = useCallback(
+    (suggestion: PlaceSuggestion) => {
+      const zone = zoneRef.current;
+      if (!zone) return;
+      const rectOf = (selector: string) => zone.querySelector(selector)?.getBoundingClientRect() ?? null;
+      const map = zone.getBoundingClientRect();
+      const free = freeZoneFrom({
+        map,
+        layout,
+        attribution: rectOf(".maplibregl-ctrl-attrib"),
+        zoom: rectOf(".maplibregl-ctrl-top-right .maplibregl-ctrl-group"),
+        panel: foldRef.current.panelFolded ? null : rectOf("[data-results-panel]"),
+      });
+      const target = centering(suggestion, free, { width: map.width, height: map.height });
+      centeringRef.current = true;
+      centerCountRef.current += 1;
+      setCenterRequest({ id: centerCountRef.current, ...target });
+    },
+    [layout],
+  );
+  const { state: placeState, dispatch: placeDispatch } = usePlaceSuggestions({ isMapReady, onCenter: handleCenter });
   useLayoutEffect(() => {
     foldRef.current = fold;
+    requestRef.current = request;
   });
 
   // Antes de pintar, para que a 667 × 375 el panel no se vea desplegado ni un instante; después, con cada cambio de tamaño de la zona (ventana o barra)
@@ -116,6 +153,7 @@ export function MapPage() {
       run: (scheduled) => {
         const bounds = boundsRef.current;
         if (!bounds) return;
+        lastKeyRef.current = assetsRequestKey(bounds, filtersRef.current);
         // Si el cuadro no se pide, el aviso llega en el mismo lote y «Buscando» no llega a pintarse
         setRequest(startLoading);
         setRequestedFilters(filtersRef.current);
@@ -137,6 +175,7 @@ export function MapPage() {
   }, []);
 
   const handleReady = useCallback((viewport: Viewport) => {
+    mapReadyRef.current = true;
     boundsRef.current = viewport.bounds;
     setAtInitial(atInitialView(viewport));
     schedulerRef.current?.runNow();
@@ -149,19 +188,42 @@ export function MapPage() {
   const handleMoveEnd = useCallback((viewport: Viewport) => {
     boundsRef.current = viewport.bounds;
     setAtInitial(atInitialView(viewport));
+    const justCentered = centeringRef.current;
+    centeringRef.current = false;
+    // Tras centrar en un sitio ya cargado el cuadro pedido es el mismo: se reutiliza la respuesta con la zona visible nueva
+    if (justCentered) {
+      const nextKey = assetsRequestKey(viewport.bounds, filtersRef.current);
+      if (canReuseLoaded(requestRef.current, lastKeyRef.current, nextKey)) {
+        setRequest((current) => (current.kind === "loaded" ? { ...current, visibleBounds: viewport.bounds } : current));
+        return;
+      }
+    }
     schedulerRef.current?.schedule();
   }, []);
 
   const handleStyleFailed = useCallback(() => {
     // Los círculos siguen montados hasta que se pinte el fallo: es la última vez que se sabe dónde estaba el foco
     setFocusRetry(document.activeElement?.closest(".fold-button") != null);
+    mapReadyRef.current = false;
+    // La barra se desmonta con el fallo: la lista no puede quedar abierta ni con una petición viva
+    placeDispatch({ type: "close" });
     setStyleFailed(true);
-  }, []);
+  }, [placeDispatch]);
 
   const handleStyleRetry = useCallback(() => {
+    mapReadyRef.current = false;
     setStyleFailed(false);
     setRequest(INITIAL_REQUEST);
   }, []);
+
+  // El foco pasa al círculo antes de que la barra se desmonte, o caería en body; el texto se conserva
+  const handleToggleBar = () => {
+    if (!fold.barFolded) {
+      placeDispatch({ type: "close" });
+      zoneRef.current?.querySelector<HTMLElement>('.fold-button[data-piece="bar"]')?.focus();
+    }
+    dispatchFold({ type: "toggleBar" });
+  };
 
   const handleRetry = useCallback(() => schedulerRef.current?.runNow(), []);
 
@@ -190,15 +252,17 @@ export function MapPage() {
           onSubmit={() => schedulerRef.current?.runNow()}
           onClearText={() => changeFilters(setText(filters, ""), "now")}
           onClearAll={() => changeFilters(clearFilters(), "now")}
-        />
+        >
+          <PlaceField state={placeState} layout={layout} dispatch={placeDispatch} />
+        </FilterBar>
       )}
-      <div ref={zoneRef} className="relative min-h-0 flex-1">
+      <div ref={zoneRef} data-map-zone className="relative min-h-0 flex-1">
         {bar.buttonMounted && (
           <FoldButton
             piece="bar"
             folded={fold.barFolded}
             filtersApplied={bar.filtersApplied}
-            onToggle={() => dispatchFold({ type: "toggleBar" })}
+            onToggle={handleToggleBar}
           />
         )}
         <MapView
@@ -206,6 +270,7 @@ export function MapPage() {
           styleFailed={styleFailed}
           focusRetry={focusRetry}
           resetSignal={resetSignal}
+          centerRequest={centerRequest}
           onStyleFailed={handleStyleFailed}
           onStyleRetry={handleStyleRetry}
           onReady={handleReady}

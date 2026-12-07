@@ -29,6 +29,10 @@ const styleUrl = validateStyleUrl(
 );
 
 const EMPTY_CIRCLES: CircleCollection = { type: "FeatureCollection", features: [] };
+const CENTERING_DURATION_MS = 200;
+
+// Cada petición lleva un número nuevo: así la misma vista pedida dos veces se atiende dos veces
+export type CenterRequest = { id: number; center: [number, number]; zoom: number };
 
 type MapViewProps = {
   circles: CircleCollection;
@@ -37,6 +41,7 @@ type MapViewProps = {
   focusRetry: boolean;
   // Cada cambio de este contador devuelve el mapa a la vista inicial
   resetSignal: number;
+  centerRequest: CenterRequest | null;
   onStyleFailed: () => void;
   onStyleRetry: () => void;
   onReady: (viewport: Viewport) => void;
@@ -97,6 +102,7 @@ export function MapView({
   styleFailed,
   focusRetry,
   resetSignal,
+  centerRequest,
   onStyleFailed,
   onStyleRetry,
   onReady,
@@ -106,6 +112,7 @@ export function MapView({
   const containerRef = useRef<HTMLDivElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
   const handledResetSignal = useRef(resetSignal);
+  const handledCenterId = useRef<number | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [loadedMap, setLoadedMap] = useState<MapLibreMap | null>(null);
 
@@ -159,6 +166,14 @@ export function MapView({
     // Sin essential: con movimiento reducido MapLibre pone la duración a cero
     loadedMap.easeTo({ center: [INITIAL_CENTER.longitude, INITIAL_CENTER.latitude], zoom: INITIAL_ZOOM });
   }, [loadedMap, resetSignal]);
+
+  useEffect(() => {
+    if (!centerRequest || centerRequest.id === handledCenterId.current) return;
+    // Se da por atendida aunque no haya mapa: no debe moverlo más tarde, cuando nadie lo espera
+    handledCenterId.current = centerRequest.id;
+    // Sin essential: con movimiento reducido MapLibre pone la duración a cero
+    loadedMap?.easeTo({ center: centerRequest.center, zoom: centerRequest.zoom, duration: CENTERING_DURATION_MS });
+  }, [loadedMap, centerRequest]);
 
   useEffect(() => {
     if (styleFailed && focusRetry) retryRef.current?.focus();
