@@ -1,5 +1,5 @@
 # Spec 026 — Buscador de municipios en la barra de filtros
-Estado: aprobada
+Estado: implementada
 Depende de: spec 006 (mapa público, zona visible, zona máxima, controles del mapa y aviso), spec 008 (barra de filtros), spec 012 (API pública de sugerencias de municipios), spec 016 (sistema visual, anillo de foco) y spec 020 (plegado de la barra y del panel; esta spec recalcula sus medidas).
 
 ## Contexto y objetivo
