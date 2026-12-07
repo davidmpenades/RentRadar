@@ -1,5 +1,5 @@
 # Spec 026 — Buscador de municipios en la barra de filtros
-Estado: borrador, pendiente de clarificar y aprobar
+Estado: borrador clarificado, pendiente de aprobar
 Depende de: spec 006 (mapa público, zona visible, zona máxima, controles del mapa y aviso), spec 008 (barra de filtros), spec 012 (API pública de sugerencias de municipios), spec 016 (sistema visual, anillo de foco) y spec 020 (plegado de la barra y del panel; esta spec recalcula sus medidas).
 
 ## Contexto y objetivo
@@ -183,8 +183,24 @@ Las capturas de estas medidas (una por ancho) están fuera del repositorio. De e
 - El teclado virtual no se mide con un teclado real.
 - Las medidas nuevas de la barra y la lista se verifican en el navegador y no tienen test automático que las vigile; solo la lógica pura y lo leído de `fold.css`.
 
+## Decisiones de la clarificación
+Propuestas, una por cada duda abierta con su recomendación; quedan pendientes de la aprobación de la spec, y cada una se cierra con un sí o con otra opción.
+
+| Id | Duda | Propuesta | Dónde queda |
+|---|---|---|---|
+| D-1 | Q-1 colocación de la lista | A: bajo la atribución y a la izquierda del zoom | RF-4 |
+| D-2 | Q-2 orden de las filas | A: «Dónde» debajo de los chips, con el hueco del círculo recalculado | RF-1, RF-12 |
+| D-3 | Q-3 zoom máximo de centrado | 14 | RF-8 |
+| D-4 | Q-4 Intro con petición pendiente | A: espera y elige la primera si el texto no ha cambiado | RF-7 |
+| D-5 | Q-5 campo y mapa | A: el campo conserva el nombre hasta que se edite | RF-7 |
+| D-6 | Q-6 sin `area_hectares` | A: zoom máximo de centrado | RF-8 |
+| D-7 | Q-7 zona libre y margen | A: centrar en la zona libre con 8 px de margen | RF-8 |
+| D-8 | Q-8 cita | A: solo al pie de la lista; la 024 la repite en sus créditos | RF-3 |
+| D-9 | Q-9 contrato de la 012 | A: `area_hectares` opcional ahora; corregirlo por /sdd-change de la 012, aparte | RF-13 |
+| D-10 | Cota de la zona máxima frente al círculo | La cota gana: un municipio muy grande se muestra con la cota aunque su círculo no quepa | RF-8 |
+
 ## Dudas abiertas
-Cada una con la recomendación y su coste; las resuelve el responsable en la aprobación.
+Cada una con la recomendación y su coste; las resuelve el responsable en la aprobación. Las decisiones de arriba son la recomendación de cada una.
 
 - **Q-1. ¿Dónde se coloca la lista respecto de la atribución, el zoom y el círculo «Filtros»?** La lista baja de la barra sobre el mapa y cruza la fila de la atribución (por debajo de 900 px ocupa todo el ancho desde x = 50). Opciones: (A) la lista empieza por debajo de la atribución (a 24 px del borde del mapa) y se queda a la izquierda del zoom con un margen de 8 px (ancho de unos 300 px a 375 px); (B) la lista vive dentro de la barra y la agranda mientras está abierta: el mapa se redimensiona y vuelve a pedir bienes por una acción que no es una búsqueda; (C) la lista tapa los controles mientras está abierta: incumple RF-4. **Recomiendo A.** Coste: la lista queda separada 24 px del campo y a 667 × 375 solo caben 2 o 3 opciones; el círculo «Filtros» queda bajo el borde izquierdo de la lista salvo que la lista empiece en x ≥ 48 (también por decidir con A).
 - **Q-2. Orden de las filas de la barra.** Por debajo de 900 px la barra ya tiene dos filas (campo de texto y chips), así que «segunda fila» no dice por sí sola si «Dónde» va entre ellas o al final; desde 900 px la barra es una sola fila. Con «Dónde» al final queda la última, y el círculo «Filtros» (que cruza el borde inferior de la barra, de x = 0 a 44 por debajo de 900 px) cae sobre su borde. Opciones: (A) «Dónde» abajo y recalcular el hueco del círculo; (B) «Dónde» arriba, antes del campo de texto: los chips siguen siendo lo último y el hueco de la 020 no cambia, pero la lista tapa el campo de texto y los chips al abrirse. **Recomiendo A**, por la decisión ya tomada de una segunda fila. Coste: `--fold-bar-gap` baja de 8 y 10 px a 4 px (RF-12).
@@ -197,7 +213,7 @@ Cada una con la recomendación y su coste; las resuelve el responsable en la apr
 
 - **Q-9. Dependencia abierta de la 012: dos puntos del contrato que no son de esta spec.** (1) `area_hectares` no figura como obligatorio en `openapi.json`, aunque la 012 (RF-5) lo devuelve siempre. (2) La descripción del contrato dice «por nombre o código INE», y la 012 solo define la búsqueda por nombre. Esta spec no toca el contrato. Opciones: (A) dejarlo como está: la 026 trata `area_hectares` como opcional (Q-6) y no depende de la búsqueda por código; (B) corregir el contrato en la 012 por /sdd-change (marcar el campo obligatorio y ajustar la descripción), y que la 026 lo use como obligatorio. **Recomiendo A ahora y B como /sdd-change aparte de la 012.** Coste de A: la 026 carga con una rama de código por un campo que el servidor siempre envía y con una descripción que promete más de lo que hace; coste de B: un cambio de contrato con permiso expreso, regeneración de tipos y el control de desfase de la 006, fuera del alcance de esta spec.
 
-Aceptado como riesgo (sin decisión): teclado virtual sin medir; un solo idioma; sin caché propia de sugerencias más allá de la del navegador (012: `private, max-age=60`).
+Aceptado como riesgo (sin decisión): teclado virtual sin medir; un solo idioma; sin caché propia de sugerencias más allá de la del navegador (012: `private, max-age=60`); 13 RF, por debajo del tope de 15 y por encima del objetivo de 8, porque cada uno trae su prueba y fusionarlos quitaría trazabilidad; dos avisos de la consola (no errores) del estilo del mapa de terceros (`highway-shield-non-us` y `highway-shield-us-interstate`), que ya salen sin cambios en el código.
 
 ## Criterios de finalización
 - Los tests de vitest, `npm run build` y `npx eslint` de los ficheros tocados, en verde.
