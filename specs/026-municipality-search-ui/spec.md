@@ -119,7 +119,7 @@ Las capturas de estas medidas (una por ancho) están fuera del repositorio. De e
   1. el círculo de igual área cabe entero en la zona libre de centrado, con 8 px de margen (D-7);
   2. no supera el zoom máximo de centrado (14, D-3);
   3. no baja de la cota de la zona máxima: ningún centrado deja el panel en «Acerca el mapa para ver los bienes».
-  - La condición 3 gana a la 1 (D-10): un municipio muy grande (hoy, el mayor mide 175 022,91 ha) se muestra con la cota aunque su círculo no quepa.
+  - La condición 3 gana a la 1 (D-10): si un círculo no cabe sin pasar de la cota, se muestra con la cota aunque no quepa. Con los datos reales y las disposiciones medidas (el mayor, Cáceres con 175 022,91 ha, pide 286 celdas frente al máximo de 2 200) ningún municipio la alcanza, así que esta regla se verifica solo en vitest.
   - El punto del municipio queda en el centro de la zona libre de centrado, no en el del mapa, para no quedar bajo el panel desplegado ni bajo los controles.
   - El movimiento es de 200 ms como mucho; con movimiento reducido pedido por el usuario es inmediato (016).
   - Criterio: con un municipio pequeño (zoom máximo), uno mediano (el círculo toca los bordes de la zona libre, con un margen de 8 px) y uno muy grande (cota), a 375 × 667 con el panel desplegado y plegado, a 667 × 375 y a 1280 × 800, el centro del municipio queda en el centro de la zona libre (±2 px) y su círculo no sale de ella salvo en el caso de la cota; el panel nunca muestra «Acerca el mapa» tras centrar.

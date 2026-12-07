@@ -173,7 +173,7 @@ Entrada, en píxeles de la ventana: `layout`; los rectángulos de la zona del ma
 |---|---|
 | Con la barra de 160 px, la zona del mapa a 667 × 375 mide 159 px, con 118 de controles, y la lista tiene sitio para una o dos opciones, menos de las «2 o 3» de D-1 | La T5 y la T7 lo miden; con una o dos opciones enteras se sigue y se documenta con la medida; se para solo si no cabe una entera |
 | `easeTo` sin movimiento puede no emitir `moveend` | D10; el navegador cuenta las peticiones eligiendo dos veces el mismo municipio |
-| Los límites que da MapLibre tras `easeTo` difieren de los calculados y la cota cae justo en el borde | Se toma el extremo superior de la bisección (+0,01); se comprueba con Cáceres (175 022,91 ha) en los tres anchos |
+| Los límites que da MapLibre tras `easeTo` difieren de los calculados y la cota cae justo en el borde | Se toma el extremo superior de la bisección (+0,01); se comprueba en vitest, porque Cáceres (175 022,91 ha) no llega a la cota en ninguno de los tres anchos |
 | El aviso queda por debajo de la lista si `position: fixed` crea otro orden de apilamiento | Se mide con el aviso provocado y la lista abierta |
 | React mueve el cursor al final cuando la limpieza cambia el valor | Solo ocurre al pegar o teclear un invisible; aceptado |
 | Tercera copia de `readJson` y del envoltorio de `TypeError` en `municipalities.ts` (ya están en `publicAssets.ts` y en `session.ts`) | Extraer exige tocar ficheros fuera de la lista: queda como deuda anotada en la validación y en `MEMORY.md`, con la extracción como tarea posterior |
