@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { arrivalFilters, parseArrival } from "./arrival";
+import { arrivalFilters, arrivalPlaceState, parseArrival } from "./arrival";
 import { CATEGORY_CHIPS } from "./categories";
+import { INITIAL_PLACE_STATE } from "./placeSearch";
 
 const place = {
   ine_code: "46250",
@@ -105,5 +106,20 @@ describe("arrivalFilters", () => {
 
   it("sin nada puesto, los filtros están vacíos", () => {
     expect(arrivalFilters(EMPTY)).toEqual({ text: "", category: null });
+  });
+});
+
+describe("arrivalPlaceState", () => {
+  it("con lugar, el campo enseña su nombre, elegido y con la lista cerrada", () => {
+    expect(arrivalPlaceState({ text: "", category: null, place })).toEqual({
+      ...INITIAL_PLACE_STATE,
+      text: "València",
+      chosen: true,
+    });
+    expect(arrivalPlaceState({ text: "", category: null, place }).open).toBe(false);
+  });
+
+  it("sin lugar, el estado inicial de siempre", () => {
+    expect(arrivalPlaceState(EMPTY)).toBe(INITIAL_PLACE_STATE);
   });
 });

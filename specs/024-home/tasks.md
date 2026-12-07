@@ -49,7 +49,7 @@ Cada tarea termina con `npx vitest run`, `npm run build` y `npx eslint` de los f
     - las mutaciones 2 a 5 ponen sus tests en rojo;
     - en el navegador, `/map` sin entrega se comporta como hoy: una petición de la vista inicial y la consola sin errores.
 
-- [ ] **T6. Lugar aplicado al cargar el mapa, una sola petición.** RF-5, RF-6
+- [x] **T6. Lugar aplicado al cargar el mapa, una sola petición.** RF-5, RF-6
   - Commit: `feat(map): center on the handed-over place when the map loads`
   - Hecho cuando:
     - `arrivalOnReady` y `arrivalOnPlaceEvent` están cubiertos por `arrivalStart.test.ts`: con lugar se centra y no se pide al cargar; sin lugar se pide; se aplica una vez, también tras «Reintentar»; editar o borrar antes de cargar lo descarta;

@@ -1,7 +1,7 @@
 import { suggestionSchema } from "../api/municipalities";
 import { CATEGORY_CHIPS } from "./categories";
 import type { FilterState } from "./filters";
-import type { PlaceSuggestion } from "./placeSearch";
+import { INITIAL_PLACE_STATE, type PlaceSearchState, type PlaceSuggestion } from "./placeSearch";
 
 const MAX_TEXT_LENGTH = 64;
 
@@ -28,4 +28,9 @@ export function parseArrival(raw: unknown): Arrival {
 
 export function arrivalFilters(arrival: Arrival): FilterState {
   return { text: arrival.text, category: arrival.category };
+}
+
+// Con lugar, el campo lo enseña ya elegido y con la lista cerrada: no se reabre hasta que se edite el texto
+export function arrivalPlaceState(arrival: Arrival): PlaceSearchState {
+  return arrival.place ? { ...INITIAL_PLACE_STATE, text: arrival.place.name, chosen: true } : INITIAL_PLACE_STATE;
 }

@@ -26,6 +26,7 @@ type MapBridge = {
 };
 
 type ControllerOptions<Handle> = MapBridge & {
+  initialState?: PlaceSearchState;
   fetchSuggestions: (query: string, signal: AbortSignal) => Promise<SuggestionList>;
   setTimer: (callback: () => void, ms: number) => Handle;
   clearTimer: (handle: Handle) => void;
@@ -35,7 +36,7 @@ type ControllerOptions<Handle> = MapBridge & {
 export function createPlaceSearch<Handle>(options: ControllerOptions<Handle>) {
   const { fetchSuggestions, logError } = options;
   let bridge: MapBridge = { isMapReady: options.isMapReady, onCenter: options.onCenter };
-  let state = INITIAL_PLACE_STATE;
+  let state = options.initialState ?? INITIAL_PLACE_STATE;
   const listeners = new Set<() => void>();
 
   const scheduler = createRequestScheduler({
@@ -99,10 +100,11 @@ export function createPlaceSearch<Handle>(options: ControllerOptions<Handle>) {
   };
 }
 
-export function usePlaceSuggestions(mapBridge: MapBridge) {
+export function usePlaceSuggestions(mapBridge: MapBridge, initialState?: PlaceSearchState) {
   const [controller] = useState(() =>
     createPlaceSearch({
       ...mapBridge,
+      initialState,
       fetchSuggestions: fetchMunicipalitySuggestions,
       setTimer: (callback, ms) => setTimeout(callback, ms),
       clearTimer: (handle) => clearTimeout(handle),
