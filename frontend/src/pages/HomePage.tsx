@@ -1,10 +1,14 @@
-import { useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 
 import { isPlainLeftClick } from "../app/navigation";
 import { es } from "../i18n/es";
+import { homePlaceBridge } from "../landing/homeSearch";
 import { CategoryChips } from "../search/CategoryChips";
 import { clearFilters, setText, toggleCategory, type FilterState } from "../search/filters";
+import { PlaceField } from "../search/PlaceField";
+import type { PlaceSuggestion } from "../search/placeSearch";
 import { TextSearchField } from "../search/TextSearchField";
+import { usePlaceSuggestions } from "../search/usePlaceSuggestions";
 
 type HomePageProps = {
   onNavigate: (path: string) => void;
@@ -14,6 +18,10 @@ type HomePageProps = {
 export function HomePage({ onNavigate, initialFilters = clearFilters() }: HomePageProps) {
   const [filters, setFilters] = useState(initialFilters);
   const textRef = useRef<HTMLInputElement>(null);
+  // El lugar que elige el visitante queda recordado para «Buscar»
+  const [, rememberPlace] = useState<PlaceSuggestion | null>(null);
+  const placeBridge = useMemo(() => homePlaceBridge(rememberPlace), []);
+  const { state: placeState, dispatch: placeDispatch } = usePlaceSuggestions(placeBridge);
 
   const goToMap = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!isPlainLeftClick(event)) return;
@@ -48,6 +56,10 @@ export function HomePage({ onNavigate, initialFilters = clearFilters() }: HomePa
                 onToggle={(slug) => setFilters((current) => toggleCategory(current, slug))}
               />
             </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <h2 className="text-base font-bold">{es.home.whereTitle}</h2>
+            <PlaceField state={placeState} placement="belowField" dispatch={placeDispatch} />
           </div>
         </form>
         <a href="/map" onClick={goToMap} className="btn btn-secondary self-start">

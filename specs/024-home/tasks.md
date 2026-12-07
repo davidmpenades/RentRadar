@@ -28,7 +28,7 @@ Cada tarea termina con `npx vitest run`, `npm run build` y `npx eslint` de los f
     - `HomePage.test.ts` cubre el h2, el nombre accesible, el grupo, el formulario único sin anidar y la ausencia de «Quitar filtros» con filtros puestos; las mutaciones 9 y 10 lo ponen en rojo;
     - en el navegador, la barra del mapa mide 160 px a 375 y 899 px y 120 px a 900 y 1280 px, y se comporta igual.
 
-- [ ] **T4. «¿Dónde?» en la página de inicio: lista bajo el campo y elegir sin navegar.** RF-2, RF-3, RF-4
+- [x] **T4. «¿Dónde?» en la página de inicio: lista bajo el campo y elegir sin navegar.** RF-2, RF-3, RF-4
   - Commit: `feat(home): place the municipality list below its field and keep the choice`
   - Hecho cuando:
     - `listBelowField` y la prop `placement` de `PlaceField` existen, y `listBelowField.test.ts` está en verde;

@@ -116,6 +116,6 @@ export function usePlaceSuggestions(mapBridge: MapBridge) {
   // Al desmontar no queda ninguna espera ni petición en vuelo
   useEffect(() => () => controller.cancel(), [controller]);
 
-  const state = useSyncExternalStore(controller.subscribe, controller.getState);
+  const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
   return { state, dispatch: controller.dispatch };
 }

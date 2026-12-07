@@ -2,6 +2,7 @@ export const es = {
   home: {
     title: "Busca bienes en alquiler",
     whatTitle: "¿Qué buscas?",
+    whereTitle: "¿Dónde?",
     goToMap: "Ver el mapa",
   },
   notFound: {

@@ -44,9 +44,19 @@ describe("HomePage", () => {
       expect(html.match(/role="search"/g)).toHaveLength(1);
     });
 
-    it("abre con la sección «¿Qué buscas?» como título de nivel 2", () => {
-      expect(page().match(/<h2\b[^>]*>.*?<\/h2>/g)).toEqual([expect.stringContaining(es.home.whatTitle)]);
-      expect(es.home.whatTitle).toBe("¿Qué buscas?");
+    it("tiene las secciones «¿Qué buscas?» y «¿Dónde?» como títulos de nivel 2, en ese orden", () => {
+      const titles = (page().match(/<h2\b[^>]*>.*?<\/h2>/g) ?? []).map((h2) => h2.replace(/<[^>]*>/g, ""));
+      expect(titles).toEqual(["¿Qué buscas?", "¿Dónde?"]);
+      expect([es.home.whatTitle, es.home.whereTitle]).toEqual(titles);
+    });
+
+    it("pone el buscador de municipios dentro del único formulario, con su nombre «Dónde»", () => {
+      const html = page();
+      const form = html.slice(html.indexOf("<form"), html.indexOf("</form>"));
+      const place = form.match(/<input\b[^>]*role="combobox"[^>]*>/)?.[0] ?? "";
+      expect(place).toMatch(/\sid="place-field"/);
+      expect(place).toMatch(/\splaceholder="Municipio…"/);
+      expect(form).toMatch(/<label\b[^>]*\sfor="place-field"[^>]*>Dónde<\/label>/);
     });
 
     it("da al campo de texto el nombre «Buscar por título»", () => {

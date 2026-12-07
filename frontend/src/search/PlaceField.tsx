@@ -1,14 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 
 import { es } from "../i18n/es";
-import { listBox } from "../map/listBox";
+import { listBelowField, listBox } from "../map/listBox";
 import { placeStatus, placeStatusText, type PlaceSearchState } from "./placeSearch";
 import type { PlaceUserEvent } from "./usePlaceSuggestions";
 
+type Placement = "mapZone" | "belowField";
+
 type PlaceFieldProps = {
   state: PlaceSearchState;
-  // La disposición que cambia el CSS a 900 px: de ella depende dónde cabe la lista
-  layout: "narrow" | "wide";
+  // La disposición que cambia el CSS a 900 px: de ella depende dónde cabe la lista sobre el mapa
+  layout?: "narrow" | "wide";
+  // Sobre el mapa, la lista esquiva sus controles; sin mapa, va justo debajo del campo
+  placement?: Placement;
   dispatch: (event: PlaceUserEvent) => void;
 };
 
@@ -22,10 +26,12 @@ function useListBox(
   listRef: RefObject<HTMLDivElement | null>,
   optionsRef: RefObject<HTMLUListElement | null>,
   fieldRef: RefObject<HTMLDivElement | null>,
+  placement: Placement,
   layout: "narrow" | "wide",
   signature: string,
 ) {
   useLayoutEffect(() => {
+    if (placement !== "mapZone") return;
     const list = listRef.current;
     const zoneElement = document.querySelector("[data-map-zone]");
     if (!list || !zoneElement) return;
@@ -62,7 +68,54 @@ function useListBox(
       window.removeEventListener("resize", place);
     };
     // La firma cambia cuando cambia lo que la lista pinta y, con ello, la altura de su cabecera y su pie
-  }, [listRef, optionsRef, fieldRef, layout, signature]);
+  }, [listRef, optionsRef, fieldRef, placement, layout, signature]);
+}
+
+// Sin mapa la lista es fija y debe seguir al campo: se recoloca con cualquier desplazamiento, también el de un contenedor
+function useListBelowField(
+  listRef: RefObject<HTMLDivElement | null>,
+  optionsRef: RefObject<HTMLUListElement | null>,
+  fieldRef: RefObject<HTMLDivElement | null>,
+  placement: Placement,
+  signature: string,
+) {
+  useLayoutEffect(() => {
+    if (placement !== "belowField") return;
+    const list = listRef.current;
+    if (!list) return;
+
+    const place = () => {
+      const field = fieldRef.current;
+      if (!field) return;
+      const chromeHeight = [...list.querySelectorAll("[data-place-chrome]")].reduce(
+        (total, element) => total + element.getBoundingClientRect().height,
+        0,
+      );
+      const viewport = window.visualViewport;
+      const box = listBelowField({
+        field: field.getBoundingClientRect(),
+        viewportBottom: viewport ? viewport.offsetTop + viewport.height : window.innerHeight,
+        chromeHeight,
+      });
+      list.style.top = `${box.top}px`;
+      list.style.left = `${box.left}px`;
+      list.style.width = `${box.right - box.left}px`;
+      list.style.maxHeight = `${box.maxHeight}px`;
+      if (optionsRef.current) optionsRef.current.style.maxHeight = `${box.optionsMaxHeight}px`;
+    };
+
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    window.visualViewport?.addEventListener("resize", place);
+    window.visualViewport?.addEventListener("scroll", place);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+      window.visualViewport?.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("scroll", place);
+    };
+  }, [listRef, optionsRef, fieldRef, placement, signature]);
 }
 
 function PinIcon() {
@@ -102,7 +155,7 @@ function ClearIcon() {
   );
 }
 
-export function PlaceField({ state, layout, dispatch }: PlaceFieldProps) {
+export function PlaceField({ state, layout = "narrow", placement = "mapZone", dispatch }: PlaceFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -116,7 +169,9 @@ export function PlaceField({ state, layout, dispatch }: PlaceFieldProps) {
   const showCitation = state.open && state.phase === "results" && state.results.length > 0;
   const activeId = hasOptions && state.activeIndex !== null ? optionId(state.activeIndex) : undefined;
 
-  useListBox(listRef, optionsRef, fieldRef, layout, `${state.open}|${state.phase}|${state.results.length}`);
+  const signature = `${state.open}|${state.phase}|${state.results.length}`;
+  useListBox(listRef, optionsRef, fieldRef, placement, layout, signature);
+  useListBelowField(listRef, optionsRef, fieldRef, placement, signature);
 
   // Con muchas opciones, la activa se mantiene a la vista dentro de la zona que se desplaza
   useEffect(() => {
