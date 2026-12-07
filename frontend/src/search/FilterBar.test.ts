@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -11,16 +11,20 @@ const noop = () => {};
 const NBSP = String.fromCharCode(160);
 const EMPTY: FilterState = { category: null, text: "" };
 
-const bar = (filters: FilterState) =>
+const bar = (filters: FilterState, ...children: ReactNode[]) =>
   renderToStaticMarkup(
-    createElement(FilterBar, {
-      filters,
-      onToggleCategory: noop,
-      onTextChange: noop,
-      onSubmit: noop,
-      onClearText: noop,
-      onClearAll: noop,
-    }),
+    createElement(
+      FilterBar,
+      {
+        filters,
+        onToggleCategory: noop,
+        onTextChange: noop,
+        onSubmit: noop,
+        onClearText: noop,
+        onClearAll: noop,
+      },
+      ...children,
+    ),
   );
 const tagOf = (html: string, tag: string) => html.match(new RegExp(`<${tag}\\b[^>]*>`))?.[0] ?? "";
 const groupOf = (html: string) => html.match(/<div\b[^>]*role="group"[^>]*>[\s\S]*?<\/div>/)?.[0] ?? "";
@@ -137,5 +141,25 @@ describe("FilterBar", () => {
   // Rojo si: el campo no lleva el texto del estado y «Quitar filtros» lo deja escrito
   it("muestra en el campo el texto del estado", () => {
     expect(tagOf(bar({ category: null, text: "kayak doble" }), "input")).toMatch(/\svalue="kayak doble"/);
+  });
+
+  // Rojo si: la fila «Dónde» deja de ser la última hija de la barra
+  it("la fila «Dónde» es la última hija de la barra y contiene a sus hijos", () => {
+    const html = bar(EMPTY, createElement("span", { id: "place-child" }));
+    const row = html.slice(html.indexOf("<div data-place-row"));
+    expect(html.startsWith("<div data-filter-bar")).toBe(true);
+    // Cierra la fila y, justo después, la barra
+    expect(html.endsWith("</div></div>")).toBe(true);
+    expect(row).toContain('<span id="place-child"></span>');
+    expect(html.indexOf("<div data-place-row")).toBeGreaterThan(html.indexOf('role="group"'));
+    expect(row).not.toContain('role="group"');
+    expect(row).not.toContain("<form");
+  });
+
+  // Rojo si: la fila pinta algo propio y cambia el recuento de botones sin hijos
+  it("sin hijos, la fila existe y está vacía", () => {
+    const html = bar(EMPTY);
+    expect(html).toMatch(/<div data-place-row[^>]*><\/div><\/div>$/);
+    expect(buttonsOf(html)).toHaveLength(CATEGORY_CHIPS.length);
   });
 });

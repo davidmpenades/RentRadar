@@ -61,7 +61,7 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
   - Hecho cuando: los tests fallan antes y pasan después; vitest, build y eslint en verde.
   - Prueba: vitest. Mecanismo: ninguno.
 
-- [ ] **T6. Fila «Dónde» en la barra y recálculo de la 020.** RF-1, RF-12
+- [x] **T6. Fila «Dónde» en la barra y recálculo de la 020.** RF-1, RF-12
   - Qué: `frontend/src/search/FilterBar.tsx` y `FilterBar.test.ts`, `frontend/src/styles/fold.css` y `fold.test.ts`, y `frontend/src/state/foldState.test.ts`, en un solo commit, sin dejar ningún test en rojo. Primero los tests:
     - la fila `data-place-row` es la última hija de `data-filter-bar` y contiene a sus hijos;
     - `--fold-bar-gap` es el relleno inferior de la raíz en píxeles de Tailwind (4), sin redeclararse desde 900 px;

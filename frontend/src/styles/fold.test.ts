@@ -198,9 +198,9 @@ describe("fold.css: posición del círculo de la barra", () => {
   const BAR = '.fold-button[data-piece="bar"]';
   const BAR_FOLDED = '.fold-button[data-piece="bar"][aria-expanded="false"]';
   const WIDE = "@media (min-width: 900px)";
-  // Medidas de la 008: barra de filtros por debajo de 900 px y desde 900 px
-  const FILTER_BAR = { narrow: 108, wide: 64 };
   const VISIBLE = 28;
+  // Relleno inferior de la barra de filtros: py-1
+  const GAP_PX = 4;
   // El círculo baja del borde superior de su zona lo que el halo y el anillo sobresalen del círculo
   const reach = Number(/--fold-reach:\s*(\d+)px/.exec(ruleBody(css, BAR))?.[1]);
   const DROP = reach - VISIBLE / 2;
@@ -212,38 +212,43 @@ describe("fold.css: posición del círculo de la barra", () => {
   });
   const wide = () => {
     const body = ruleBody(blockBody(css, WIDE), BAR);
-    return { gap: variable(body, "--fold-bar-gap"), left: variable(body, "--fold-bar-left") };
+    return { hasGap: /--fold-bar-gap/.test(body), left: variable(body, "--fold-bar-left") };
   };
 
-  // Si cambian estas clases de FilterBar hay que recalcular --fold-bar-gap (8 y 10 px) y --fold-bar-left (400 px) en fold.css
+  // El hueco sale del relleno inferior de la barra, bajo su última fila, y la x del círculo del ancho del formulario y de la fila
   describe("las medidas de FilterBar de las que salen las variables", () => {
     const classesAround = (pattern: RegExp) => (pattern.exec(filterBarSource)?.[1] ?? "").split(/\s+/).filter(Boolean);
-    const bar = () => classesAround(/<div className="([^"]*)">\s*<form\b[^>]*role="search"/);
+    const root = () => classesAround(/<div data-filter-bar className="([^"]*)"/);
     const form = () => classesAround(/<form\b[^>]*role="search"[^>]*className="([^"]*)"/);
-    const chips = () => classesAround(/role="group"[^>]*className="([^"]*)"/);
+    const placeRow = () => classesAround(/data-place-row className="([^"]*)"/);
+    // En Tailwind, py-N y h-N miden N × 4 px
+    const tailwindPx = (classes: string[], prefix: string, className: string) =>
+      4 * Number(classes.find((found) => found.startsWith(`${prefix}${className}-`))?.slice(prefix.length + className.length + 1));
 
-    it("el alto de la barra es de 108 px por debajo de 900 px y de 64 px desde 900 px", () => {
-      expect(bar()).toContain("h-27");
-      expect(bar()).toContain("min-[900px]:h-16");
-      // En Tailwind, h-N mide N × 4 px
-      expect(16 * 4).toBe(FILTER_BAR.wide);
+    it("la fila «Dónde» es el último bloque de la barra, después del formulario y de los chips", () => {
+      const search = filterBarSource.indexOf('role="search"');
+      const chips = filterBarSource.indexOf('role="group"');
+      const row = filterBarSource.indexOf("data-place-row");
+      expect(search).toBeGreaterThan(-1);
+      expect(chips).toBeGreaterThan(search);
+      expect(row).toBeGreaterThan(chips);
     });
 
-    it("por debajo de 900 px, la barra en columna con 4 px de relleno abajo y el grupo de chips con 4 px: 8 px bajo los chips", () => {
-      expect(bar()).toEqual(expect.arrayContaining(["flex-col", "py-1"]));
-      expect(chips()).toEqual(expect.arrayContaining(["flex-1", "py-1"]));
+    it("el relleno inferior de la barra es el mismo por debajo y desde 900 px: el hueco bajo la fila «Dónde»", () => {
+      expect(tailwindPx(root(), "", "py")).toBe(GAP_PX);
+      // Desde 900 px solo se quita el relleno de arriba
+      expect(root()).toContain("min-[900px]:pt-0");
+      expect(root().filter((found) => /^min-\[900px\]:(?:py|pb)-/.test(found))).toEqual([]);
     });
 
-    it("desde 900 px, la barra en fila centra el grupo de chips sin relleno y su barra de desplazamiento es fina: 10 px bajo los chips si no ocupa sitio y 15 si lo ocupa", () => {
-      expect(bar()).toEqual(
-        expect.arrayContaining(["min-[900px]:flex-row", "min-[900px]:items-center", "min-[900px]:py-0"]),
-      );
-      expect(chips()).toContain("min-[900px]:[scrollbar-width:thin]");
-      expect(chips()).toContain("[scrollbar-width:none]");
+    it("la fila «Dónde» mide lo que su campo (48 px) más 4 px de aire por encima", () => {
+      expect(tailwindPx(placeRow(), "", "h")).toBe(52);
+      expect(placeRow()).toContain("items-end");
     });
 
-    it("el formulario mide 400 px desde 900 px: de ahí sale la x del círculo", () => {
+    it("el formulario y la fila miden 400 px desde 900 px: de ahí sale la x del círculo", () => {
       expect(form()).toContain("min-[900px]:w-[400px]");
+      expect(placeRow()).toContain("min-[900px]:w-[400px]");
       expect(wide().left).toBe(400);
     });
   });
@@ -257,15 +262,15 @@ describe("fold.css: posición del círculo de la barra", () => {
     expect(zIndex).toBeLessThan(20);
   });
 
-  it("por debajo de 900 px: zona desde x = 0 y 8 px entre el borde de los chips y el de la barra", () => {
-    expect(narrow()).toEqual({ gap: 8, left: 0 });
+  it("por debajo de 900 px: zona desde x = 0 y el hueco del relleno inferior entre el borde de la última fila y el de la barra", () => {
+    expect(narrow()).toEqual({ gap: GAP_PX, left: 0 });
   });
 
-  it("desde 900 px: zona desde x = 400 y 10 px entre el borde de los chips y el de la barra", () => {
-    expect(wide()).toEqual({ gap: 10, left: 400 });
+  it("desde 900 px: zona desde x = 400 y el mismo hueco, sin volver a declararlo", () => {
+    expect(wide()).toEqual({ hasGap: false, left: 400 });
   });
 
-  it("desplegada, la zona empieza en el borde inferior de los chips: sube tanto como el hueco", () => {
+  it("desplegada, la zona empieza en el borde inferior de la última fila: sube tanto como el hueco", () => {
     expect(ruleBody(css, BAR)).toMatch(/top:\s*calc\(-1 \* var\(--fold-bar-gap\)\)/);
   });
 

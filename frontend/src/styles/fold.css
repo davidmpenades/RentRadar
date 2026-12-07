@@ -68,9 +68,9 @@
     }
   }
 
-  /* Los dos números salen de las clases de FilterBar: hueco entre el borde de los chips y el de la barra, y ancho del formulario */
+  /* Los dos números salen de las clases de FilterBar: hueco entre el borde de la última fila (la de «Dónde») y el de la barra, y ancho del formulario y de la fila */
   .fold-button[data-piece="bar"] {
-    --fold-bar-gap: 8px;
+    --fold-bar-gap: 4px;
     --fold-bar-left: 0px;
     /* Hasta donde llegan el halo y el anillo desde el centro; el círculo baja lo que sobresalen para no subir por encima de los chips ni de la zona del mapa */
     --fold-reach: 18px;
@@ -84,7 +84,6 @@
 
   @media (min-width: 900px) {
     .fold-button[data-piece="bar"] {
-      --fold-bar-gap: 10px;
       --fold-bar-left: 400px;
     }
   }

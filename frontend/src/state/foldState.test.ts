@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import filterBarSource from "../search/FilterBar.tsx?raw";
 import indexCss from "../styles/index.css?raw";
 import {
   CONTROLS_EXTENT_PX,
@@ -17,8 +18,20 @@ import {
 
 const REM_PX = 16;
 const TOP_BAR_PX = 56;
-const FILTER_BAR_NARROW_PX = 108;
-const FILTER_BAR_WIDE_PX = 64;
+
+// La altura de la barra sale de las clases de FilterBar: h-N mide N × 4 px
+const rootClasses = (/<div data-filter-bar className="([^"]*)"/.exec(filterBarSource)?.[1] ?? "").split(/\s+/);
+const heightOf = (prefix: string) => {
+  const found = rootClasses.find((name) => name.startsWith(`${prefix}h-`));
+  return 4 * Number(found?.slice(prefix.length + 2));
+};
+const FILTER_BAR_NARROW_PX = heightOf("");
+const FILTER_BAR_WIDE_PX = heightOf("min-[900px]:");
+const PANEL_MIN_REM = 15;
+// Por debajo de 900 px con la barra desplegada: con este alto el panel (15 rem) deja de tapar los controles
+const COVER_LIMIT_PX = TOP_BAR_PX + FILTER_BAR_NARROW_PX + CONTROLS_EXTENT_PX + PANEL_MIN_REM * REM_PX;
+// Con la barra plegada no hay barra que restar
+const COVER_LIMIT_FOLDED_PX = TOP_BAR_PX + CONTROLS_EXTENT_PX + PANEL_MIN_REM * REM_PX;
 
 // La zona del mapa es lo que queda bajo la barra superior y, si está desplegada, bajo la barra de filtros
 function measures(width: number, height: number, barFolded = false, remPx = REM_PX): Measures {
@@ -73,11 +86,18 @@ describe("coversMapControls", () => {
     expect(CONTROLS_EXTENT_PX).toBe(118);
   });
 
-  it("375 × 667: no tapa (zona de 503 px, panel de 267 y quedan 385 libres)", () => {
+  it("las alturas de la barra salen de FilterBar", () => {
+    expect(FILTER_BAR_NARROW_PX).toBeGreaterThan(FILTER_BAR_WIDE_PX);
+    expect(Number.isFinite(FILTER_BAR_NARROW_PX + FILTER_BAR_WIDE_PX)).toBe(true);
+  });
+
+  it("375 × 667: no tapa (el panel de 267 px deja libres los controles de la zona del mapa)", () => {
+    expect(measures(375, 667).zoneHeight - CONTROLS_EXTENT_PX).toBeGreaterThan(panelHeightFor(667, REM_PX));
     expect(covers(375, 667)).toBe(false);
   });
 
-  it("667 × 375: tapa (zona de 211 px, panel de 240 y quedan 93 libres)", () => {
+  it("667 × 375: tapa (el panel de 240 px no cabe en la zona del mapa menos los controles)", () => {
+    expect(measures(667, 375).zoneHeight - CONTROLS_EXTENT_PX).toBeLessThan(panelHeightFor(375, REM_PX));
     expect(covers(667, 375)).toBe(true);
   });
 
@@ -91,26 +111,29 @@ describe("coversMapControls", () => {
     expect(covers(1920, 200, true)).toBe(false);
   });
 
-  it("por debajo de 900 px y con la barra desplegada, 521 px de alto tapan y 522 no", () => {
-    expect(covers(899, 520)).toBe(true);
-    expect(covers(899, 521)).toBe(true);
-    expect(covers(899, 522)).toBe(false);
-    expect(covers(899, 523)).toBe(false);
+  it("por debajo de 900 px y con la barra desplegada, un píxel menos que el límite tapa y el límite no", () => {
+    expect(covers(899, COVER_LIMIT_PX - 2)).toBe(true);
+    expect(covers(899, COVER_LIMIT_PX - 1)).toBe(true);
+    expect(covers(899, COVER_LIMIT_PX)).toBe(false);
+    expect(covers(899, COVER_LIMIT_PX + 1)).toBe(false);
   });
 
-  it("con la barra plegada el límite baja: 413 px de alto tapan y 414 no", () => {
-    expect(covers(899, 413, true)).toBe(true);
-    expect(covers(899, 414, true)).toBe(false);
+  it("con la barra plegada el límite baja lo que mide la barra", () => {
+    expect(COVER_LIMIT_FOLDED_PX).toBe(COVER_LIMIT_PX - FILTER_BAR_NARROW_PX);
+    expect(covers(899, COVER_LIMIT_FOLDED_PX - 1, true)).toBe(true);
+    expect(covers(899, COVER_LIMIT_FOLDED_PX, true)).toBe(false);
   });
 
-  it("de 414 a 521 px de alto tapa con la barra desplegada y no con la plegada", () => {
-    for (const height of [414, 450, 500, 521]) {
+  it("entre los dos límites tapa con la barra desplegada y no con la plegada", () => {
+    for (const height of [COVER_LIMIT_FOLDED_PX, 450, 500, COVER_LIMIT_PX - 1]) {
       expect(covers(899, height, false), `barra desplegada, ${height} px`).toBe(true);
       expect(covers(899, height, true), `barra plegada, ${height} px`).toBe(false);
     }
   });
 
   it("desde 600 px de alto el panel mide el 40 % y no tapa con ninguna de las dos barras", () => {
+    // Con la barra nueva, 600 px ya quedan por encima del límite
+    expect(600).toBeGreaterThanOrEqual(COVER_LIMIT_PX);
     for (const height of [600, 667, 812, 1000]) {
       expect(covers(899, height, false), `barra desplegada, ${height} px`).toBe(false);
       expect(covers(899, height, true), `barra plegada, ${height} px`).toBe(false);
@@ -128,8 +151,9 @@ describe("coversMapControls", () => {
   });
 
   it("la extensión de los controles entra como parámetro", () => {
-    expect(coversMapControls({ ...measures(899, 521), controlsExtent: CONTROLS_EXTENT_PX })).toBe(true);
-    expect(coversMapControls({ ...measures(899, 521), controlsExtent: 0 })).toBe(false);
+    const justCovering = measures(899, COVER_LIMIT_PX - 1);
+    expect(coversMapControls({ ...justCovering, controlsExtent: CONTROLS_EXTENT_PX })).toBe(true);
+    expect(coversMapControls({ ...justCovering, controlsExtent: 0 })).toBe(false);
   });
 });
 
@@ -313,7 +337,7 @@ describe("measuresFrom: de lo que lee la página a las medidas de la regla", () 
       viewportWidth: 667,
       viewportHeight: 375,
       remPx: 16,
-      zoneHeight: 211,
+      zoneHeight: 375 - TOP_BAR_PX - FILTER_BAR_NARROW_PX,
       controlsExtent: 118,
     });
   });
@@ -337,17 +361,17 @@ describe("arranque con lo que lee la página", () => {
     { width: 375, height: 667, folded: false },
     { width: 667, height: 375, folded: true },
     { width: 1280, height: 800, folded: false },
-    { width: 899, height: 521, folded: true },
-    { width: 899, height: 522, folded: false },
+    { width: 899, height: COVER_LIMIT_PX - 1, folded: true },
+    { width: 899, height: COVER_LIMIT_PX, folded: false },
     { width: 900, height: 200, folded: false },
   ])("a $width × $height el panel empieza plegado = $folded y la barra desplegada", ({ width, height, folded }) => {
     const state = foldReducer(OPEN, { type: "start", covers: coversWhenRead(readings(width, height)) });
     expect(state).toEqual({ barFolded: false, panelFolded: folded, covered: folded });
   });
 
-  it("una rem de 20 px agranda el panel de 240 a 300 px y lo hace tapar a 375 × 540 (quedan 258 libres)", () => {
-    expect(coversWhenRead(readings(375, 540, false, "16px"))).toBe(false);
-    expect(coversWhenRead(readings(375, 540, false, "20px"))).toBe(true);
+  it("una rem de 20 px agranda el panel de 240 a 300 px y lo hace tapar a 375 × 600", () => {
+    expect(coversWhenRead(readings(375, 600, false, "16px"))).toBe(false);
+    expect(coversWhenRead(readings(375, 600, false, "20px"))).toBe(true);
   });
 
   it("girar de 375 × 667 a 667 × 375 y volver, con lo leído en cada tamaño", () => {
