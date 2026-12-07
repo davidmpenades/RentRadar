@@ -38,7 +38,7 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
   - Prueba: vitest.
   - Mecanismo (RF-13, privacidad), cada mutación sobre una copia y con sha256: dirección absoluta; `q` sin codificar; `credentials: "include"`; `z.object` en lugar de `z.strictObject`; sin `.max(8)`; sin el rango de latitud; área sin `positive`. Cada una hace fallar al menos un test con el mensaje esperado.
 
-- [ ] **T3. Controlador y hook de la búsqueda.** RF-2, RF-5, RF-6, RF-7, RF-11
+- [x] **T3. Controlador y hook de la búsqueda.** RF-2, RF-5, RF-6, RF-7, RF-11
   - Qué: `frontend/src/search/usePlaceSuggestions.ts` y `usePlaceSuggestions.test.ts`. Primero el test, con reloj y `fetch` falsos definidos en el propio test, que respetan `AbortSignal`: nada a los 299 ms y una petición a los 300; «valencia» tecleado deprisa deja una sola petición; una respuesta tardía no cambia el estado; Intro pendiente llama a `onCenter` una vez con la primera; borrar y ocultar abortan; tras un 429 no hay más peticiones al avanzar el reloj; «Reintentar» pide al momento; un error desconocido se registra y sale como genérico.
   - Commit: `feat(search): add the place suggestions controller`
   - Hecho cuando: los tests fallan antes y pasan después; vitest, build y eslint en verde.
