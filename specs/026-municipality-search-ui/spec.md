@@ -27,7 +27,7 @@ Las capturas de estas medidas (una por ancho) están fuera del repositorio. De e
 - **Estructura de la barra** (008, por clases): por debajo de 900 px, columna de 108 px = 4 de relleno + formulario de 48 + chips de 52 + 4 de relleno; desde 900 px, una fila de 64 px con el formulario de 400 px a la izquierda y los chips a su derecha.
 - **Los controles del mapa** ocupan 118 px desde el borde superior de la zona del mapa y, por debajo de 900 px, la atribución recorre todo el ancho a la derecha de x = 50. Cualquier lista que baje de la barra sobre el mapa cruza, por tanto, la atribución (ver D-1).
 - **El mapa no limita el zoom** (por defecto de MapLibre, de 0 a 22); la vista inicial es zoom 11 sobre Valencia. La zona máxima de la 006 es de 6 grados cuadrados en el servidor; el cliente pide como mucho 5,5 (2 200 celdas de 0,05°) y mide ese tamaño sobre la zona visible ampliada 2 km y redondeada hacia fuera (`requestBox.ts`), no sobre la zona visible a secas.
-- **Contrato de las sugerencias** (`backend/openapi.json`, `listMunicipalitySuggestions`): `GET /api/v1/public/municipalities/?q=` devuelve `{ results: [{ ine_code, name, province, latitude, longitude, area_hectares }], attribution }`. `area_hectares` no figura entre los campos obligatorios del contrato (D-6, D-9). Errores: 400, 405 y 429, con el formato único de la 006. La descripción del contrato dice «por nombre o código INE»; la 012 solo define la búsqueda por nombre. Esta spec solo envía texto escrito por el visitante y no depende de lo que haga el servidor con dígitos.
+- **Contrato de las sugerencias** (`backend/openapi.json`, `listMunicipalitySuggestions`): `GET /api/v1/public/municipalities/?q=` devuelve `{ results: [{ ine_code, name, province, latitude, longitude, area_hectares }], attribution }`. `area_hectares` figura como obligatorio en el contrato (`openapi.json` y `schema.gen.ts`); aun así el cliente tolera su ausencia (D-6, D-9). Errores: 400, 405 y 429, con el formato único de la 006. La descripción del contrato dice «por nombre o código INE»; la 012 solo define la búsqueda por nombre. Esta spec solo envía texto escrito por el visitante y no depende de lo que haga el servidor con dígitos.
 
 ## Usuarios
 - **Visitante** (anónimo): escribe un lugar, elige una sugerencia y ve el mapa centrado. El usuario con sesión ve lo mismo: no hay propietario ni recurso ajeno.
@@ -85,7 +85,7 @@ Las capturas de estas medidas (una por ancho) están fuera del repositorio. De e
   - Cada opción muestra el nombre y la provincia (los 17 nombres repetidos se distinguen por la provincia); la zona pulsable de cada opción mide 44 px de alto como mínimo.
   - Se ven como máximo 5 opciones; con 6 a 8, la lista se desplaza dentro de su zona y la opción activa se mantiene a la vista.
   - Al pie, fuera de la zona que se desplaza, aparece la cita de la respuesta, siempre que la lista esté abierta con resultados.
-  - La lista es un cuadro combinado accesible (campo con `role="combobox"`, lista con `role="listbox"`, opciones con `role="option"`, opción activa anunciada) y se maneja con teclado: flecha abajo y arriba mueven la opción activa, Intro elige, Escape cierra la lista sin borrar el texto, Tab sale del campo y la cierra.
+  - La lista es un cuadro combinado accesible (campo con `role="combobox"`, lista con `role="listbox"`, opciones con `role="option"`, opción activa anunciada) y se maneja con teclado: flecha abajo y arriba mueven la opción activa, Intro elige, Escape cierra la lista sin borrar el texto, y la lista se cierra cuando el foco sale del conjunto que forman el campo, «Borrar lugar» y la lista; con la lista abierta, Tab pasa del campo a «Reintentar» si está (D-16).
   - Criterio: con 8 resultados, 5 opciones a la vista y las 3 restantes alcanzables con el desplazamiento y con las flechas; la cita visible al pie sin desplazar; recorrido solo con teclado sin que el foco salga del campo mientras la lista está abierta; los nombres de municipio se muestran como texto, sin interpretar marcado.
   - Prueba: vitest del reductor de la lista (opción activa, límites, cierre) y del marcado con roles; verificación en navegador con el árbol de accesibilidad y un recorrido con teclado.
 - RF-4: EL SISTEMA coloca la lista de modo que nunca tape la atribución ni el zoom del mapa, ni el aviso flotante, y que no corte la zona pulsable de ningún círculo de la 020 (D-1).
@@ -97,6 +97,7 @@ Las capturas de estas medidas (una por ancho) están fuera del repositorio. De e
 ### Estados
 - RF-5: EL SISTEMA muestra el estado de la búsqueda dentro de la lista y lo anuncia a los lectores de pantalla (región de estado):
   - mientras hay una petición sin terminar, «Buscando…»;
+  - con una respuesta con resultados, su número («1 municipio» o «N municipios»), solo anunciado a los lectores de pantalla (D-17);
   - con una respuesta sin resultados, «No hay municipios con ese nombre»;
   - con el límite superado (429), un aviso que indica cuántos segundos esperar (`retry_after` de la respuesta, validado) y que no tapa el campo; no se reintenta solo;
   - con cualquier otro fallo (sin conexión, 400, 405, forma de respuesta inválida), un aviso genérico en castellano con la opción de reintentar, sin mostrar el texto de error del servidor;
@@ -124,8 +125,8 @@ Las capturas de estas medidas (una por ancho) están fuera del repositorio. De e
   - El movimiento es de 200 ms como mucho; con movimiento reducido pedido por el usuario es inmediato (016).
   - Criterio: con un municipio pequeño (zoom máximo), uno mediano (el círculo toca los bordes de la zona libre, con un margen de 8 px) y uno muy grande (cota), a 375 × 667 con el panel desplegado y plegado, a 667 × 375 y a 1280 × 800, el centro del municipio queda en el centro de la zona libre (±2 px) y su círculo no sale de ella salvo en el caso de la cota; el panel nunca muestra «Acerca el mapa» tras centrar.
   - Prueba: vitest de la función pura de centrado (radio desde las hectáreas, zoom por condición, orden de prioridad, límites en cada condición y valores no válidos); verificación en navegador con capturas.
-- RF-9: SI el mapa no está cargado cuando se elige una opción (cargando, o con el estilo fallido), ENTONCES EL SISTEMA no mueve nada, mantiene el texto y muestra en la lista un aviso en castellano de que el mapa aún no está disponible; la opción puede volver a elegirse cuando cargue.
-  - Criterio: con el estilo del mapa bloqueado, elegir una opción muestra el aviso y no hay error en consola; tras «Reintentar» (006) con éxito, elegirla centra el mapa.
+- RF-9: SI el mapa no está cargado cuando se elige una opción (cargando; con el estilo fallido no hay barra, 020 RF-15), ENTONCES EL SISTEMA no mueve nada, mantiene el texto y muestra en la lista un aviso en castellano de que el mapa aún no está disponible; la opción puede volver a elegirse cuando cargue.
+  - Criterio: con el estilo del mapa retrasado (el mapa aún cargando), elegir una opción muestra el aviso y no hay error en consola; cuando el mapa carga, volver a elegirla centra el mapa. Con el estilo fallido la barra no se muestra (020, RF-15) y, tras «Reintentar» con éxito, vuelve con la lista cerrada y el texto conservado (D-18).
   - Prueba: vitest de la regla (mapa no cargado → aviso, sin centrado); verificación en navegador con el estilo bloqueado.
 - RF-10: CUANDO el mapa queda quieto tras centrar, EL SISTEMA pide los bienes de la zona visible nueva con las reglas de la 006 y no hace ninguna petición si el cuadro pedido es el mismo que el de la petición anterior; elegir una opción no genera más de una petición de bienes.
   - Criterio: contadas las peticiones a la API de bienes tras terminar el movimiento y la espera de la 006: una al centrar en un municipio fuera de la zona visible y ninguna al elegir uno cuyo cuadro pedido coincide con el actual; las tarjetas del panel son las de los círculos de la zona nueva.
@@ -201,13 +202,16 @@ Todas cerradas con la aprobación de la spec. D-1 a D-10 son las recomendaciones
 | D-6 | Sin `area_hectares` | Zoom máximo de centrado. Coste: un municipio grande quedaría cortado | RF-8 |
 | D-7 | Zona libre y margen | Centrar en la zona libre con 8 px de margen. Coste: depende de las medidas de la 020 | RF-8 |
 | D-8 | Cita | Solo al pie de la lista; la 024 la repite en sus créditos | RF-3 |
-| D-9 | Contrato de la 012 | `area_hectares` opcional y búsqueda solo por nombre; corregir el contrato es un /sdd-change de la 012, aparte | RF-13 |
+| D-9 | Contrato de la 012 | El contrato ya marca `area_hectares` como obligatorio: no se toca; el cliente lo tolera ausente (D-6) y busca solo por nombre. La descripción «por nombre o código INE» de la operación, que promete más de lo que hace, es un /sdd-change de la 012, aparte | RF-13 |
 | D-10 | Cota de la zona máxima frente al círculo | La cota gana: un municipio muy grande se muestra con la cota aunque su círculo no quepa | RF-8 |
 | D-11 | Ritmo de las peticiones | Espera de 300 ms como mínimo desde la última pulsación, sin más lógica; el 429 lo cubre RF-5 | RF-2 |
 | D-12 | Caracteres de control y de formato en el campo | El cliente los quita al escribir y al pegar, con la definición de la 012; si el servidor aun así responde 400, error genérico | RF-2 |
 | D-13 | Rangos del esquema | Sin rectángulos de España: tipos, números finitos y rangos de latitud y longitud; no hay test que lea un origen | RF-13 |
 | D-14 | Autocompletado del navegador | `autocomplete="off"` en el campo «Dónde» | RF-1 |
 | D-15 | Altura de la barra con la fila nueva | 160 px por debajo de 900 px y 120 desde 900 px, con el cálculo en RF-1; se comprueba con captura a 1280 × 800 y a 375 × 667 | RF-1, RF-12 |
+| D-16 | Teclado y «Reintentar» | La lista se cierra cuando el foco sale del conjunto campo, «Borrar lugar» y lista, no con cualquier Tab: así «Reintentar» se alcanza con el teclado | RF-3 |
+| D-17 | Anuncio con resultados | Una región de estado oculta anuncia «N municipios»; el texto visible no cambia | RF-5 |
+| D-18 | RF-9 con el estilo fallido | No puede darse (la barra no se muestra); se verifica con el estilo retrasado | RF-9 |
 
 ## Dudas abiertas
 Ninguna.
