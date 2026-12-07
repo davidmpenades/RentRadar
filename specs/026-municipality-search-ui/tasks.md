@@ -15,7 +15,7 @@ Antes de cada commit:
 
 Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
 
-- [ ] **T1. Texto y estado de la búsqueda.** RF-2, RF-3, RF-5, RF-6, RF-7, RF-9, RF-11
+- [x] **T1. Texto y estado de la búsqueda.** RF-2, RF-3, RF-5, RF-6, RF-7, RF-9, RF-11
   - Qué: `frontend/src/search/placeSearch.ts` y `placeSearch.test.ts`. Primero el test:
     - `stripInvisible` quita un carácter de cada categoría (Cc, Cf como U+200B y U+202E, Zl, Zp, Co y un sustituto suelto), construido con `String.fromCodePoint` y nunca literal, y deja letras con tilde, ñ, apóstrofo, barra y coma;
     - `placeQuery` recorta, devuelve `null` con 0 o 1 puntos de código y con solo espacios, acepta 2 y 64, rechaza 65 y cuenta como 1 una letra astral;
