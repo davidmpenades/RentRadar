@@ -38,7 +38,7 @@ Cada tarea termina con `npx vitest run`, `npm run build` y `npx eslint` de los f
     - elegir deja `/`, el nombre en el campo y el foco en él, sin peticiones de bienes;
     - los criterios de la 026 (RF-4) en el mapa se miden de nuevo y no cambian.
 
-- [ ] **T5. Entrega de un solo uso, validación y filtros iniciales del mapa.** RF-5, RF-6, RF-7
+- [x] **T5. Entrega de un solo uso, validación y filtros iniciales del mapa.** RF-5, RF-6, RF-7
   - Commit: `feat(map): hand the home search over to the map once`
   - Hecho cuando:
     - `createSearchHandoff` y `launchSearch` están cubiertos por `searchHandoff.test.ts`: dos lecturas iguales (el caso de StrictMode), consumo idempotente y por id, doble envío con una sola entrega;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { fetchPublicAssets } from "../api/publicAssets";
+import type { SearchHandoff } from "../app/searchHandoff";
 import { es } from "../i18n/es";
 import { circlesToFeatureCollection } from "../map/circles";
 import { loadAssetsForView } from "../map/loadAssets";
@@ -11,6 +12,7 @@ import type { VisibleBounds } from "../map/requestBox";
 import { createRequestScheduler, REQUEST_DELAY_MS } from "../map/scheduler";
 import { atInitialView, type Viewport } from "../map/viewport";
 import { ResultsPanel } from "../panel/ResultsPanel";
+import { arrivalFilters, parseArrival } from "../search/arrival";
 import { FilterBar } from "../search/FilterBar";
 import { PlaceField } from "../search/PlaceField";
 import {
@@ -52,7 +54,20 @@ function readCovers(zone: HTMLElement): boolean {
   );
 }
 
-export function MapPage() {
+type MapPageProps = {
+  handoff: SearchHandoff;
+};
+
+export function MapPage({ handoff }: MapPageProps) {
+  // Se lee sin borrar (React puede ejecutar el inicializador dos veces) y se consume al montarse
+  const [arrival] = useState(() => {
+    const pending = handoff.peek();
+    return { id: pending?.id ?? null, ...parseArrival(pending?.search) };
+  });
+  const arrivalId = arrival.id;
+  useEffect(() => {
+    if (arrivalId !== null) handoff.consume(arrivalId);
+  }, [handoff, arrivalId]);
   const [request, setRequest] = useState<RequestState>(INITIAL_REQUEST);
   const [styleFailed, setStyleFailed] = useState(false);
   // Si el foco estaba en un círculo cuando falló el estilo: «Reintentar» lo recibe al montarse
@@ -60,13 +75,13 @@ export function MapPage() {
   const styleWasFailed = useRef(false);
   const [atInitial, setAtInitial] = useState(true);
   const [resetSignal, setResetSignal] = useState(0);
-  const [filters, setFilters] = useState<FilterState>(clearFilters);
+  const [filters, setFilters] = useState<FilterState>(() => arrivalFilters(arrival));
   const [fold, dispatchFold] = useReducer(foldReducer, INITIAL_FOLD);
   // Los filtros de la petición lanzada: el panel los usa para decir «con estos filtros» solo de lo pedido con ellos
   const [requestedFilters, setRequestedFilters] = useState<AppliedFilters>(NO_FILTERS);
   const boundsRef = useRef<VisibleBounds | null>(null);
   // Lo que lee run: el estado llega tarde a una petición lanzada en el mismo evento
-  const filtersRef = useRef<AppliedFilters>(NO_FILTERS);
+  const filtersRef = useRef<AppliedFilters>(appliedFilters(arrivalFilters(arrival)));
   const schedulerRef = useRef<ReturnType<typeof createRequestScheduler<number>> | null>(null);
   const zoneRef = useRef<HTMLDivElement>(null);
   // Verdadero desde que el mapa terminó de cargar, con su estilo; falso mientras el estilo falla

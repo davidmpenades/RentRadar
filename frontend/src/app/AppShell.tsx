@@ -11,23 +11,30 @@ import { LogoutNotice } from "./LogoutNotice";
 import type { AppNavigator } from "./navigation";
 import { NotFoundPage } from "./NotFoundPage";
 import { resolveRoute, type Route } from "./route";
+import type { SearchHandoff } from "./searchHandoff";
 import { TopBar } from "./TopBar";
 
 type AppShellProps = {
   navigator: AppNavigator;
+  handoff: SearchHandoff;
 };
 
-type PageProps = { route: Route; onLeaveToMap: () => void; onNavigate: (path: string) => void };
+type PageProps = {
+  route: Route;
+  handoff: SearchHandoff;
+  onLeaveToMap: () => void;
+  onNavigate: (path: string) => void;
+};
 
-function Page({ route, onLeaveToMap, onNavigate }: PageProps) {
+function Page({ route, handoff, onLeaveToMap, onNavigate }: PageProps) {
   if (route === "home") return <HomePage onNavigate={onNavigate} />;
   if (route === "notFound") return <NotFoundPage />;
   if (route === "register" || route === "redirectToRegister") return <RegisterPage onLeave={onLeaveToMap} />;
   if (route === "login" || route === "redirectToLogin") return <LoginPage onLeave={onLeaveToMap} />;
-  return <MapPage />;
+  return <MapPage handoff={handoff} />;
 }
 
-export function AppShell({ navigator }: AppShellProps) {
+export function AppShell({ navigator, handoff }: AppShellProps) {
   const path = useSyncExternalStore(navigator.subscribe, navigator.getPath);
   const session = useSession();
   const loginRef = useRef<HTMLAnchorElement>(null);
@@ -65,7 +72,7 @@ export function AppShell({ navigator }: AppShellProps) {
       {/* Recibe el foco por código y no es un control; el ! es necesario porque la regla global :focus-visible no va en una capa */}
       <div ref={zoneRef} tabIndex={-1} className="notice-host relative min-h-0 flex-1 outline-none!">
         <LogoutNotice notice={session.notice} onRetry={session.logout} onDismiss={session.dismissNotice} />
-        <Page route={resolveRoute(path)} onLeaveToMap={leaveToMap} onNavigate={navigator.navigate} />
+        <Page route={resolveRoute(path)} handoff={handoff} onLeaveToMap={leaveToMap} onNavigate={navigator.navigate} />
       </div>
       <div role="status" className="sr-only">
         {session.announcement}
