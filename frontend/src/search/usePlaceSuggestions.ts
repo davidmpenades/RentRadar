@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { classifySuggestionFailure, fetchMunicipalitySuggestions, type SuggestionList } from "../api/municipalities";
-import { createRequestScheduler, REQUEST_DELAY_MS, type ScheduledRequest } from "../map/scheduler";
+import { createRequestScheduler, type ScheduledRequest } from "../map/scheduler";
 import {
   INITIAL_PLACE_STATE,
   placeTransition,
@@ -10,6 +10,9 @@ import {
   type PlaceSearchState,
   type PlaceSuggestion,
 } from "./placeSearch";
+
+// Espera propia: que cambie la de los bienes del mapa no debe cambiar la de las sugerencias
+const SUGGESTION_DELAY_MS = 300;
 
 // Los eventos que dependen del mapa los completa el controlador con su estado de ese momento
 export type PlaceUserEvent =
@@ -36,7 +39,7 @@ export function createPlaceSearch<Handle>(options: ControllerOptions<Handle>) {
   const listeners = new Set<() => void>();
 
   const scheduler = createRequestScheduler({
-    delayMs: REQUEST_DELAY_MS,
+    delayMs: SUGGESTION_DELAY_MS,
     setTimer: options.setTimer,
     clearTimer: options.clearTimer,
     run: request,
