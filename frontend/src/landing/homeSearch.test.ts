@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { SuggestionList } from "../api/municipalities";
-import type { PlaceSuggestion } from "../search/placeSearch";
+import { INITIAL_PLACE_STATE, placeEnterTarget, type PlaceSearchState, type PlaceSuggestion } from "../search/placeSearch";
 import { createPlaceSearch } from "../search/usePlaceSuggestions";
-import { chosenPlace, homePlaceBridge } from "./homeSearch";
+import { chosenPlace, homePlaceBridge, placeWarningAfter, searchSubmission } from "./homeSearch";
 
 const valencia: PlaceSuggestion = {
   ine_code: "46250",
@@ -99,5 +99,103 @@ describe("elegir un municipio en la página de inicio", () => {
     const { controller, type } = setup();
     await type("va");
     expect(chosenPlace(controller.getState(), valencia)).toBeNull();
+  });
+});
+
+const placeState = (overrides: Partial<PlaceSearchState> = {}): PlaceSearchState => ({ ...INITIAL_PLACE_STATE, ...overrides });
+const NO_FILTERS = { category: null, text: "" };
+const CHOSEN = placeState({ text: "València", chosen: true });
+
+describe("searchSubmission: qué viaja al pulsar «Buscar»", () => {
+  it("sin nada puesto va al mapa sin nada", () => {
+    expect(searchSubmission({ filters: NO_FILTERS, placeState: placeState(), remembered: null })).toEqual({ kind: "go", search: {} });
+  });
+
+  it("el texto viaja recortado por los extremos", () => {
+    const result = searchSubmission({ filters: { category: null, text: "  kayak doble " }, placeState: placeState(), remembered: null });
+    expect(result).toEqual({ kind: "go", search: { text: "kayak doble" } });
+  });
+
+  it.each(["", "   ", " \u00a0 "])("un texto vacío o de solo espacios (%j) no viaja", (text) => {
+    const result = searchSubmission({ filters: { category: "ski", text }, placeState: placeState(), remembered: null });
+    expect(result).toEqual({ kind: "go", search: { category: "ski" } });
+  });
+
+  it("la categoría activa viaja", () => {
+    const result = searchSubmission({ filters: { category: "kayak", text: "" }, placeState: placeState(), remembered: null });
+    expect(result).toEqual({ kind: "go", search: { category: "kayak" } });
+  });
+
+  it("el lugar elegido viaja entero", () => {
+    expect(searchSubmission({ filters: NO_FILTERS, placeState: CHOSEN, remembered: valencia })).toEqual({
+      kind: "go",
+      search: { place: valencia },
+    });
+  });
+
+  it("con las tres cosas puestas viajan las tres", () => {
+    const result = searchSubmission({ filters: { category: "kayak", text: " kayak " }, placeState: CHOSEN, remembered: valencia });
+    expect(result).toEqual({ kind: "go", search: { text: "kayak", category: "kayak", place: valencia } });
+  });
+
+  it("un texto en «¿Dónde?» sin elegir de la lista bloquea la navegación", () => {
+    const result = searchSubmission({ filters: NO_FILTERS, placeState: placeState({ text: "Valen" }), remembered: null });
+    expect(result).toEqual({ kind: "chooseFromList" });
+  });
+
+  it("bloquea también con el texto y la categoría puestos", () => {
+    const result = searchSubmission({
+      filters: { category: "kayak", text: "kayak" },
+      placeState: placeState({ text: "Valen" }),
+      remembered: null,
+    });
+    expect(result).toEqual({ kind: "chooseFromList" });
+  });
+
+  it("bloquea aunque quede recordado un lugar de antes: editar el campo lo descartó", () => {
+    const result = searchSubmission({ filters: NO_FILTERS, placeState: placeState({ text: "Valenc" }), remembered: valencia });
+    expect(result).toEqual({ kind: "chooseFromList" });
+  });
+
+  it.each(["", "   "])("el campo «¿Dónde?» vacío o de solo espacios (%j) no bloquea y no pone lugar", (text) => {
+    const result = searchSubmission({ filters: NO_FILTERS, placeState: placeState({ text }), remembered: valencia });
+    expect(result).toEqual({ kind: "go", search: {} });
+  });
+});
+
+describe("placeWarningAfter: cuándo se quita el aviso", () => {
+  it("editar el campo lo quita", () => {
+    expect(placeWarningAfter(true, { type: "edited", raw: "Va" })).toBe(false);
+  });
+
+  it("«Borrar lugar» lo quita", () => {
+    expect(placeWarningAfter(true, { type: "clear" })).toBe(false);
+  });
+
+  it.each([{ type: "close" }, { type: "arrowDown" }, { type: "arrowUp" }, { type: "retry" }, { type: "enter" }] as const)(
+    "el evento %j no lo quita",
+    (event) => {
+      expect(placeWarningAfter(true, event)).toBe(true);
+    },
+  );
+
+  it("sin aviso, ningún evento lo pone", () => {
+    expect(placeWarningAfter(false, { type: "edited", raw: "Va" })).toBe(false);
+    expect(placeWarningAfter(false, { type: "arrowDown" })).toBe(false);
+  });
+});
+
+describe("placeEnterTarget: a dónde va Intro en «¿Dónde?»", () => {
+  it("con la lista abierta, elige en la lista", () => {
+    expect(placeEnterTarget(placeState({ open: true, phase: "results" }))).toBe("list");
+  });
+
+  it("con una petición pendiente, también elige en la lista", () => {
+    expect(placeEnterTarget(placeState({ text: "va", open: true, phase: "pending" }))).toBe("list");
+  });
+
+  it("con la lista cerrada, envía el formulario", () => {
+    expect(placeEnterTarget(placeState())).toBe("form");
+    expect(placeEnterTarget(CHOSEN)).toBe("form");
   });
 });

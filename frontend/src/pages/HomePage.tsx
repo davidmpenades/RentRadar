@@ -1,35 +1,56 @@
-import { useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 
 import { isPlainLeftClick } from "../app/navigation";
 import { es } from "../i18n/es";
-import { homePlaceBridge } from "../landing/homeSearch";
+import { homePlaceBridge, placeWarningAfter, searchSubmission, type HomeSearch } from "../landing/homeSearch";
 import { CategoryChips } from "../search/CategoryChips";
 import { clearFilters, setText, toggleCategory, type FilterState } from "../search/filters";
 import { PlaceField } from "../search/PlaceField";
 import type { PlaceSuggestion } from "../search/placeSearch";
 import { TextSearchField } from "../search/TextSearchField";
-import { usePlaceSuggestions } from "../search/usePlaceSuggestions";
+import { usePlaceSuggestions, type PlaceUserEvent } from "../search/usePlaceSuggestions";
 
 type HomePageProps = {
   onNavigate: (path: string) => void;
+  onSearch: (search: HomeSearch) => void;
   initialFilters?: FilterState;
 };
 
-export function HomePage({ onNavigate, initialFilters = clearFilters() }: HomePageProps) {
+export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters() }: HomePageProps) {
   const [filters, setFilters] = useState(initialFilters);
   const textRef = useRef<HTMLInputElement>(null);
+  const placeRef = useRef<HTMLInputElement>(null);
   // El lugar que elige el visitante queda recordado para «Buscar»
-  const [, rememberPlace] = useState<PlaceSuggestion | null>(null);
+  const [remembered, rememberPlace] = useState<PlaceSuggestion | null>(null);
   const placeBridge = useMemo(() => homePlaceBridge(rememberPlace), []);
   const { state: placeState, dispatch: placeDispatch } = usePlaceSuggestions(placeBridge);
+  // Cada intento bloqueado lleva un número nuevo, para que el aviso se vuelva a anunciar
+  const [warned, setWarned] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const dispatchPlace = useCallback(
+    (event: PlaceUserEvent) => {
+      setWarned((current) => placeWarningAfter(current, event));
+      placeDispatch(event);
+    },
+    [placeDispatch],
+  );
 
   const goToMap = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!isPlainLeftClick(event)) return;
     event.preventDefault();
     onNavigate("/map");
   };
-  // Sin esto, Intro en el campo recargaría la página con un envío nativo
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => event.preventDefault();
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const submission = searchSubmission({ filters, placeState, remembered });
+    if (submission.kind === "go") {
+      onSearch(submission.search);
+      return;
+    }
+    setWarned(true);
+    setAttempt((current) => current + 1);
+    placeRef.current?.focus();
+  };
 
   return (
     <div className="h-full overflow-y-auto">
@@ -59,8 +80,17 @@ export function HomePage({ onNavigate, initialFilters = clearFilters() }: HomePa
           </div>
           <div className="flex flex-col gap-2">
             <h2 className="text-base font-bold">{es.home.whereTitle}</h2>
-            <PlaceField state={placeState} placement="belowField" dispatch={placeDispatch} />
+            <PlaceField
+              state={placeState}
+              placement="belowField"
+              warning={warned && !placeState.chosen ? { message: es.home.placeWarning, attempt } : undefined}
+              inputRef={placeRef}
+              dispatch={dispatchPlace}
+            />
           </div>
+          <button type="submit" className="btn btn-primary btn-form">
+            {es.home.search}
+          </button>
         </form>
         <a href="/map" onClick={goToMap} className="btn btn-secondary self-start">
           {es.home.goToMap}

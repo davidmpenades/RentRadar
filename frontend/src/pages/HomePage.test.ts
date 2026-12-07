@@ -4,12 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import { es } from "../i18n/es";
 import { CATEGORY_CHIPS } from "../search/categories";
+import { PlaceField } from "../search/PlaceField";
+import { INITIAL_PLACE_STATE } from "../search/placeSearch";
 import type { FilterState } from "../search/filters";
 import { classesOf } from "../testing/classesOf";
 import { HomePage } from "./HomePage";
 
 const page = (initialFilters?: FilterState) =>
-  renderToStaticMarkup(createElement(HomePage, { onNavigate: () => {}, initialFilters }));
+  renderToStaticMarkup(createElement(HomePage, { onNavigate: () => {}, onSearch: () => {}, initialFilters }));
 const tagOf = (html: string, tag: string) => html.match(new RegExp(`<${tag}\\b[^>]*>`))?.[0] ?? "";
 const buttonsOf = (html: string) => html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
 const attributesOf = (tag: string) =>
@@ -81,6 +83,54 @@ describe("HomePage", () => {
       expect(tagOf(html, "input")).toMatch(/\svalue="esqui"/);
       expect(html).toContain('aria-pressed="true"');
       expect(html).toContain(`aria-label="${es.search.clearText}"`);
+    });
+  });
+
+  describe("el botón «Buscar»", () => {
+    it("es el botón de envío del formulario, grande y primario", () => {
+      const html = page();
+      const form = html.slice(html.indexOf("<form"), html.indexOf("</form>"));
+      const submit = (form.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []).find((button) => /\stype="submit"/.test(button)) ?? "";
+      expect(submit.replace(/<[^>]*>/g, "")).toBe(es.home.search);
+      expect(es.home.search).toBe("Buscar");
+      expect(classesOf(submit)).toEqual(expect.arrayContaining(["btn", "btn-primary", "btn-form"]));
+    });
+
+    it("es el único botón de envío", () => {
+      expect(page().match(/type="submit"/g)).toHaveLength(1);
+    });
+
+    it("«Ver el mapa» queda fuera del formulario, después del botón", () => {
+      const html = page();
+      expect(html.indexOf(es.home.goToMap)).toBeGreaterThan(html.indexOf("</form>"));
+    });
+  });
+
+  describe("el aviso de un lugar sin elegir", () => {
+    const field = (warning?: { message: string; attempt: number }) =>
+      renderToStaticMarkup(
+        createElement(PlaceField, { state: INITIAL_PLACE_STATE, placement: "belowField", dispatch: () => {}, warning }),
+      );
+
+    it("dice «Elige un municipio de la lista»", () => {
+      expect(es.home.placeWarning).toBe("Elige un municipio de la lista");
+    });
+
+    it("se anuncia como alerta y el campo lo señala como suyo", () => {
+      const html = field({ message: es.home.placeWarning, attempt: 1 });
+      const alert = html.match(/<p\b[^>]*role="alert"[^>]*>[\s\S]*?<\/p>/)?.[0] ?? "";
+      expect(alert.replace(/<[^>]*>/g, "")).toBe(es.home.placeWarning);
+      const input = tagOf(html, "input");
+      expect(input).toMatch(/\saria-invalid="true"/);
+      const alertId = alert.match(/\sid="([^"]*)"/)?.[1];
+      expect(alertId).toBeTruthy();
+      expect(input).toContain(`aria-describedby="${alertId}"`);
+    });
+
+    it("sin aviso, el campo no lleva ni alerta ni aria-invalid ni aria-describedby", () => {
+      const html = field();
+      expect(html).not.toContain('role="alert"');
+      expect(tagOf(html, "input")).not.toMatch(/aria-invalid|aria-describedby/);
     });
   });
 });

@@ -3,6 +3,8 @@ export const es = {
     title: "Busca bienes en alquiler",
     whatTitle: "¿Qué buscas?",
     whereTitle: "¿Dónde?",
+    search: "Buscar",
+    placeWarning: "Elige un municipio de la lista",
     goToMap: "Ver el mapa",
   },
   notFound: {

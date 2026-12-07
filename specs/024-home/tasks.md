@@ -58,7 +58,7 @@ Cada tarea termina con `npx vitest run`, `npm run build` y `npx eslint` de los f
     - `CenterRequest.instant` centra sin animación;
     - el centrado de la 026 desde el mapa sigue con sus 200 ms.
 
-- [ ] **T7. Botón «Buscar», aviso de lugar sin elegir e Intro.** RF-2, RF-11
+- [x] **T7. Botón «Buscar», aviso de lugar sin elegir e Intro.** RF-2, RF-11
   - Commit: `feat(home): add the search button and the unchosen place warning`
   - Hecho cuando:
     - `searchSubmission`, `placeWarningAfter` y `placeEnterTarget` están cubiertos por vitest;

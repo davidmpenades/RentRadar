@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject 
 
 import { es } from "../i18n/es";
 import { listBelowField, listBox } from "../map/listBox";
-import { placeStatus, placeStatusText, type PlaceSearchState } from "./placeSearch";
+import { Indicator } from "../ui/Indicator";
+import { placeEnterTarget, placeStatus, placeStatusText, type PlaceSearchState } from "./placeSearch";
 import type { PlaceUserEvent } from "./usePlaceSuggestions";
 
 type Placement = "mapZone" | "belowField";
@@ -13,10 +14,15 @@ type PlaceFieldProps = {
   layout?: "narrow" | "wide";
   // Sobre el mapa, la lista esquiva sus controles; sin mapa, va justo debajo del campo
   placement?: Placement;
+  // Un aviso junto al campo; cada intento lleva un número nuevo para que se vuelva a anunciar
+  warning?: { message: string; attempt: number };
+  // Para que quien lo usa pueda devolverle el foco
+  inputRef?: RefObject<HTMLInputElement | null>;
   dispatch: (event: PlaceUserEvent) => void;
 };
 
 const LISTBOX_ID = "place-listbox";
+const WARNING_ID = "place-warning";
 const optionId = (index: number) => `place-option-${index}`;
 
 const rectOf = (selector: string) => document.querySelector(selector)?.getBoundingClientRect() ?? null;
@@ -155,8 +161,16 @@ function ClearIcon() {
   );
 }
 
-export function PlaceField({ state, layout = "narrow", placement = "mapZone", dispatch }: PlaceFieldProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+export function PlaceField({
+  state,
+  layout = "narrow",
+  placement = "mapZone",
+  warning,
+  inputRef: externalInputRef,
+  dispatch,
+}: PlaceFieldProps) {
+  const ownInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalInputRef ?? ownInputRef;
   const fieldRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const optionsRef = useRef<HTMLUListElement>(null);
@@ -185,6 +199,8 @@ export function PlaceField({ state, layout = "narrow", placement = "mapZone", di
     } else if (event.key === "Enter") {
       // Con un IME, Intro confirma la composición y no elige nada
       if (event.nativeEvent.isComposing) return;
+      // Sin lista, Intro es del formulario que contenga el campo
+      if (placeEnterTarget(state) === "form") return;
       event.preventDefault();
       dispatch({ type: "enter" });
     } else if (event.key === "Escape" && state.open) {
@@ -220,6 +236,8 @@ export function PlaceField({ state, layout = "narrow", placement = "mapZone", di
           aria-expanded={hasOptions}
           aria-controls={hasOptions ? LISTBOX_ID : undefined}
           aria-activedescendant={activeId}
+          aria-invalid={warning ? true : undefined}
+          aria-describedby={warning ? WARNING_ID : undefined}
           value={state.text}
           onChange={(event) => dispatch({ type: "edited", raw: event.target.value })}
           onKeyDown={handleKeyDown}
@@ -241,6 +259,17 @@ export function PlaceField({ state, layout = "narrow", placement = "mapZone", di
           </button>
         )}
       </div>
+      {warning && (
+        <p
+          key={warning.attempt}
+          id={WARNING_ID}
+          role="alert"
+          className="mt-2 flex items-start gap-1.5 text-sm font-semibold text-danger"
+        >
+          <Indicator className="mt-px size-[18px]" />
+          {warning.message}
+        </p>
+      )}
       <div role="status" className="sr-only">
         {statusText}
       </div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 
 import { useFreeZoneTop } from "../map/useFreeZoneTop";
+import type { HomeSearch } from "../landing/homeSearch";
 import { HomePage } from "../pages/HomePage";
 import { LoginPage } from "../pages/LoginPage";
 import { MapPage } from "../pages/MapPage";
@@ -11,7 +12,7 @@ import { LogoutNotice } from "./LogoutNotice";
 import type { AppNavigator } from "./navigation";
 import { NotFoundPage } from "./NotFoundPage";
 import { resolveRoute, type Route } from "./route";
-import type { SearchHandoff } from "./searchHandoff";
+import { launchSearch, type SearchHandoff } from "./searchHandoff";
 import { TopBar } from "./TopBar";
 
 type AppShellProps = {
@@ -24,10 +25,11 @@ type PageProps = {
   handoff: SearchHandoff;
   onLeaveToMap: () => void;
   onNavigate: (path: string) => void;
+  onSearch: (search: HomeSearch) => void;
 };
 
-function Page({ route, handoff, onLeaveToMap, onNavigate }: PageProps) {
-  if (route === "home") return <HomePage onNavigate={onNavigate} />;
+function Page({ route, handoff, onLeaveToMap, onNavigate, onSearch }: PageProps) {
+  if (route === "home") return <HomePage onNavigate={onNavigate} onSearch={onSearch} />;
   if (route === "notFound") return <NotFoundPage />;
   if (route === "register" || route === "redirectToRegister") return <RegisterPage onLeave={onLeaveToMap} />;
   if (route === "login" || route === "redirectToLogin") return <LoginPage onLeave={onLeaveToMap} />;
@@ -43,6 +45,7 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
   const shownPath = useRef(path);
   // replace y no navigate: Atrás no debe volver al formulario
   const leaveToMap = useCallback(() => navigator.replace("/map"), [navigator]);
+  const search = useCallback((next: HomeSearch) => launchSearch({ handoff, navigator }, next), [handoff, navigator]);
   useFreeZoneTop(zoneRef);
 
   // El destino del foco solo existe tras pintar el nuevo estado de la barra
@@ -72,7 +75,13 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
       {/* Recibe el foco por código y no es un control; el ! es necesario porque la regla global :focus-visible no va en una capa */}
       <div ref={zoneRef} tabIndex={-1} className="notice-host relative min-h-0 flex-1 outline-none!">
         <LogoutNotice notice={session.notice} onRetry={session.logout} onDismiss={session.dismissNotice} />
-        <Page route={resolveRoute(path)} handoff={handoff} onLeaveToMap={leaveToMap} onNavigate={navigator.navigate} />
+        <Page
+          route={resolveRoute(path)}
+          handoff={handoff}
+          onLeaveToMap={leaveToMap}
+          onNavigate={navigator.navigate}
+          onSearch={search}
+        />
       </div>
       <div role="status" className="sr-only">
         {session.announcement}

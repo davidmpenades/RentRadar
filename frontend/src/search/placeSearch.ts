@@ -208,6 +208,11 @@ export function placeTransition(state: PlaceSearchState, event: PlaceSearchEvent
   }
 }
 
+// Intro elige en la lista mientras haya una abierta o una petición pendiente; si no, lo recoge el formulario
+export function placeEnterTarget(state: PlaceSearchState): "list" | "form" {
+  return state.open ? "list" : "form";
+}
+
 // Qué dice el estado de la búsqueda; el texto en castellano lo pone la interfaz
 export function placeStatus(state: PlaceSearchState): PlaceStatus | null {
   switch (state.phase) {
