@@ -1,5 +1,5 @@
 # Spec 024 — Página de inicio
-Estado: borrador
+Estado: aprobada
 Depende de: spec 026 (buscador de municipios: esta spec lo reutiliza y separa la colocación de su lista de las medidas del mapa), spec 008 (campo de texto y botones de categoría: esta spec los reutiliza y los separa de la barra de filtros del mapa), spec 006 (mapa público, vista inicial y peticiones de bienes), spec 020 (estado inicial del plegado), spec 009 y spec 015 (barra superior, sesión, entrada y registro), spec 016 (sistema visual, anillo de foco y movimiento) y spec 012 (cita de la fuente de los municipios).
 Relacionada con: spec 011 (despliegue como demostración con el registro cerrado), spec 014 (cuenta y legal) y spec 027 (registro con aprobación del responsable), que aún no existen.
 
@@ -115,7 +115,7 @@ Esta spec tiene 12 RF (D-21).
   - Criterio:
     - con 1, 5 y 8 resultados, a los tres anchos de verificación, el borde superior de la lista queda bajo el campo, a 4 px como mucho, y sus bordes izquierdo y derecho coinciden con los del campo (±1 px);
     - a 1280 × 800, con la página sin desplazar, se ven 5 opciones y la cita;
-    - a 375 × 667, con la página desplazada hasta que «¿Dónde?» quede en la mitad superior de la zona de contenido, se ven al menos 3 opciones enteras, y la página permite desplazarse hasta esa posición;
+    - a 375 × 667, con la página sin desplazar, se ven al menos 3 opciones enteras; límite que se registra: la emulación del navegador no muestra el teclado del móvil, así que no se mide con él;
     - a 667 × 375 la lista se acorta y se desplaza; cuántas opciones enteras deja no lo fija esta spec: se mide en la validación y se registra como límite (en el mapa actual, a ese ancho, deja 1 de 8);
     - tras desplazar la página con la lista abierta, la lista sigue bajo el campo (±1 px);
     - en el mapa, los criterios de la 026 (RF-4) se vuelven a medir a 375 × 667, 667 × 375, 1280 × 800, 899 y 900 px con la barra desplegada.
@@ -234,20 +234,20 @@ Esta spec tiene 12 RF (D-21).
   - Prueba: vitest de la regla de lo que viaja (función pura: texto recortado, categoría, lugar elegido; un texto de lugar sin elegir bloquea la navegación y da el aviso, que se quita al editar o al elegir) y de las dos reglas de Intro; verificación en navegador con la red y el historial.
 
 ### Fondo de fotos
-- RF-12: EL SISTEMA muestra detrás del formulario de la página de inicio un collage de entre 6 y 8 fotos, con el formulario sobre un fondo sólido.
+- RF-12: EL SISTEMA muestra en la cabecera de la página de inicio, detrás del formulario, un collage de 8 fotos, con el formulario sobre un fondo sólido.
   - Las fotos están en el repositorio, en WebP, y las sirve la propia aplicación; ninguna viene de un servidor de terceros.
-  - A 375 px el collage son tiras verticales, más altas que anchas; a 1280 px llena la zona sin huecos. Las fotos se pueden recortar, no deformar.
+  - A 1280 px el collage es una rejilla de 4 × 2 fotos que llena la cabecera sin huecos, y el formulario va en una tarjeta centrada de fondo sólido. A 375 px es una franja de 120 px de alto encima del formulario, con 4 tiras verticales, más altas que anchas, de una foto cada una. Las fotos se pueden recortar, no deformar.
   - Las fotos son decorativas: sin texto alternativo, fuera del orden de Tab y sin anunciarse. Ningún texto va directamente sobre una foto.
-  - Junto a las fotos hay un fichero con el autor, la dirección de su página y la licencia de cada una, una licencia que permite usarla en una aplicación pública y comercial. Ninguna foto trae personas reconocibles, marcas ni matrículas legibles.
+  - Junto a las fotos hay un fichero con el autor, la dirección de su página y la licencia de cada una, una licencia que permite usarla en una aplicación pública y comercial. Cada foto representa una de las 12 categorías del mapa, y el fichero lo anota. Ninguna foto trae personas reconocibles, marcas, rótulos ni matrículas legibles al tamaño en que se ve.
   - El formulario no se mueve cuando cargan las fotos.
   - SI una foto no carga, ENTONCES EL SISTEMA deja esa zona con el fondo sólido, sin icono de imagen rota y sin impedir el uso del formulario.
   - Criterio:
-    - la página de inicio muestra entre 6 y 8 fotos, y el collage cubre su zona a los tres anchos de verificación;
+    - la página de inicio dispone 8 fotos en 4 × 2 a 1280 × 800 y 4 tiras en una franja de 120 px a 375 × 667, y el collage cubre su zona a los tres anchos de verificación;
     - con la caché vacía, la red de la página de inicio solo contiene el origen de la aplicación;
     - el peso total de las fotos servidas se mide y se registra en la validación; el objetivo es 600 KiB y, si se supera, se recomprimen las fotos (D-20);
     - cada foto tiene su anotación completa;
     - con una foto bloqueada, la zona queda sólida y sin icono de imagen rota.
-  - Prueba: vitest que lee la carpeta de las fotos (entre 6 y 8, todas WebP, anotación completa de cada una); verificación en navegador con capturas, la red y el peso medido.
+  - Prueba: vitest que lee la carpeta de las fotos (8, todas WebP, anotación completa de cada una, con una categoría válida); verificación en navegador con capturas, la red y el peso medido.
 
 ## Requisitos no funcionales
 - **Permisos y datos.** No hay endpoints nuevos, ni datos personales nuevos, ni cambios de contrato. El anónimo y el usuario con sesión ven las mismas páginas.
@@ -334,7 +334,7 @@ Esta spec tiene 12 RF (D-21).
 - Sacar el campo de texto y las categorías de la barra del mapa puede alterar su aspecto: se mide de nuevo (RF-2).
 
 ## Decisiones de la clarificación
-Cerradas por el responsable el 07-12-2026. La spec sigue en borrador hasta que apruebe la maqueta.
+Cerradas por el responsable el 07-12-2026. El responsable aprobó la spec entera tras ver la maqueta.
 
 | Id | Duda | Decisión | Dónde queda |
 |---|---|---|---|
@@ -352,7 +352,7 @@ Cerradas por el responsable el 07-12-2026. La spec sigue en borrador hasta que a
 | D-12 | Número de RF | De 12 a 10 fusionando sin perder comportamiento: la explicación de demostración con el acceso a la cuenta (RF-8) y el pie con las páginas legales (RF-10) | Todos |
 
 ### Decisiones del cambio de alcance
-Pendientes de aprobar. Cada una lleva su recomendación; el resto de lo aceptado como riesgo está en «Riesgos propuestos para aceptar».
+Aprobadas con la maqueta. Cada una lleva su recomendación; el resto de lo aceptado como riesgo está en «Riesgos propuestos para aceptar».
 
 | Id | Duda | Decisión (recomendada) | Dónde queda |
 |---|---|---|---|
@@ -363,7 +363,7 @@ Pendientes de aprobar. Cada una lleva su recomendación; el resto de lo aceptado
 | D-17 | Una pieza inválida en la llegada | Se ignora solo esa pieza y se aplican las demás. Alternativa: ignorar toda la llegada. Coste: una llegada aplicada a medias, solo posible con datos que no vienen del visitante | RF-7 |
 | D-18 | Orden de la llegada | El texto y la categoría están en los filtros del mapa desde que se muestra y entran en la primera petición; el lugar se aplica al terminar de cargar. Alternativa: pedir primero sin filtros y filtrar después (dos peticiones y respuestas que se pisan). Coste: ordenar el arranque del mapa | RF-5 |
 | D-19 | «Ver el mapa» junto a «Buscar» | Se mantiene: es el único camino que se abre en otra pestaña, y «Buscar» sin nada puesto hace lo mismo. Alternativa: quitarlo. Coste: dos caminos al mismo sitio | RF-2 |
-| D-20 | Fotos del fondo | Entre 6 y 8, dentro del repositorio, en WebP y servidas por la aplicación, con autor, dirección y licencia anotados junto a ellas; objetivo de 600 KiB en total, que se mide en la validación y, si se supera, se recomprimen las fotos (no es condición de parada); ningún texto sobre una foto y el formulario sobre fondo sólido. Alternativa: servirlas desde Unsplash o Pexels (una conexión con un tercero que rompe D-4). Coste: peso en el repositorio y en la página | RF-12 |
+| D-20 | Fotos del fondo | 8, dentro del repositorio, en WebP y servidas por la aplicación, con autor, dirección y licencia anotados junto a ellas; objetivo de 600 KiB en total, que se mide en la validación y, si se supera, se recomprimen las fotos (no es condición de parada); ningún texto sobre una foto y el formulario sobre fondo sólido. Alternativa: servirlas desde Unsplash o Pexels (una conexión con un tercero que rompe D-4). Coste: peso en el repositorio y en la página | RF-12 |
 | D-21 | Número de RF | 12 RF, dentro del tope de 15; D-12 (10 RF) queda superada por este alcance. Alternativa: partir en dos specs, que no hace falta mientras el total no pase de 15 | Todos |
 
 ### Textos de la página (D-9)
@@ -379,10 +379,9 @@ Borrador para aprobar con la maqueta. El responsable los aprueba o los edita ant
 - Descripción de la página estática (RF-9): «Demostración de RentRadar: busca un municipio de España y mira en el mapa bienes de ejemplo en alquiler entre particulares y profesionales.»
 
 ## Dudas abiertas
-- [NECESITA ACLARACIÓN] Aprobación de las decisiones D-13 a D-21 (cambio de alcance: búsqueda con «qué» y «dónde», «Buscar» y fondo de fotos).
-- [NECESITA ACLARACIÓN] Selección de las fotos del collage (RF-12): autor, página y licencia de cada una, aprobadas antes de la tarea que las incorpora.
+- [NECESITA ACLARACIÓN] Fotos sustitutas del collage (RF-12): autor, página, licencia y categoría de cada una, aprobadas antes de la tarea que las incorpora.
 
-Antes de implementar, el responsable aporta: la aprobación de la maqueta y de los textos de D-9 (también el título de nivel 1), el enlace de contacto (antes de la tarea que pinta la explicación) y el texto de las páginas legales (antes de la última tarea del plan).
+La maqueta y los textos de D-9 están aprobados. El responsable aporta aún el destino del enlace de contacto (antes de la tarea que pinta la explicación) y el texto de las páginas legales (antes de la última tarea del plan).
 
 ## Criterios de finalización
 - Los tests de vitest, `npm run build` y `npx eslint` de los ficheros tocados, en verde.
