@@ -78,7 +78,7 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
     - el aviso provocado no corta ningún control; la consola sin errores. Si una medida contradice la spec, se para.
   - Prueba: vitest y navegador. Mecanismo: ninguno.
 
-- [ ] **T7. Buscador montado en la página.** RF-2, RF-3, RF-4, RF-5, RF-6, RF-11, RF-13
+- [x] **T7. Buscador montado en la página.** RF-2, RF-3, RF-4, RF-5, RF-6, RF-11, RF-13
   - Qué: `frontend/src/pages/MapPage.tsx`: el controlador con `fetchMunicipalitySuggestions` y `window.setTimeout`; `PlaceField` como hijo de `FilterBar`; `hidden` al plegar la barra (con el foco al círculo «Filtros») y al fallar el estilo; `onCenter` provisional, que no mueve el mapa hasta la T8. Sin tests unitarios nuevos: el cableado solo traduce.
   - Commit: `feat(map): mount the place search in the filter bar`
   - Hecho cuando: vitest, build y eslint en verde; en el navegador:

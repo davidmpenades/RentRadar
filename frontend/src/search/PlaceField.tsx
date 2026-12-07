@@ -41,7 +41,7 @@ function useListBox(
         layout,
         zone: zoneElement.getBoundingClientRect(),
         attribution: rectOf(".maplibregl-ctrl-attrib"),
-        zoom: rectOf(".maplibregl-ctrl-top-right"),
+        zoom: rectOf(".maplibregl-ctrl-top-right .maplibregl-ctrl-group"),
         field: field.getBoundingClientRect(),
         resultsCircle: rectOf('.fold-button[data-piece="panel"]'),
         chromeHeight,
@@ -211,6 +211,8 @@ export function PlaceField({ state, layout, dispatch }: PlaceFieldProps) {
               ref={optionsRef}
               id={LISTBOX_ID}
               role="listbox"
+              // Un contenedor con desplazamiento entra en el orden de Tab; la lista se maneja desde el campo
+              tabIndex={-1}
               aria-label={es.place.listLabel}
               className="min-h-0 overflow-y-auto overscroll-contain"
             >
