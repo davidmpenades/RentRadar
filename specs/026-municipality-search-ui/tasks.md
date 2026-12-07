@@ -44,7 +44,7 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
   - Hecho cuando: los tests fallan antes y pasan después; vitest, build y eslint en verde.
   - Prueba: vitest. Mecanismo: ninguno.
 
-- [ ] **T4. Centrado, colocación de la lista y reutilización del cuadro.** RF-4, RF-8, RF-10
+- [x] **T4. Centrado, colocación de la lista y reutilización del cuadro.** RF-4, RF-8, RF-10
   - Qué: `frontend/src/map/centering.ts` y `centering.test.ts`. Antes, Context7 sobre MapLibre 6.14.0 (tamaño del mundo y radio) o, si no basta, lectura dentro del contenedor; nunca código de librerías fuera del repositorio. `centering.ts` puede dividirse en módulos hermanos de `map/` (por ejemplo, la colocación de la lista y la reutilización del cuadro) si el corte es limpio; se anota en la validación. Primero el test:
     - el radio de 13 465 ha;
     - `freeZoneFrom` con los rectángulos recalculados de 375 × 667 (panel desplegado y plegado), 667 × 375 y 1280 × 800;
