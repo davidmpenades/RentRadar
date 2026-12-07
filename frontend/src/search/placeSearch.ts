@@ -1,3 +1,5 @@
+import { es } from "../i18n/es";
+
 const MIN_QUERY_LENGTH = 2;
 const MAX_QUERY_LENGTH = 64;
 
@@ -222,5 +224,23 @@ export function placeStatus(state: PlaceSearchState): PlaceStatus | null {
       return { kind: "failed" };
     case "mapUnavailable":
       return { kind: "mapUnavailable" };
+  }
+}
+
+// El texto del estado en castellano; con resultados solo lo oyen los lectores de pantalla
+export function placeStatusText(status: PlaceStatus): string {
+  switch (status.kind) {
+    case "searching":
+      return es.place.searching;
+    case "count":
+      return status.count === 1 ? es.place.countOne : es.place.countMany.replace("{count}", String(status.count));
+    case "empty":
+      return es.place.empty;
+    case "throttled":
+      return status.seconds === 1 ? es.place.throttledOne : es.place.throttledMany.replace("{seconds}", String(status.seconds));
+    case "failed":
+      return es.place.failed;
+    case "mapUnavailable":
+      return es.place.mapUnavailable;
   }
 }

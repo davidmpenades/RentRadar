@@ -55,7 +55,7 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
   - Hecho cuando: los tests fallan antes y pasan después; vitest, build y eslint en verde.
   - Prueba: vitest. Mecanismo: ninguno.
 
-- [ ] **T5. Campo y lista de sugerencias.** RF-1, RF-3, RF-4, RF-5, RF-6
+- [x] **T5. Campo y lista de sugerencias.** RF-1, RF-3, RF-4, RF-5, RF-6
   - Qué: `frontend/src/search/PlaceField.tsx` y `PlaceField.test.ts`, y el bloque `place` de `frontend/src/i18n/es.ts`. Primero el test de marcado: etiqueta «Dónde» asociada y distinta de «Buscar por título»; `role="combobox"`, `aria-expanded`, `aria-controls` y `aria-activedescendant`; `maxlength="64"`, `autocomplete="off"`, `spellcheck="false"`; sin `name`; «Borrar lugar» `type="button"` solo con texto; 8 opciones `role="option"` con nombre y provincia y `aria-selected` en la activa; un nombre con `<b>` aparece escapado; la cita fuera de la zona `role="listbox"`; la región `role="status"` siempre presente con el número de resultados; el texto de cada fase; «Reintentar» solo en el error genérico. El componente no se monta todavía.
   - Commit: `feat(search): add the place field and suggestion list`
   - Hecho cuando: los tests fallan antes y pasan después; vitest, build y eslint en verde.

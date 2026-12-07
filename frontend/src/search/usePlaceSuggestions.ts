@@ -12,7 +12,7 @@ import {
 } from "./placeSearch";
 
 // Los eventos que dependen del mapa los completa el controlador con su estado de ese momento
-type UserEvent =
+export type PlaceUserEvent =
   | Exclude<PlaceSearchEvent, { type: "responded" | "failed" | "enter" | "choose" }>
   | { type: "enter" }
   | { type: "choose"; index: number };
@@ -84,7 +84,7 @@ export function createPlaceSearch<Handle>(options: ControllerOptions<Handle>) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    dispatch(event: UserEvent): void {
+    dispatch(event: PlaceUserEvent): void {
       if (event.type === "enter" || event.type === "choose") apply({ ...event, mapReady: bridge.isMapReady() });
       else apply(event);
     },
