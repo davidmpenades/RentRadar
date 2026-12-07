@@ -8,6 +8,8 @@ const rect = (left: number, top: number, right: number, bottom: number): Rect =>
 // Cabecera de estado y cita al pie, medidas aparte: aquí un valor redondo
 const CHROME = 60;
 
+const wholeOptions = (box: { optionsMaxHeight: number }) => Math.floor(box.optionsMaxHeight / OPTION_HEIGHT_PX);
+
 describe("listBox: fórmulas con rectángulos sencillos", () => {
   const narrow: ListBoxInput = {
     layout: "narrow",
@@ -42,7 +44,7 @@ describe("listBox: fórmulas con rectángulos sencillos", () => {
   it("5 opciones como máximo, aunque quepan más", () => {
     const box = listBox(narrow);
     expect(box.optionsMaxHeight).toBe(5 * OPTION_HEIGHT_PX);
-    expect(box.visibleOptions).toBe(5);
+    expect(wholeOptions(box)).toBe(5);
   });
 
   it("desde 900 px sale bajo el campo y con su anchura", () => {
@@ -66,14 +68,14 @@ describe("listBox: fórmulas con rectángulos sencillos", () => {
     // 228 → 400 − 8 = 392: 164 px de alto; 164 − 60 = 104 px de opciones: 2 enteras
     const box = listBox({ ...narrow, resultsCircle: rect(178, 400, 222, 444) });
     expect(box.optionsMaxHeight).toBe(104);
-    expect(box.visibleOptions).toBe(2);
+    expect(wholeOptions(box)).toBe(2);
   });
 
   it("si no queda sitio, la altura es 0 y nunca negativa", () => {
     const box = listBox({ ...narrow, resultsCircle: rect(178, 230, 222, 274) });
     expect(box.maxHeight).toBe(0);
     expect(box.optionsMaxHeight).toBe(0);
-    expect(box.visibleOptions).toBe(0);
+    expect(wholeOptions(box)).toBe(0);
   });
 });
 
@@ -129,7 +131,7 @@ describe("listBox: los cinco anchos con el panel desplegado y plegado", () => {
 
       expect(box.maxHeight).toBeGreaterThanOrEqual(0);
       expect(box.optionsMaxHeight).toBeGreaterThanOrEqual(0);
-      expect(box.visibleOptions).toBeLessThanOrEqual(5);
+      expect(wholeOptions(box)).toBeLessThanOrEqual(5);
       expect(box.right).toBeGreaterThan(box.left);
       expect(overlaps(input.attribution)).toBe(false);
       expect(overlaps(input.zoom)).toBe(false);

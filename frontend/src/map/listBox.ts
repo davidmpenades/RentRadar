@@ -28,7 +28,6 @@ export type ListBox = {
   right: number;
   maxHeight: number;
   optionsMaxHeight: number;
-  visibleOptions: number;
 };
 
 // Dónde cabe la lista sin tapar la atribución, el zoom ni el círculo «Resultados»
@@ -51,5 +50,5 @@ export function listBox(input: ListBoxInput): ListBox {
 
   const maxHeight = Math.max(0, bottomLimit - top);
   const optionsMaxHeight = Math.max(0, Math.min(MAX_VISIBLE_OPTIONS * OPTION_HEIGHT_PX, maxHeight - chromeHeight));
-  return { top, left, right, maxHeight, optionsMaxHeight, visibleOptions: Math.floor(optionsMaxHeight / OPTION_HEIGHT_PX) };
+  return { top, left, right, maxHeight, optionsMaxHeight };
 }
