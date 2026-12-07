@@ -1,4 +1,8 @@
 export const es = {
+  home: {
+    title: "Busca bienes en alquiler",
+    goToMap: "Ver el mapa",
+  },
   notFound: {
     title: "Página no encontrada",
     goToMap: "Ir al mapa",

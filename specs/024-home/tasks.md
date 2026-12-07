@@ -11,7 +11,7 @@ Cada tarea termina con `npx vitest run`, `npm run build` y `npx eslint` de los f
     - una petición real al servidor de desarrollo devuelve esas etiquetas;
     - el mapa sigue cargando sus teselas.
 
-- [ ] **T2. Página de inicio en `/` y logo a `/`.** RF-1, RF-2
+- [x] **T2. Página de inicio en `/` y logo a `/`.** RF-1, RF-2
   - Commit: `feat(home): serve the home page at / and point the logo to it`
   - Hecho cuando:
     - `/` resuelve a `home` y `/map/` sigue normalizándose; `route.test.ts` lo cubre, junto con `/home` e `/index.html` como 404;

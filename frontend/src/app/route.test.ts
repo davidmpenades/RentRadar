@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import { resolveRoute } from "./route";
 
 describe("resolveRoute", () => {
-  it("normaliza la raíz y la dirección con barra final", () => {
-    expect(resolveRoute("/")).toBe("redirectToMap");
+  it("muestra la página de inicio en la raíz, sin redirigir", () => {
+    expect(resolveRoute("/")).toBe("home");
+  });
+
+  it("normaliza la dirección del mapa con barra final", () => {
     expect(resolveRoute("/map/")).toBe("redirectToMap");
   });
 
@@ -36,6 +39,7 @@ describe("resolveRoute", () => {
     "/MAP",
     "/map.html",
     "/index.html",
+    "/home",
     "//map",
     "",
     "/register//",

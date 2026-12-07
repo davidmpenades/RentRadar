@@ -20,10 +20,10 @@ const attributesOf = (tag: string) =>
   Object.fromEntries([...tag.matchAll(/\s([\w-]+)="([^"]*)"/g)].map((match): [string, string] => [match[1]!, match[2]!]));
 
 describe("TopBar", () => {
-  it.each(ACTIONS)("con %s la marca es un enlace a /map de al menos 44 px", (action) => {
+  it.each(ACTIONS)("con %s la marca es un enlace a / de al menos 44 px", (action) => {
     const brand = links(bar(action)).find((tag) => tag.includes(es.topBar.brand));
     expect(brand).toBeDefined();
-    expect(brand).toMatch(/href="\/map"/);
+    expect(brand).toMatch(/href="\/"/);
     expect(classesOf(brand ?? "")).toContain("min-h-11");
   });
 

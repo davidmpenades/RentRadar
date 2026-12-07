@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 
 import { useFreeZoneTop } from "../map/useFreeZoneTop";
+import { HomePage } from "../pages/HomePage";
 import { LoginPage } from "../pages/LoginPage";
 import { MapPage } from "../pages/MapPage";
 import { RegisterPage } from "../pages/RegisterPage";
@@ -16,7 +17,10 @@ type AppShellProps = {
   navigator: AppNavigator;
 };
 
-function Page({ route, onLeaveToMap }: { route: Route; onLeaveToMap: () => void }) {
+type PageProps = { route: Route; onLeaveToMap: () => void; onNavigate: (path: string) => void };
+
+function Page({ route, onLeaveToMap, onNavigate }: PageProps) {
+  if (route === "home") return <HomePage onNavigate={onNavigate} />;
   if (route === "notFound") return <NotFoundPage />;
   if (route === "register" || route === "redirectToRegister") return <RegisterPage onLeave={onLeaveToMap} />;
   if (route === "login" || route === "redirectToLogin") return <LoginPage onLeave={onLeaveToMap} />;
@@ -61,7 +65,7 @@ export function AppShell({ navigator }: AppShellProps) {
       {/* Recibe el foco por código y no es un control; el ! es necesario porque la regla global :focus-visible no va en una capa */}
       <div ref={zoneRef} tabIndex={-1} className="notice-host relative min-h-0 flex-1 outline-none!">
         <LogoutNotice notice={session.notice} onRetry={session.logout} onDismiss={session.dismissNotice} />
-        <Page route={resolveRoute(path)} onLeaveToMap={leaveToMap} />
+        <Page route={resolveRoute(path)} onLeaveToMap={leaveToMap} onNavigate={navigator.navigate} />
       </div>
       <div role="status" className="sr-only">
         {session.announcement}
