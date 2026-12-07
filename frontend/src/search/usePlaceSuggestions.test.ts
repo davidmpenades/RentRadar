@@ -133,8 +133,8 @@ describe("espera y petición", () => {
     const first = network.calls[0];
     expect(first?.signal.aborted).toBe(false);
     type(controller, "val");
-    clock.advance(300);
     expect(first?.signal.aborted).toBe(true);
+    clock.advance(300);
     expect(network.calls).toHaveLength(2);
   });
 });

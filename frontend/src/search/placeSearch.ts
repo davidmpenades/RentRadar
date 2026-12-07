@@ -114,7 +114,8 @@ function edited(state: PlaceSearchState, raw: string): Transition {
   const query = placeQuery(text);
   const base = { ...state, text, query, chosen: false, pickWhenReady: false, activeIndex: null, retryAfterSeconds: null };
   if (query === null) return { state: closed(base), effects: [{ type: "cancel" }] };
-  return { state: { ...base, phase: "pending", open: true }, effects: [{ type: "schedule" }] };
+  // Cada edición corta la petición anterior al momento; abortarla no devuelve el cupo del límite de tasa
+  return { state: { ...base, phase: "pending", open: true }, effects: [{ type: "cancel" }, { type: "schedule" }] };
 }
 
 function responded(state: PlaceSearchState, event: Extract<PlaceSearchEvent, { type: "responded" }>): Transition {

@@ -115,7 +115,7 @@ describe("placeTransition: escribir", () => {
   it("con 2 caracteres se programa la petición, se abre la lista y pasa a buscar", () => {
     const { state, effects } = run([edited("va")]);
     expect(state).toMatchObject({ text: "va", query: "va", phase: "pending", open: true });
-    expect(effects).toEqual([{ type: "schedule" }]);
+    expect(effects).toEqual([{ type: "cancel" }, { type: "schedule" }]);
   });
 
   it("quita los caracteres invisibles del texto que llega, tecleado o pegado", () => {
