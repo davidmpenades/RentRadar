@@ -15,7 +15,7 @@ Se miden con la barra y el panel de la 020 desplegados, salvo donde se dice. Rec
 | Barra superior (009) | 0, 0, 375 × 56 | 0, 0, 667 × 56 | 0, 0, 1280 × 56 |
 | Barra de filtros | 0, 56, 375 × 108 | 0, 56, 667 × 108 | 0, 56, 1280 × 64 |
 | Campo de texto de la 008 | 12, 60, 351 × 48 | 12, 60, 643 × 48 | 12, 64, 376 × 48 |
-| Fila de chips | 0, 108, 375 × 52 | no medida | 412, 57, 868 × 62 |
+| Fila de chips | 0, 108, 375 × 52 | 0, 108, 667 × 52 (contenido de 1 568 px, con desplazamiento) | 412, 57, 868 × 62 |
 | Zona del mapa (lienzo) | 0, 164, 375 × 503 | 0, 164, 667 × 211 | 0, 120, 1280 × 680 |
 | Atribución | 50,4, 164, 324,6 × 20 | 342,4, 164, 324,6 × 20 | 955,4, 120, 324,6 × 20 |
 | Zoom («+» y «−») | 321, 194, 44 × 88 | 613, 194, 44 × 88 | 1226, 150, 44 × 88 |
@@ -26,7 +26,7 @@ Se miden con la barra y el panel de la 020 desplegados, salvo donde se dice. Rec
 Las capturas de estas medidas (una por ancho) están fuera del repositorio. De ellas salen:
 - **Estructura de la barra** (008, por clases): por debajo de 900 px, columna de 108 px = 4 de relleno + formulario de 48 + chips de 52 + 4 de relleno; desde 900 px, una fila de 64 px con el formulario de 400 px a la izquierda y los chips a su derecha.
 - **Los controles del mapa** ocupan 118 px desde el borde superior de la zona del mapa y, por debajo de 900 px, la atribución recorre todo el ancho a la derecha de x = 50. Cualquier lista que baje de la barra sobre el mapa cruza, por tanto, la atribución (ver Q-1).
-- **El mapa no limita el zoom** (por defecto de MapLibre, de 0 a 22); la vista inicial es zoom 11 sobre Valencia. La zona máxima de la 006 es de 6 grados cuadrados, con un margen del cliente por debajo.
+- **El mapa no limita el zoom** (por defecto de MapLibre, de 0 a 22); la vista inicial es zoom 11 sobre Valencia. La zona máxima de la 006 es de 6 grados cuadrados en el servidor; el cliente pide como mucho 5,5 (2 200 celdas de 0,05°) y mide ese tamaño sobre la zona visible ampliada 2 km y redondeada hacia fuera (`requestBox.ts`), no sobre la zona visible a secas.
 - **Contrato de las sugerencias** (`backend/openapi.json`, `listMunicipalitySuggestions`): `GET /api/v1/public/municipalities/?q=` devuelve `{ results: [{ ine_code, name, province, latitude, longitude, area_hectares }], attribution }`. `area_hectares` no figura entre los campos obligatorios del contrato (Q-6, Q-9). Errores: 400, 405 y 429, con el formato único de la 006. La descripción del contrato dice «por nombre o código INE»; la 012 solo define la búsqueda por nombre. Esta spec solo envía texto escrito por el visitante y no depende de lo que haga el servidor con dígitos.
 
 ## Usuarios
@@ -50,7 +50,7 @@ Las capturas de estas medidas (una por ancho) están fuera del repositorio. De e
 - **Círculo de igual área**: el círculo con la misma superficie que el municipio: radio = √(`area_hectares` × 0,01 km² ÷ π), centrado en el punto del municipio. Aproxima el tamaño del municipio sin conocer su forma.
 - **Zona libre de centrado**: la parte de la zona del mapa que no tapan el panel desplegado (por debajo de 900 px, su franja inferior; desde 900 px, su columna de 400 px) ni los controles del mapa.
 - **Zoom máximo de centrado**: el zoom que no se supera al centrar, aunque el municipio sea pequeño (Q-3).
-- **Cota de la zona máxima**: el zoom más bajo con el que la zona visible sigue dentro de la zona máxima de la 006 menos el margen del cliente. Con un zoom menor el panel diría «Acerca el mapa para ver los bienes» y no habría petición.
+- **Cota de la zona máxima**: el zoom más bajo con el que el cuadro que la 006 pide para la zona visible (ampliado y redondeado) sigue dentro de la zona máxima menos el margen del cliente. Con un zoom menor el panel diría «Acerca el mapa para ver los bienes» y no habría petición.
 - **Mapa cargado**: el mapa existe y su estilo se ha cargado (006, RF-13).
 - **Anchos de verificación**: los de la 020: 375 × 667, 667 × 375 y 1280 × 800, más 899 y 900 px de ancho.
 
@@ -107,7 +107,7 @@ Las capturas de estas medidas (una por ancho) están fuera del repositorio. De e
 
 ### Elegir y centrar
 - RF-7: CUANDO el visitante elige una opción (con ratón, tacto, o con Intro sobre la opción activa), EL SISTEMA cierra la lista, pone el nombre del municipio en el campo, centra el mapa (RF-8) y deja el foco en el campo, y la lista no se reabre hasta que el visitante edite el texto.
-  - Intro sin opción activa pide la primera sugerencia según lo que decida Q-4 si hay una petición pendiente; si no la hay y la lista tiene resultados, elige la primera.
+  - Intro sin opción activa: si la lista tiene resultados, elige la primera; si hay una petición pendiente, se actúa según lo que decida Q-4.
   - Criterio: tras elegir, el campo muestra el nombre, la lista está cerrada y no se reabre al recibir el foco ni al llegar una respuesta tardía; al teclear de nuevo vuelve a buscar.
   - Prueba: vitest del reductor (elegir cierra y bloquea la reapertura hasta editar; respuesta tardía descartada); verificación en navegador.
 - RF-8: CUANDO se elige un municipio, EL SISTEMA centra el mapa en su punto con el zoom más alto que cumpla las tres condiciones siguientes:
@@ -133,9 +133,10 @@ Las capturas de estas medidas (una por ancho) están fuera del repositorio. De e
   - Prueba: vitest del estado (plegar cierra y cancela, conserva el texto); verificación en navegador.
 - RF-12: EL SISTEMA recalcula las medidas de la 020 que dependen de la altura de la barra de filtros, con la fila «Dónde» añadida, sin números copiados a mano:
   - `--fold-bar-gap` (hueco entre el borde de los chips y el de la barra) y la posición del círculo «Filtros» se recalculan según qué fila queda abajo (si es la fila «Dónde», el hueco es el de su relleno); el círculo sigue sin cortar ningún campo ni chip en los cinco anchos y en los dos estados (020, RF-1, D-12);
-  - el umbral por debajo de 900 px de ancho a partir del cual el panel empieza plegado sube con la altura nueva de la barra (hoy 522 px de alto con una barra de 108 px; con la fila nueva, de 52 px, el cálculo da 574 px, por confirmar en el plan con la medida real) y se obtiene de las medidas, no de un número fijo (020, RF-13);
+  - el umbral por debajo de 900 px de ancho a partir del cual el panel empieza plegado sube con la altura nueva de la barra (hoy 522 px de alto con una barra de 108 px; con una fila nueva de 52 px, el cálculo da 574 px: es un cálculo, no una medida, y el plan lo confirma con la altura real de la fila). La regla de `coversMapControls` ya recibe la altura de la zona del mapa leída de la página, así que no cambia; lo que cambia son las medidas de los tests y de esta spec (020, RF-13);
   - el aviso flotante (020, RF-14) sigue anclado a donde acaban los controles del mapa, que baja lo que crece la barra;
-  - `fold.test.ts` deja de afirmar `expect(16 * 4).toBe(FILTER_BAR.wide)` y deja de definir `FILTER_BAR.narrow`; la altura de la barra se lee de las clases de `FilterBar` y no se copia en el test.
+  - `fold.test.ts` deja de afirmar `expect(16 * 4).toBe(FILTER_BAR.wide)` y deja de definir `FILTER_BAR.narrow`; la altura de la barra se lee de las clases de `FilterBar` y no se copia en el test; lo que quede sin uso tras quitarlo se quita también;
+  - `foldState.test.ts` también copia la altura de la barra (`FILTER_BAR_NARROW_PX`, `FILTER_BAR_WIDE_PX`) y el 521 y el 522 de alto: se recalculan con la altura nueva y no se dejan como números copiados.
   - Criterio: a 375 × 667 (zona del mapa de 451 px con la barra de 160 px, a confirmar) el panel sigue empezando desplegado y sin tapar ningún control; con 899 px de ancho, el panel empieza plegado en el alto límite del umbral nuevo y desplegado un píxel por encima; el círculo «Filtros» mantiene 28 px visibles y 44 × 44 de zona, sin cortar el campo «Dónde»; el aviso, provocado como en la 016, no corta ningún control del mapa; los vitest de la 020 y los nuevos, en verde.
   - Prueba: vitest de la regla del umbral con las medidas nuevas y en el límite, y de `fold.css` leído como texto; verificación en navegador a los cinco anchos, con los dos estados de la barra, y capturas.
 
@@ -186,7 +187,7 @@ Las capturas de estas medidas (una por ancho) están fuera del repositorio. De e
 Cada una con la recomendación y su coste; las resuelve el responsable en la aprobación.
 
 - **Q-1. ¿Dónde se coloca la lista respecto de la atribución, el zoom y el círculo «Filtros»?** La lista baja de la barra sobre el mapa y cruza la fila de la atribución (por debajo de 900 px ocupa todo el ancho desde x = 50). Opciones: (A) la lista empieza por debajo de la atribución (a 24 px del borde del mapa) y se queda a la izquierda del zoom con un margen de 8 px (ancho de unos 300 px a 375 px); (B) la lista vive dentro de la barra y la agranda mientras está abierta: el mapa se redimensiona y vuelve a pedir bienes por una acción que no es una búsqueda; (C) la lista tapa los controles mientras está abierta: incumple RF-4. **Recomiendo A.** Coste: la lista queda separada 24 px del campo y a 667 × 375 solo caben 2 o 3 opciones; el círculo «Filtros» queda bajo el borde izquierdo de la lista salvo que la lista empiece en x ≥ 48 (también por decidir con A).
-- **Q-2. Orden de las filas de la barra.** Con «Dónde» como segunda fila queda la última, y el círculo «Filtros» (que cruza el borde inferior de la barra, de x = 0 a 44 por debajo de 900 px) cae sobre su borde. Opciones: (A) «Dónde» abajo y recalcular el hueco del círculo; (B) «Dónde» arriba, antes del campo de texto: los chips siguen siendo lo último y el hueco de la 020 no cambia, pero la lista tapa el campo de texto y los chips al abrirse. **Recomiendo A**, por la decisión ya tomada de una segunda fila. Coste: `--fold-bar-gap` baja de 8 y 10 px a 4 px (RF-12).
+- **Q-2. Orden de las filas de la barra.** Por debajo de 900 px la barra ya tiene dos filas (campo de texto y chips), así que «segunda fila» no dice por sí sola si «Dónde» va entre ellas o al final; desde 900 px la barra es una sola fila. Con «Dónde» al final queda la última, y el círculo «Filtros» (que cruza el borde inferior de la barra, de x = 0 a 44 por debajo de 900 px) cae sobre su borde. Opciones: (A) «Dónde» abajo y recalcular el hueco del círculo; (B) «Dónde» arriba, antes del campo de texto: los chips siguen siendo lo último y el hueco de la 020 no cambia, pero la lista tapa el campo de texto y los chips al abrirse. **Recomiendo A**, por la decisión ya tomada de una segunda fila. Coste: `--fold-bar-gap` baja de 8 y 10 px a 4 px (RF-12).
 - **Q-3. Zoom máximo de centrado.** El mapa admite hasta el zoom 22. Opciones: 13, 14 o 15. **Recomiendo 14** (un municipio de 1 km² ocupa unos 150 px a 40° de latitud). Coste: con 15 un municipio pequeño llena un móvil pero pierde el contexto; con 13 se ven cuadros mayores y más tarjetas.
 - **Q-4. Intro con una petición pendiente y sin opción activa.** Opciones: (A) esperar a la respuesta y elegir la primera opción si el texto no ha cambiado; (B) no hacer nada hasta que haya lista; (C) cerrar la lista sin elegir. **Recomiendo A.** Coste: un estado más en el reductor («elegir al llegar») que se cancela al editar o al borrar.
 - **Q-5. ¿El campo sigue lo que el mapa muestra?** Opciones: (A) conserva el nombre elegido hasta que el visitante lo edite; (B) lo borra al mover el mapa. **Recomiendo A.** Coste: el campo puede decir «Cáceres» con el mapa en otro sitio; B exige comparar la zona con cada movimiento y puede borrar el texto sin querer.
