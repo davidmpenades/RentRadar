@@ -25,7 +25,7 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
   - Hecho cuando: los tests fallan antes por el módulo que falta y pasan después; vitest, build y eslint en verde.
   - Prueba: vitest. Mecanismo: ninguno.
 
-- [ ] **T2. Petición y esquema de las sugerencias.** RF-13, RF-2, RF-5
+- [x] **T2. Petición y esquema de las sugerencias.** RF-13, RF-2, RF-5
   - Qué: `frontend/src/api/municipalities.ts` y `municipalities.test.ts`. Antes, Context7 sobre zod 4.6.7 (`z.number` frente a infinitos y `NaN`, `z.strictObject`, `.max` en listas); nunca se lee código de librerías fuera del repositorio. Primero el test:
     - la dirección es `/api/v1/public/municipalities/?q=…`, relativa;
     - `"a&b=c d"` se codifica como `q=a%26b%3Dc+d`;
