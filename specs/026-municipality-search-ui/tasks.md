@@ -91,7 +91,7 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
     - red solo al origen; almacenamiento y cookies sin cambios; la consola sin errores.
   - Prueba: navegador. Mecanismo: ninguno.
 
-- [ ] **T8. Centrado del mapa al elegir.** RF-7, RF-8, RF-9, RF-10
+- [x] **T8. Centrado del mapa al elegir.** RF-7, RF-8, RF-9, RF-10
   - Qué: `frontend/src/map/MapView.tsx` (`centerRequest` → `easeTo` de 200 ms, atendida aunque no haya mapa) y `frontend/src/pages/MapPage.tsx` (`mapReadyRef`, `freeZoneFrom` con los rectángulos, `centering`, `lastKeyRef`, `centeringRef` y la reutilización en el `moveend`). Sin tests unitarios nuevos: la lógica está probada en la T3 y la T4.
   - Commit: `feat(map): center the map on the chosen municipality`
   - Hecho cuando: vitest, build y eslint en verde; en el navegador:
