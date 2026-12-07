@@ -162,7 +162,7 @@ export function PlaceField({ state, layout, dispatch }: PlaceFieldProps) {
           type="text"
           role="combobox"
           aria-autocomplete="list"
-          aria-expanded={state.open}
+          aria-expanded={hasOptions}
           aria-controls={hasOptions ? LISTBOX_ID : undefined}
           aria-activedescendant={activeId}
           value={state.text}

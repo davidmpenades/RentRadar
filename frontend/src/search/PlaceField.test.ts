@@ -83,6 +83,14 @@ describe("PlaceField: el campo", () => {
     expect(attr(input, "aria-controls")).toBe(attr(tagOf(listboxOf(html), "ul"), "id"));
   });
 
+  // Rojo si: el campo dice que hay una lista de opciones desplegada cuando la lista abierta solo trae un aviso
+  it("con la lista abierta pero solo con un aviso, aria-expanded es false", () => {
+    for (const phase of ["pending", "empty", "throttled", "failed"] as const) {
+      const html = field(state({ text: "va", query: "va", phase, open: true, retryAfterSeconds: 7 }));
+      expect(attr(tagOf(html, "input"), "aria-expanded")).toBe("false");
+    }
+  });
+
   // Rojo si: aria-activedescendant apunta a un id que no existe o aparece sin opción activa
   it("aria-activedescendant apunta a la opción activa y solo existe con una", () => {
     expect(attr(tagOf(field(withResults()), "input"), "aria-activedescendant")).toBeUndefined();
