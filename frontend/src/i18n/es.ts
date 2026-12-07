@@ -1,6 +1,7 @@
 export const es = {
   home: {
     title: "Busca bienes en alquiler",
+    whatTitle: "¿Qué buscas?",
     goToMap: "Ver el mapa",
   },
   notFound: {

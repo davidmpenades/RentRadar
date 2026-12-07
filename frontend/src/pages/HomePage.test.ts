@@ -3,10 +3,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { es } from "../i18n/es";
+import { CATEGORY_CHIPS } from "../search/categories";
+import type { FilterState } from "../search/filters";
 import { classesOf } from "../testing/classesOf";
 import { HomePage } from "./HomePage";
 
-const page = () => renderToStaticMarkup(createElement(HomePage, { onNavigate: () => {} }));
+const page = (initialFilters?: FilterState) =>
+  renderToStaticMarkup(createElement(HomePage, { onNavigate: () => {}, initialFilters }));
+const tagOf = (html: string, tag: string) => html.match(new RegExp(`<${tag}\\b[^>]*>`))?.[0] ?? "";
+const buttonsOf = (html: string) => html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
 const attributesOf = (tag: string) =>
   Object.fromEntries([...tag.matchAll(/\s([\w-]+)="([^"]*)"/g)].map((match): [string, string] => [match[1]!, match[2]!]));
 
@@ -29,5 +34,43 @@ describe("HomePage", () => {
     const link = page().match(/<a\b[^>]*>[^<]*<\/a>/g)?.find((tag) => tag.includes(es.home.goToMap)) ?? "";
     expect(attributesOf(link).href).toBe("/map");
     expect(classesOf(link)).toEqual(expect.arrayContaining(["btn", "btn-secondary"]));
+  });
+
+  describe("el formulario de búsqueda", () => {
+    it("tiene un solo formulario, de búsqueda y sin otro dentro", () => {
+      const html = page();
+      expect(html.match(/<form\b/g)).toHaveLength(1);
+      expect(tagOf(html, "form")).toMatch(/\srole="search"/);
+      expect(html.match(/role="search"/g)).toHaveLength(1);
+    });
+
+    it("abre con la sección «¿Qué buscas?» como título de nivel 2", () => {
+      expect(page().match(/<h2\b[^>]*>.*?<\/h2>/g)).toEqual([expect.stringContaining(es.home.whatTitle)]);
+      expect(es.home.whatTitle).toBe("¿Qué buscas?");
+    });
+
+    it("da al campo de texto el nombre «Buscar por título»", () => {
+      const html = page();
+      const label = html.match(/<label\b[^>]*\sfor="([^"]*)"[^>]*>([^<]*)<\/label>/);
+      expect(tagOf(html, "input")).toContain(`id="${label?.[1]}"`);
+      expect(label?.[2]).toBe(es.search.label);
+      expect(tagOf(html, "input")).toMatch(/\splaceholder="Buscar…"/);
+    });
+
+    it("agrupa los 12 chips bajo «Categorías», uno por categoría y en orden", () => {
+      const html = page();
+      const group = html.match(/<div\b[^>]*role="group"[^>]*>[\s\S]*?<\/div>/)?.[0] ?? "";
+      expect(group).toMatch(/\saria-label="Categorías"/);
+      const names = buttonsOf(group).map((chip) => chip.replace(/<[^>]*>/g, ""));
+      expect(names).toEqual(CATEGORY_CHIPS.map((slug) => es.categories[slug]));
+    });
+
+    it("sin «Quitar filtros» con filtros puestos, y con el texto y la categoría a la vista", () => {
+      const html = page({ category: "ski", text: "esqui" });
+      expect(html).not.toContain(es.search.clearAll);
+      expect(tagOf(html, "input")).toMatch(/\svalue="esqui"/);
+      expect(html).toContain('aria-pressed="true"');
+      expect(html).toContain(`aria-label="${es.search.clearText}"`);
+    });
   });
 });

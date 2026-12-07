@@ -19,7 +19,7 @@ Cada tarea termina con `npx vitest run`, `npm run build` y `npx eslint` de los f
     - `HomePage` pinta su contenedor con desplazamiento, `main`, el h1 de D-9 y «Ver el mapa» a `/map` (sin recargar salvo con modificador), y `HomePage.test.ts` lo cubre;
     - en el navegador: `/` se queda en `/`, el logo vuelve a `/` sin recargar, entrar lleva a `/map` y «Ir al mapa» de la página no encontrada sigue en `/map`.
 
-- [ ] **T3. Campo de texto y categorías compartidos.** RF-2
+- [x] **T3. Campo de texto y categorías compartidos.** RF-2
   - Commit: `refactor(search): share the text field and category chips with the home page`
   - Hecho cuando:
     - existen `TextSearchField` y `CategoryChips` (solo los chips; cada uso conserva su `div role="group"`, D-P6);
