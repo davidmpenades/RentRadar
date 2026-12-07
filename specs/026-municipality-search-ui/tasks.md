@@ -102,7 +102,7 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
     - con el estilo retrasado, el aviso de mapa no disponible y después el centrado (D-18); la consola sin errores.
   - Prueba: navegador. Mecanismo: ninguno.
 
-- [ ] **T9. Validación en navegador.** RF-1 a RF-13
+- [x] **T9. Validación en navegador.** RF-1 a RF-13
   - Qué: `specs/026-municipality-search-ui/validation.md` y, al terminar, `/sdd-validate` (una sola vuelta). Recorrido RF por RF con el MCP de Chrome DevTools a 375 × 667, 667 × 375, 1280 × 800, 899 y 900 px:
     - medidas de la barra, la fila, la lista, los círculos de la 020 y el aviso, y revalidación de la 020 en sus cinco anchos;
     - capturas; contraste de la lista sobre el mapa; recorrido solo con teclado y árbol de accesibilidad;
