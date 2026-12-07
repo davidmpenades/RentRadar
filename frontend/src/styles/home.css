@@ -1,0 +1,62 @@
+/* Franja de 4 tiras por debajo de 900 px y rejilla de 4 × 2 desde ahí */
+.home-collage {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: 7.5rem;
+}
+
+/* El color sólido es lo que queda si una foto no carga: sin icono roto */
+.home-tile {
+  background-color: var(--color-sky-button);
+  background-size: cover;
+  background-position: center;
+}
+
+/* Con ?no-inline la foto sale siempre como fichero y no se incrusta en el CSS */
+.home-tile-1 {
+  background-image: url("../assets/landing/pool.webp?no-inline");
+}
+.home-tile-2 {
+  background-image: url("../assets/landing/kayak.webp?no-inline");
+}
+.home-tile-3 {
+  background-image: url("../assets/landing/caravan.webp?no-inline");
+}
+.home-tile-4 {
+  background-image: url("../assets/landing/sports-area.webp?no-inline");
+}
+
+.home-tile-5,
+.home-tile-6,
+.home-tile-7,
+.home-tile-8 {
+  display: none;
+}
+
+/* Las fotos 5 a 8 se declaran solo aquí: por debajo de 900 px el navegador no las pide */
+@media (min-width: 900px) {
+  .home-collage {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    grid-template-rows: repeat(2, 1fr);
+  }
+  .home-tile-5,
+  .home-tile-6,
+  .home-tile-7,
+  .home-tile-8 {
+    display: block;
+  }
+  .home-tile-5 {
+    background-image: url("../assets/landing/barbecue.webp?no-inline");
+  }
+  .home-tile-6 {
+    background-image: url("../assets/landing/boat.webp?no-inline");
+  }
+  .home-tile-7 {
+    background-image: url("../assets/landing/canoe.webp?no-inline");
+  }
+  .home-tile-8 {
+    background-image: url("../assets/landing/ski.webp?no-inline");
+  }
+}

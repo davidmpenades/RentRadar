@@ -74,7 +74,7 @@ Cada tarea termina con `npx vitest run`, `npm run build` y `npx eslint` de los f
     - doble pulsación: una sola navegación;
     - el foco no queda en `body`.
 
-- [ ] **T8. Collage de fotos.** RF-12
+- [x] **T8. Collage de fotos.** RF-12
   - Parada: antes de descargar nada, se presentan las fotos candidatas (categoría, autor, página, licencia de Unsplash o de Pexels, y por qué no traen personas reconocibles, marcas, rótulos ni matrículas legibles) y se espera la aprobación del responsable. Cada foto corresponde a una de las 12 categorías del mapa. Las descargas van a una carpeta fuera del repositorio, guardando el código HTTP; si convertir a WebP exige instalar algo o usar el stack, se para.
   - Commit: `feat(home): add the photo collage behind the search form`
   - Hecho cuando:

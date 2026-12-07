@@ -1,0 +1,59 @@
+[
+  {
+    "file": "pool.webp",
+    "category": "pool",
+    "author": "Maxine yang",
+    "page": "https://unsplash.com/photos/an-empty-swimming-pool-with-blue-water-bYgTxUT5zJE",
+    "license": "Unsplash License"
+  },
+  {
+    "file": "kayak.webp",
+    "category": "kayak",
+    "author": "André Lergier",
+    "page": "https://unsplash.com/photos/yellow-kayak-on-calm-body-of-water-MMS_CBu0ngM",
+    "license": "Unsplash License"
+  },
+  {
+    "file": "caravan.webp",
+    "category": "caravan",
+    "author": "Vitalii Khodzinskyi",
+    "page": "https://unsplash.com/photos/vintage-travel-trailer-open-door-vVawPnpqBVE",
+    "license": "Unsplash License"
+  },
+  {
+    "file": "sports-area.webp",
+    "category": "sports-area",
+    "author": "Steffen Schubert",
+    "page": "https://unsplash.com/photos/empty-tennis-court-with-net-and-trees-mkxDpX711LU",
+    "license": "Unsplash License"
+  },
+  {
+    "file": "barbecue.webp",
+    "category": "barbecue",
+    "author": "Kampus Production",
+    "page": "https://www.pexels.com/photo/empty-barbecue-grill-standing-in-the-backyard-7893772/",
+    "license": "Pexels License"
+  },
+  {
+    "file": "boat.webp",
+    "category": "boat",
+    "author": "ClickerHappy",
+    "page": "https://www.pexels.com/photo/boats-sailboats-harbor-harbour-4251/",
+    "license": "Pexels License"
+  },
+  {
+    "file": "canoe.webp",
+    "category": "canoe",
+    "author": "Jennifer Grismer",
+    "page": "https://unsplash.com/photos/rkvLB6smvrM",
+    "license": "Unsplash License",
+    "modified": "modificada: texto difuminado"
+  },
+  {
+    "file": "ski.webp",
+    "category": "ski",
+    "author": "Simon Cheung",
+    "page": "https://unsplash.com/photos/a-pair-of-skis-laying-in-the-snow-next-to-a-pole-qz5CA7W0oCM",
+    "license": "Unsplash License"
+  }
+]

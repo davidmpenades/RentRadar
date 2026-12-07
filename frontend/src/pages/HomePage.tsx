@@ -16,6 +16,8 @@ type HomePageProps = {
   initialFilters?: FilterState;
 };
 
+const TILES = [1, 2, 3, 4, 5, 6, 7, 8];
+
 export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters() }: HomePageProps) {
   const [filters, setFilters] = useState(initialFilters);
   const textRef = useRef<HTMLInputElement>(null);
@@ -54,47 +56,56 @@ export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters()
 
   return (
     <div className="h-full overflow-y-auto">
-      <main className="flex flex-col gap-6 p-4">
-        <h1 className="text-2xl font-bold text-balance">{es.home.title}</h1>
-        <form role="search" onSubmit={handleSubmit} className="flex flex-col gap-3">
-          <div className="flex flex-col gap-2">
-            <h2 className="text-base font-bold">{es.home.whatTitle}</h2>
-            <div className="flex items-center gap-2">
-              <TextSearchField
-                value={filters.text}
-                onChange={(raw) => setFilters((current) => setText(current, raw))}
-                onClear={() => setFilters((current) => setText(current, ""))}
-                inputRef={textRef}
-              />
-            </div>
-            <div
-              role="group"
-              aria-label={es.search.categories}
-              className="flex min-w-0 items-center gap-2 overflow-x-auto py-1 [scrollbar-width:none] min-[900px]:[scrollbar-width:thin]"
-            >
-              <CategoryChips
-                active={filters.category}
-                onToggle={(slug) => setFilters((current) => toggleCategory(current, slug))}
-              />
-            </div>
+      <main>
+        <div className="relative min-[900px]:px-4 min-[900px]:py-12">
+          <div aria-hidden="true" className="home-collage">
+            {TILES.map((tile) => (
+              <div key={tile} className={`home-tile home-tile-${tile}`} />
+            ))}
           </div>
-          <div className="flex flex-col gap-2">
-            <h2 className="text-base font-bold">{es.home.whereTitle}</h2>
-            <PlaceField
-              state={placeState}
-              placement="belowField"
-              warning={warned && !placeState.chosen ? { message: es.home.placeWarning, attempt } : undefined}
-              inputRef={placeRef}
-              dispatch={dispatchPlace}
-            />
+          <div className="relative mx-auto flex flex-col min-[900px]:max-w-[40rem] gap-6 bg-white p-4 min-[900px]:rounded-surface min-[900px]:p-6 min-[900px]:shadow-glass">
+            <h1 className="text-2xl font-bold text-balance">{es.home.title}</h1>
+            <form role="search" onSubmit={handleSubmit} className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2">
+                <h2 className="text-base font-bold">{es.home.whatTitle}</h2>
+                <div className="flex items-center gap-2">
+                  <TextSearchField
+                    value={filters.text}
+                    onChange={(raw) => setFilters((current) => setText(current, raw))}
+                    onClear={() => setFilters((current) => setText(current, ""))}
+                    inputRef={textRef}
+                  />
+                </div>
+                <div
+                  role="group"
+                  aria-label={es.search.categories}
+                  className="flex min-w-0 items-center gap-2 overflow-x-auto py-1 [scrollbar-width:none] min-[900px]:[scrollbar-width:thin]"
+                >
+                  <CategoryChips
+                    active={filters.category}
+                    onToggle={(slug) => setFilters((current) => toggleCategory(current, slug))}
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-2">
+                <h2 className="text-base font-bold">{es.home.whereTitle}</h2>
+                <PlaceField
+                  state={placeState}
+                  placement="belowField"
+                  warning={warned && !placeState.chosen ? { message: es.home.placeWarning, attempt } : undefined}
+                  inputRef={placeRef}
+                  dispatch={dispatchPlace}
+                />
+              </div>
+              <button type="submit" className="btn btn-primary btn-form">
+                {es.home.search}
+              </button>
+            </form>
+            <a href="/map" onClick={goToMap} className="btn btn-secondary self-start">
+              {es.home.goToMap}
+            </a>
           </div>
-          <button type="submit" className="btn btn-primary btn-form">
-            {es.home.search}
-          </button>
-        </form>
-        <a href="/map" onClick={goToMap} className="btn btn-secondary self-start">
-          {es.home.goToMap}
-        </a>
+        </div>
       </main>
     </div>
   );
