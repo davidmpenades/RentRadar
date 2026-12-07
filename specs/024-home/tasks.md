@@ -3,7 +3,7 @@ Plan: specs/024-home/plan.md
 
 Cada tarea termina con `npx vitest run`, `npm run build` y `npx eslint` de los ficheros tocados en verde, un commit y `git log --oneline -3`. Los tests de la 008 y la 026 (`FilterBar.test.ts`, `PlaceField.test.ts`, `placeSearch.test.ts`, `usePlaceSuggestions.test.ts`, `listBox.test.ts`, `fold.test.ts`, `foldState.test.ts`) no se modifican en ninguna tarea. Cada test nuevo que pudiera pasar sin implementar se demuestra con su mutación (tabla del plan), sobre una copia fuera del repositorio.
 
-- [ ] **T1. Metadatos estáticos sin preconexión.** RF-9
+- [x] **T1. Metadatos estáticos sin preconexión.** RF-9
   - Commit: `feat(meta): add description and Open Graph tags, drop tile preconnect`
   - Hecho cuando:
     - `indexHtml.test.ts` exige la descripción de D-9 (70 a 160 puntos de código), las cinco etiquetas Open Graph con sus valores, el icono SVG una vez, el color de tema y el esquema, y prohíbe preconexiones y cualquier `href` o `src` de terceros;
