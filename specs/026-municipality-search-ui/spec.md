@@ -27,7 +27,7 @@ Las capturas de estas medidas (una por ancho) están fuera del repositorio. De e
 - **Estructura de la barra** (008, por clases): por debajo de 900 px, columna de 108 px = 4 de relleno + formulario de 48 + chips de 52 + 4 de relleno; desde 900 px, una fila de 64 px con el formulario de 400 px a la izquierda y los chips a su derecha.
 - **Los controles del mapa** ocupan 118 px desde el borde superior de la zona del mapa y, por debajo de 900 px, la atribución recorre todo el ancho a la derecha de x = 50. Cualquier lista que baje de la barra sobre el mapa cruza, por tanto, la atribución (ver D-1).
 - **El mapa no limita el zoom** (por defecto de MapLibre, de 0 a 22); la vista inicial es zoom 11 sobre Valencia. La zona máxima de la 006 es de 6 grados cuadrados en el servidor; el cliente pide como mucho 5,5 (2 200 celdas de 0,05°) y mide ese tamaño sobre la zona visible ampliada 2 km y redondeada hacia fuera (`requestBox.ts`), no sobre la zona visible a secas.
-- **Contrato de las sugerencias** (`backend/openapi.json`, `listMunicipalitySuggestions`): `GET /api/v1/public/municipalities/?q=` devuelve `{ results: [{ ine_code, name, province, latitude, longitude, area_hectares }], attribution }`. `area_hectares` figura como obligatorio en el contrato (`openapi.json` y `schema.gen.ts`); aun así el cliente tolera su ausencia (D-6, D-9). Errores: 400, 405 y 429, con el formato único de la 006. La descripción del contrato dice «por nombre o código INE»; la 012 solo define la búsqueda por nombre. Esta spec solo envía texto escrito por el visitante y no depende de lo que haga el servidor con dígitos.
+- **Contrato de las sugerencias** (`backend/openapi.json`, `listMunicipalitySuggestions`): `GET /api/v1/public/municipalities/?q=` devuelve `{ results: [{ ine_code, name, province, latitude, longitude, area_hectares }], attribution }`. `area_hectares` figura como obligatorio en el contrato (`openapi.json` y `schema.gen.ts`); el cliente lo exige y una respuesta sin él es inválida (D-6, D-9). Errores: 400, 405 y 429, con el formato único de la 006. La descripción del contrato dice «por nombre o código INE»; la 012 solo define la búsqueda por nombre. Esta spec solo envía texto escrito por el visitante y no depende de lo que haga el servidor con dígitos.
 
 ## Usuarios
 - **Visitante** (anónimo): escribe un lugar, elige una sugerencia y ve el mapa centrado. El usuario con sesión ve lo mismo: no hay propietario ni recurso ajeno.
@@ -121,10 +121,9 @@ Las capturas de estas medidas (una por ancho) están fuera del repositorio. De e
   3. no baja de la cota de la zona máxima: ningún centrado deja el panel en «Acerca el mapa para ver los bienes».
   - La condición 3 gana a la 1 (D-10): un municipio muy grande (hoy, el mayor mide 175 022,91 ha) se muestra con la cota aunque su círculo no quepa.
   - El punto del municipio queda en el centro de la zona libre de centrado, no en el del mapa, para no quedar bajo el panel desplegado ni bajo los controles.
-  - Con `area_hectares` ausente o no válida se usa el zoom máximo de centrado (D-6).
   - El movimiento es de 200 ms como mucho; con movimiento reducido pedido por el usuario es inmediato (016).
   - Criterio: con un municipio pequeño (zoom máximo), uno mediano (el círculo toca los bordes de la zona libre, con un margen de 8 px) y uno muy grande (cota), a 375 × 667 con el panel desplegado y plegado, a 667 × 375 y a 1280 × 800, el centro del municipio queda en el centro de la zona libre (±2 px) y su círculo no sale de ella salvo en el caso de la cota; el panel nunca muestra «Acerca el mapa» tras centrar.
-  - Prueba: vitest de la función pura de centrado (radio desde las hectáreas, zoom por condición, orden de prioridad, límites en cada condición y valores no válidos); verificación en navegador con capturas.
+  - Prueba: vitest de la función pura de centrado (radio desde las hectáreas, zoom por condición, orden de prioridad, límites en cada condición y zona libre sin sitio); verificación en navegador con capturas.
 - RF-9: SI el mapa no está cargado cuando se elige una opción (cargando; con el estilo fallido no hay barra, 020 RF-15), ENTONCES EL SISTEMA no mueve nada, mantiene el texto y muestra en la lista un aviso en castellano de que el mapa aún no está disponible; la opción puede volver a elegirse cuando cargue.
   - Criterio: con el estilo del mapa retrasado (el mapa aún cargando), elegir una opción muestra el aviso y no hay error en consola; cuando el mapa carga, volver a elegirla centra el mapa. Con el estilo fallido la barra no se muestra (020, RF-15) y, tras «Reintentar» con éxito, vuelve con la lista cerrada y el texto conservado (D-18).
   - Prueba: vitest de la regla (mapa no cargado → aviso, sin centrado); verificación en navegador con el estilo bloqueado.
@@ -148,8 +147,8 @@ Las capturas de estas medidas (una por ancho) están fuera del repositorio. De e
 
 ### Privacidad y entrada
 - RF-13: EL SISTEMA no envía el texto del lugar a ningún servicio que no sea la API de RentRadar, no lo guarda en el navegador (ni almacenamiento local, ni de sesión, ni cookies) y valida la forma de la respuesta antes de usarla.
-  - La respuesta se valida con un esquema estricto de los campos usados: `results` (hasta 8 elementos), `ine_code`, `name`, `province`, `latitude` (de −90 a 90) y `longitude` (de −180 a 180) como números finitos, sin rectángulos de España (D-13), `area_hectares` positivo y finito si viene, y `attribution` como texto; una respuesta que no encaja se trata como fallo (RF-5), nunca se usa a medias.
-  - Criterio: las peticiones de red de una sesión de búsqueda solo van al origen de la aplicación; tras buscar, elegir y borrar, el almacenamiento local y el de sesión siguen vacíos y las cookies no cambian; una respuesta con un campo de tipo erróneo, con coordenadas fuera de rango o con más de 8 resultados muestra el aviso de RF-5.
+  - La respuesta se valida con un esquema estricto de los campos usados: `results` (hasta 8 elementos), `ine_code`, `name`, `province`, `latitude` (de −90 a 90) y `longitude` (de −180 a 180) como números finitos, sin rectángulos de España (D-13), `area_hectares` obligatorio, positivo y finito (D-6), y `attribution` como texto; una respuesta que no encaja se trata como fallo (RF-5), nunca se usa a medias.
+  - Criterio: las peticiones de red de una sesión de búsqueda solo van al origen de la aplicación; tras buscar, elegir y borrar, el almacenamiento local y el de sesión siguen vacíos y las cookies no cambian; una respuesta con un campo de tipo erróneo, sin `area_hectares`, con coordenadas fuera de rango o con más de 8 resultados muestra el aviso de RF-5.
   - Prueba: vitest del esquema (válida, cada campo con un tipo erróneo, fuera de rango, de más y de menos) y de la petición (dirección relativa, texto codificado, sin credenciales cruzadas), con prueba de mecanismo; verificación en navegador del almacenamiento y de la red.
 
 ## Requisitos no funcionales
@@ -172,7 +171,7 @@ Las capturas de estas medidas (una por ancho) están fuera del repositorio. De e
 - Plegar el panel o girar el móvil con la lista abierta: la lista se recoloca o se cierra sin tapar controles (RF-4); la zona libre de centrado cambia con el panel (RF-8).
 - El teclado virtual del móvil reduce la altura disponible: la lista se acorta y se desplaza (RF-4); no se mide con teclado real en esta spec (riesgo aceptado).
 - Municipio muy grande (Cáceres): el zoom es la cota y el panel sigue mostrando bienes (RF-8).
-- Respuesta con `area_hectares` ausente: zoom máximo de centrado (D-6).
+- Respuesta sin `area_hectares`, o con uno no positivo o no finito: respuesta inválida y error genérico (RF-5, RF-13, D-6).
 
 ## Fuera de alcance
 - Buscar direcciones, calles, códigos postales, provincias, comunidades o entidades de población.
@@ -199,10 +198,10 @@ Todas cerradas con la aprobación de la spec. D-1 a D-10 son las recomendaciones
 | D-3 | Zoom máximo de centrado | 14. Con 15 un municipio pequeño pierde el contexto; con 13 se ven cuadros mayores | RF-8 |
 | D-4 | Intro con una petición pendiente y sin opción activa | Espera a la respuesta y elige la primera opción si el texto no ha cambiado. Coste: un estado más en el reductor, que se cancela al editar o al borrar | RF-7 |
 | D-5 | El campo y el mapa | El campo conserva el nombre elegido hasta que se edite. Coste: puede decir «Cáceres» con el mapa en otro sitio | RF-7 |
-| D-6 | Sin `area_hectares` | Zoom máximo de centrado. Coste: un municipio grande quedaría cortado | RF-8 |
+| D-6 | Sin `area_hectares` | El contrato lo exige y el esquema estricto lo rechaza: una respuesta sin él es inválida y acaba en error genérico; no hay rama de zoom por defecto. Coste: un fallo del servidor en ese campo deja sin buscador hasta que se corrija | RF-13 |
 | D-7 | Zona libre y margen | Centrar en la zona libre con 8 px de margen. Coste: depende de las medidas de la 020 | RF-8 |
 | D-8 | Cita | Solo al pie de la lista; la 024 la repite en sus créditos | RF-3 |
-| D-9 | Contrato de la 012 | El contrato ya marca `area_hectares` como obligatorio: no se toca; el cliente lo tolera ausente (D-6) y busca solo por nombre. La descripción «por nombre o código INE» de la operación, que promete más de lo que hace, es un /sdd-change de la 012, aparte | RF-13 |
+| D-9 | Contrato de la 012 | El contrato ya marca `area_hectares` como obligatorio: no se toca; el cliente lo exige (D-6) y busca solo por nombre. La descripción «por nombre o código INE» de la operación, que promete más de lo que hace, es un /sdd-change de la 012, aparte | RF-13 |
 | D-10 | Cota de la zona máxima frente al círculo | La cota gana: un municipio muy grande se muestra con la cota aunque su círculo no quepa | RF-8 |
 | D-11 | Ritmo de las peticiones | Espera de 300 ms como mínimo desde la última pulsación, sin más lógica; el 429 lo cubre RF-5 | RF-2 |
 | D-12 | Caracteres de control y de formato en el campo | El cliente los quita al escribir y al pegar, con la definición de la 012; si el servidor aun así responde 400, error genérico | RF-2 |
