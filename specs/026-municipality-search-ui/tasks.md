@@ -113,7 +113,7 @@ Sin push, PR ni merge. Sin migrate ni acceso a la base de datos de desarrollo.
   - Commit: `docs(spec-026): record the validation`
   - Hecho cuando: cada RF tiene su prueba o su verificación registrada con su resultado y el veredicto está escrito; lo que no se cumple queda dicho sin matizar.
 
-- [ ] **T10. Cierre.**
+- [x] **T10. Cierre.**
   - Empieza solo cuando `/sdd-validate` ha pasado sin bloqueantes.
   - Qué: dos commits, uno por fichero. `specs/026-municipality-search-ui/spec.md` con «Estado: implementada» (`docs(spec-026): mark as implemented`). `MEMORY.md`: la 026 cerrada y los aprendizajes, en unas 50 líneas como máximo (`docs: record spec 026 in the project memory`).
   - Hecho cuando: el veredicto es afirmativo, la spec dice «implementada» y `MEMORY.md` refleja el estado, sin datos sensibles y dentro del límite.
