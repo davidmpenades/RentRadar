@@ -86,9 +86,10 @@ describe("coversMapControls", () => {
     expect(CONTROLS_EXTENT_PX).toBe(118);
   });
 
-  it("las alturas de la barra salen de FilterBar", () => {
-    expect(FILTER_BAR_NARROW_PX).toBeGreaterThan(FILTER_BAR_WIDE_PX);
-    expect(Number.isFinite(FILTER_BAR_NARROW_PX + FILTER_BAR_WIDE_PX)).toBe(true);
+  // Rojo si: la barra deja de medir 160 px por debajo de 900 px; con la fila «Dónde» el panel pasa a arrancar plegado por debajo de 574 px de alto
+  it("a 899 px de ancho, el panel tapa los controles con 573 px de alto y con 574 ya no", () => {
+    expect(covers(899, 573)).toBe(true);
+    expect(covers(899, 574)).toBe(false);
   });
 
   it("375 × 667: no tapa (el panel de 267 px deja libres los controles de la zona del mapa)", () => {
