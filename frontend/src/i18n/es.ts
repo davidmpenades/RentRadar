@@ -48,6 +48,11 @@ export const es = {
       mail: "El servicio de correo (Resend), por el aviso de cada registro nuevo: lleva el email de la cuenta nueva.",
     },
   },
+  profile: {
+    title: "Mi perfil",
+    account: "Cuenta",
+    email: "Email",
+  },
   topBar: {
     brand: "RentRadar",
     login: "Entrar",

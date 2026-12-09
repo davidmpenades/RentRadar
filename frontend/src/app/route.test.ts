@@ -41,6 +41,18 @@ describe("resolveRoute", () => {
     expect(resolveRoute("/privacy/")).toBe("redirectToPrivacy");
   });
 
+  it("muestra el perfil en /profile y normaliza la barra final", () => {
+    expect(resolveRoute("/profile")).toBe("profile");
+    expect(resolveRoute("/profile/")).toBe("redirectToProfile");
+  });
+
+  it.each(["/PROFILE", "/profile/x", "/profile//", "/profiles", "/profile.html", "//profile"])(
+    "muestra la página no encontrada en %j",
+    (pathname) => {
+      expect(resolveRoute(pathname)).toBe("notFound");
+    },
+  );
+
   it.each([
     "/otra",
     "/map//",

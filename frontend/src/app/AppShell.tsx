@@ -7,6 +7,7 @@ import { LegalPage } from "../pages/LegalPage";
 import { LoginPage } from "../pages/LoginPage";
 import { MapPage } from "../pages/MapPage";
 import { PrivacyPage } from "../pages/PrivacyPage";
+import { ProfilePage } from "../pages/ProfilePage";
 import { RegisterPage } from "../pages/RegisterPage";
 import { useSession } from "../session/SessionProvider";
 import { topBarAction } from "../session/sessionState";
@@ -26,17 +27,19 @@ type PageProps = {
   route: Route;
   handoff: SearchHandoff;
   onLeaveToMap: () => void;
+  onLeaveToLogin: () => void;
   onNavigate: (path: string) => void;
   onSearch: (search: HomeSearch) => void;
 };
 
-function Page({ route, handoff, onLeaveToMap, onNavigate, onSearch }: PageProps) {
+function Page({ route, handoff, onLeaveToMap, onLeaveToLogin, onNavigate, onSearch }: PageProps) {
   if (route === "home") return <HomePage onNavigate={onNavigate} onSearch={onSearch} />;
   if (route === "notFound") return <NotFoundPage />;
   if (route === "register" || route === "redirectToRegister") return <RegisterPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
   if (route === "login" || route === "redirectToLogin") return <LoginPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
   if (route === "legal" || route === "redirectToLegal") return <LegalPage />;
   if (route === "privacy" || route === "redirectToPrivacy") return <PrivacyPage />;
+  if (route === "profile" || route === "redirectToProfile") return <ProfilePage onLeave={onLeaveToLogin} />;
   return <MapPage handoff={handoff} />;
 }
 
@@ -49,6 +52,7 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
   const shownPath = useRef(path);
   // replace y no navigate: Atrás no debe volver al formulario
   const leaveToMap = useCallback(() => navigator.replace("/map"), [navigator]);
+  const leaveToLogin = useCallback(() => navigator.replace("/login"), [navigator]);
   const search = useCallback((next: HomeSearch) => launchSearch({ handoff, navigator }, next), [handoff, navigator]);
   useFreeZoneTop(zoneRef);
 
@@ -83,6 +87,7 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
           route={resolveRoute(path)}
           handoff={handoff}
           onLeaveToMap={leaveToMap}
+          onLeaveToLogin={leaveToLogin}
           onNavigate={navigator.navigate}
           onSearch={search}
         />

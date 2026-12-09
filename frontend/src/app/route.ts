@@ -10,6 +10,8 @@ export type Route =
   | "legal"
   | "redirectToPrivacy"
   | "privacy"
+  | "redirectToProfile"
+  | "profile"
   | "notFound";
 
 export function resolveRoute(pathname: string): Route {
@@ -24,5 +26,7 @@ export function resolveRoute(pathname: string): Route {
   if (pathname === "/legal") return "legal";
   if (pathname === "/privacy/") return "redirectToPrivacy";
   if (pathname === "/privacy") return "privacy";
+  if (pathname === "/profile/") return "redirectToProfile";
+  if (pathname === "/profile") return "profile";
   return "notFound";
 }

@@ -47,7 +47,7 @@ Reglas para todas las tareas:
     - el tope se importa de la lista pública;
     - vitest, build y eslint en verde;
     - mutaciones M8 y M9 hechas.
-- [ ] **T5. Página privada del perfil con el email.** RF-2, RF-3
+- [x] **T5. Página privada del perfil con el email.** RF-2, RF-3
   - Commit: `feat(profile): add the private profile page with the account email`
   - Hecho cuando:
     - `/profile` resuelve y `/profile/` redirige sin entrada nueva en el historial;
