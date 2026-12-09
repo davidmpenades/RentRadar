@@ -6,13 +6,20 @@ import {
   authenticatedResult,
   dismissResult,
   loadSessionStatus,
+  expiredResult,
   logoutResult,
+  sessionAfterWhoAmI,
   settleUnexpected,
   shouldLeaveAuthForm,
-  statusAfterWhoAmI,
   topBarAction,
+  type SessionSnapshot,
   type SessionStatus,
 } from "./sessionState";
+
+const EMAIL = "ana@example.com";
+const ANONYMOUS: WhoAmIResult = { status: "anonymous" };
+const AUTHENTICATED: WhoAmIResult = { status: "authenticated", email: EMAIL };
+const WHO_AM_I_RESULTS: WhoAmIResult[] = [ANONYMOUS, AUTHENTICATED];
 
 const FAILURE_REASONS: FailureReason[] = ["csrf", "request", "network", "server", "invalid", "timeout"];
 
@@ -30,29 +37,33 @@ describe("topBarAction", () => {
   });
 });
 
-describe("statusAfterWhoAmI: la respuesta de quién soy solo decide el arranque", () => {
-  it.each<WhoAmIResult>(["anonymous", "authenticated"])("en unknown se aplica %s", (result) => {
-    expect(statusAfterWhoAmI("unknown", result)).toBe(result);
+describe("sessionAfterWhoAmI: la respuesta de quién soy solo decide el arranque", () => {
+  it.each(WHO_AM_I_RESULTS)("en unknown se aplica %o", (result) => {
+    expect(sessionAfterWhoAmI({ status: "unknown" }, result)).toEqual(result);
   });
 
-  it("una respuesta sin sesión que llega tras registrarse no deshace el registro", () => {
-    expect(statusAfterWhoAmI("authenticated", "anonymous")).toBe("authenticated");
+  it("con sesión, el email de quién soy es el que se guarda", () => {
+    expect(sessionAfterWhoAmI({ status: "unknown" }, AUTHENTICATED)).toEqual({ status: "authenticated", email: EMAIL });
   });
 
-  it("una respuesta con sesión que llega tras salir no vuelve a mostrar Salir", () => {
-    expect(statusAfterWhoAmI("anonymous", "authenticated")).toBe("anonymous");
+  it("una respuesta sin sesión que llega tras entrar no deshace la entrada", () => {
+    const current: SessionSnapshot = { status: "authenticated", email: EMAIL };
+    expect(sessionAfterWhoAmI(current, ANONYMOUS)).toBe(current);
   });
 
-  it.each<[SessionStatus, WhoAmIResult]>([
-    ["anonymous", "anonymous"],
-    ["authenticated", "authenticated"],
-  ])("con el estado %s y la respuesta %s no cambia nada", (current, result) => {
-    expect(statusAfterWhoAmI(current, result)).toBe(current);
+  it("una respuesta con sesión que llega tras salir no devuelve el email ni vuelve a mostrar el avatar", () => {
+    const current: SessionSnapshot = { status: "anonymous" };
+    expect(sessionAfterWhoAmI(current, AUTHENTICATED)).toBe(current);
+  });
+
+  it("una respuesta con otra cuenta que llega con la sesión ya abierta no cambia el email", () => {
+    const current: SessionSnapshot = { status: "authenticated", email: EMAIL };
+    expect(sessionAfterWhoAmI(current, { status: "authenticated", email: "otra@example.com" })).toBe(current);
   });
 });
 
 describe("loadSessionStatus", () => {
-  it.each<WhoAmIResult>(["anonymous", "authenticated"])("devuelve %s sin registrar nada", async (result) => {
+  it.each(WHO_AM_I_RESULTS)("devuelve %o sin registrar nada", async (result) => {
     const logError = vi.fn();
     const whoAmI = vi.fn(async () => result);
 
@@ -62,7 +73,7 @@ describe("loadSessionStatus", () => {
 
   it("pasa a quién soy la señal que recibe", async () => {
     const controller = new AbortController();
-    const whoAmI = vi.fn<(signal?: AbortSignal) => Promise<WhoAmIResult>>(async () => "anonymous");
+    const whoAmI = vi.fn<(signal?: AbortSignal) => Promise<WhoAmIResult>>(async () => ANONYMOUS);
 
     await loadSessionStatus({ whoAmI, signal: controller.signal, logError: vi.fn() });
 
@@ -81,7 +92,7 @@ describe("loadSessionStatus", () => {
       logError,
     });
 
-    expect(result).toBe("anonymous");
+    expect(result).toEqual(ANONYMOUS);
     expect(logError).toHaveBeenCalledExactlyOnceWith(failure);
   });
 
@@ -97,7 +108,7 @@ describe("loadSessionStatus", () => {
       logError,
     });
 
-    expect(result).toBe("anonymous");
+    expect(result).toEqual(ANONYMOUS);
     expect(logError).toHaveBeenCalledExactlyOnceWith(failure);
   });
 
@@ -109,7 +120,7 @@ describe("loadSessionStatus", () => {
       whoAmI: async (signal) => {
         controller.abort();
         signal?.throwIfAborted();
-        return "anonymous";
+        return ANONYMOUS;
       },
       signal: controller.signal,
       logError,
@@ -136,8 +147,8 @@ describe("loadSessionStatus", () => {
     expect(logError).not.toHaveBeenCalled();
   });
 
-  it.each<WhoAmIResult>(["anonymous", "authenticated"])(
-    "cancelada y resuelta después con %s: null, el resultado no se aplica",
+  it.each(WHO_AM_I_RESULTS)(
+    "cancelada y resuelta después con %o: null, el resultado no se aplica",
     async (late) => {
       const controller = new AbortController();
       const logError = vi.fn();
@@ -160,7 +171,7 @@ describe("loadSessionStatus", () => {
 describe("logoutResult", () => {
   it("al salir: sin sesión, anuncia «Has salido», foco en Entrar y sin aviso", () => {
     expect(logoutResult({ kind: "loggedOut" })).toEqual({
-      status: "anonymous",
+      endsSession: true,
       announcement: es.session.loggedOut,
       focus: "login",
       notice: null,
@@ -173,7 +184,7 @@ describe("logoutResult", () => {
     (reason) => {
       const outcome: LogoutOutcome = { kind: "failed", reason };
       expect(logoutResult(outcome)).toEqual({
-        status: "authenticated",
+        endsSession: false,
         announcement: null,
         focus: "logout",
         notice: "logout_failed",
@@ -204,17 +215,34 @@ describe("dismissResult", () => {
 });
 
 describe("authenticatedResult: lo que hace markAuthenticated", () => {
-  it("con loggedIn pasa a la sesión abierta y anuncia su texto", () => {
-    expect(authenticatedResult("loggedIn")).toEqual({ status: "authenticated", announcement: es.session.loggedIn });
+  it("con loggedIn pasa a la sesión abierta con su email y anuncia su texto", () => {
+    expect(authenticatedResult("loggedIn", EMAIL)).toEqual({
+      session: { status: "authenticated", email: EMAIL },
+      announcement: es.session.loggedIn,
+    });
     expect(es.session.loggedIn).toBe("Has entrado.");
   });
 
-  it("la respuesta de quién soy del arranque que llega después no la deshace", () => {
-    expect(statusAfterWhoAmI(authenticatedResult("loggedIn").status, "anonymous")).toBe("authenticated");
+  it("la respuesta de quién soy del arranque que llega después no la deshace ni cambia el email", () => {
+    const { session } = authenticatedResult("loggedIn", EMAIL);
+    expect(sessionAfterWhoAmI(session, ANONYMOUS)).toBe(session);
+    expect(sessionAfterWhoAmI(session, { status: "authenticated", email: "otra@example.com" })).toBe(session);
   });
 
   it("el registro ya no tiene texto de sesión abierta", () => {
     expect(Object.keys(es.session)).not.toContain("registered");
+  });
+});
+
+describe("expiredResult: lo que hace expire", () => {
+  it("deja la sesión sin email y anuncia que ha caducado", () => {
+    expect(expiredResult()).toEqual({ session: { status: "anonymous" }, announcement: es.session.expired });
+    expect(es.session.expired).toBe("La sesión ha caducado. Vuelve a entrar.");
+  });
+
+  it("tras caducar, una respuesta tardía de quién soy con sesión no devuelve el email", () => {
+    const { session } = expiredResult();
+    expect(sessionAfterWhoAmI(session, AUTHENTICATED)).toBe(session);
   });
 });
 
@@ -233,7 +261,7 @@ describe("settleUnexpected", () => {
     { kind: "loggedOut" },
     ...FAILURE_REASONS.map((reason) => ({ kind: "failed" as const, reason })),
     { kind: "pending" },
-    { kind: "loggedIn" },
+    { kind: "loggedIn", email: EMAIL },
     { kind: "credentialsInvalid" },
     { kind: "accountInactive" },
     { kind: "throttled", retryAfterSeconds: 60 },

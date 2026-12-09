@@ -50,13 +50,14 @@ export type RegisterOutcome =
 export type LogoutOutcome = { kind: "loggedOut" } | { kind: "failed"; reason: FailureReason };
 
 export type LoginOutcome =
-  | { kind: "loggedIn" }
+  | { kind: "loggedIn"; email: string }
   | { kind: "credentialsInvalid" }
   | { kind: "accountInactive" }
   | { kind: "throttled"; retryAfterSeconds: number }
   | { kind: "failed"; reason: FailureReason };
 
-export type WhoAmIResult = "authenticated" | "anonymous";
+// El email viaja con la sesión abierta: solo la página del perfil lo pinta
+export type WhoAmIResult = { status: "anonymous" } | { status: "authenticated"; email: string };
 
 export type SessionClient = {
   whoAmI(signal?: AbortSignal): Promise<WhoAmIResult>;
@@ -82,6 +83,8 @@ type SessionClientOptions<Handle> = {
   whoAmITimeoutMs: number;
   writeTimeoutMs: number;
 };
+
+const ANONYMOUS: WhoAmIResult = { status: "anonymous" };
 
 const sessionUserSchema = z.strictObject({ email: z.string().min(1) });
 const sessionSchema = z.strictObject({ user: sessionUserSchema.nullable() });
@@ -276,15 +279,16 @@ export function createSessionClient<Handle>(options: SessionClientOptions<Handle
         whoAmITimeoutMs,
         async (inner): Promise<WhoAmIResult> => {
           const response = await send(SESSION_URL, { method: "GET", credentials: "same-origin", signal: inner });
-          if (response.status !== 200) return "anonymous";
-          return parseSession(await readJson(response))?.user ? "authenticated" : "anonymous";
+          if (response.status !== 200) return ANONYMOUS;
+          const user = parseSession(await readJson(response))?.user;
+          return user ? { status: "authenticated", email: user.email } : ANONYMOUS;
         },
         signal,
       );
     } catch (error) {
       // Cualquier fallo conocido es "sin sesión"; un AbortError de quien lo pidió sale tal cual
       failureReason(error);
-      return "anonymous";
+      return ANONYMOUS;
     }
   }
 
@@ -340,8 +344,9 @@ export function createSessionClient<Handle>(options: SessionClientOptions<Handle
     // El servidor pudo abrir la sesión antes de fallar: sin leer el cuerpo, se pregunta quién soy
     if (isServerError(status)) return { kind: "askWhoAmI", failure: "server" };
     if (status === 200) {
-      return loggedInSchema.safeParse(await readJson(response)).success
-        ? { kind: "loggedIn" }
+      const parsed = loggedInSchema.safeParse(await readJson(response));
+      return parsed.success
+        ? { kind: "loggedIn", email: parsed.data.user.email }
         : { kind: "askWhoAmI", failure: "invalid" };
     }
     const read = await readClientError(response);
@@ -375,8 +380,9 @@ export function createSessionClient<Handle>(options: SessionClientOptions<Handle
   async function login(credentials: { email: string; password: string }): Promise<LoginOutcome> {
     const attempt = await retryOnceOnCsrf(() => attemptLogin(credentials));
     if (attempt.kind !== "askWhoAmI") return attempt;
-    return (await whoAmI()) === "authenticated"
-      ? { kind: "loggedIn" }
+    const who = await whoAmI();
+    return who.status === "authenticated"
+      ? { kind: "loggedIn", email: who.email }
       : { kind: "failed", reason: attempt.failure };
   }
 

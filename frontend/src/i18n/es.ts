@@ -57,6 +57,7 @@ export const es = {
   session: {
     loggedOut: "Has salido",
     loggedIn: "Has entrado.",
+    expired: "La sesión ha caducado. Vuelve a entrar.",
     logoutFailed: "No se ha podido salir. Inténtalo de nuevo.",
     retry: "Reintentar",
     dismiss: "Cerrar aviso",

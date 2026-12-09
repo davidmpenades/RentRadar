@@ -28,7 +28,7 @@ Reglas para todas las tareas:
     - pytest, ruff, vitest, build y eslint en verde;
     - mutaciones M1 (en la API), M3, M4, M5 (en la API), M6 y M7 hechas;
     - una petición real de punta a punta desde el navegador: el anónimo recibe 401 y una cuenta aprobada, su lista.
-- [ ] **T3. El email y la sesión caducada en el estado de sesión.** RF-2, RF-3, RF-8
+- [x] **T3. El email y la sesión caducada en el estado de sesión.** RF-2, RF-3, RF-8
   - Commit: `feat(session): keep the account email in the session state`
   - Hecho cuando:
     - «quién soy», la entrada y su recuperación por «quién soy» entregan el email con esquemas estrictos;

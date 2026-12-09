@@ -81,7 +81,7 @@ export function LoginPage({ onLeave, onNavigate }: LoginPageProps) {
         const outcome = await settleUnexpected(() => sessionClient.login({ email, password }), logError);
         if (outcome.kind === "loggedIn") {
           if (passwordInput) passwordInput.value = "";
-          session.markAuthenticated("loggedIn");
+          session.markAuthenticated("loggedIn", outcome.email);
           return;
         }
         const state = formStateAfterLogin(outcome);
