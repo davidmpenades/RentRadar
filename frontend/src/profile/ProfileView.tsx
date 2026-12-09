@@ -1,7 +1,19 @@
+import type { Ref } from "react";
+
 import { es } from "../i18n/es";
+import { OwnAssetCard } from "./OwnAssetCard";
+import { ownAssetsStatusText, type OwnAssetsView } from "./profileState";
+
+type ProfileViewProps = {
+  email: string;
+  view: OwnAssetsView;
+  onRetry: () => void;
+  // Recibe el foco al pulsar «Reintentar»: el botón desaparece y el foco no debe perderse
+  statusRef: Ref<HTMLDivElement>;
+};
 
 // Solo marcado: el acceso y las peticiones los decide la página
-export function ProfileView({ email }: { email: string }) {
+export function ProfileView({ email, view, onRetry, statusRef }: ProfileViewProps) {
   return (
     <div className="h-full overflow-y-auto">
       <main className="mx-auto flex max-w-[40rem] flex-col gap-6 p-4">
@@ -14,6 +26,28 @@ export function ProfileView({ email }: { email: string }) {
               <bdi>{email}</bdi>
             </dd>
           </dl>
+        </section>
+        <section className="flex flex-col gap-2">
+          <div ref={statusRef} tabIndex={-1} className="flex flex-col gap-2 outline-none!">
+            <h2 id="profile-assets-title" className="text-xl font-bold">
+              {es.profile.assets}
+            </h2>
+            <div role="status" aria-live="polite" className="text-muted">
+              {ownAssetsStatusText(view)}
+            </div>
+            {view.kind === "error" && (
+              <button type="button" onClick={onRetry} className="btn btn-primary self-start">
+                {es.profile.retry}
+              </button>
+            )}
+          </div>
+          {view.kind === "results" && (
+            <ul aria-labelledby="profile-assets-title">
+              {view.assets.map((asset) => (
+                <OwnAssetCard key={asset.public_id} asset={asset} />
+              ))}
+            </ul>
+          )}
         </section>
       </main>
     </div>

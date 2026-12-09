@@ -6,7 +6,7 @@ import type { components } from "./schema.gen";
 import { runWithTimeout } from "./timeout";
 import { MAX_ASSETS, publicAssetSchema } from "./validate";
 
-type OwnAssetList = components["schemas"]["OwnAssetList"];
+type OwnAssetListContract = components["schemas"]["OwnAssetList"];
 
 // Las cookies del mismo origen llevan la sesión; no hay cuerpo ni cabeceras
 export type OwnAssetsFetchInit = { credentials: "same-origin"; signal: AbortSignal };
@@ -17,6 +17,10 @@ type FetcherOptions<Handle> = {
   clearTimer: (handle: Handle) => void;
   timeoutMs: number;
 };
+
+// Con el estado ya acotado a los dos valores que el cliente admite
+export type OwnAsset = z.infer<typeof ownAssetSchema>;
+export type OwnAssetList = z.infer<typeof ownAssetListSchema>;
 
 export type OwnAssetsOutcome =
   | { kind: "loaded"; list: OwnAssetList }
@@ -51,7 +55,7 @@ export const ownAssetListSchema = z.strictObject({
 // Comprueba en compilación que el esquema cabe en el tipo generado
 function parseOwnAssetList(json: unknown): OwnAssetList | null {
   const parsed = ownAssetListSchema.safeParse(json);
-  return parsed.success ? parsed.data : null;
+  return parsed.success ? (parsed.data satisfies OwnAssetListContract) : null;
 }
 
 // Los errores propios llevan solo la causa: ni el cuerpo ni la dirección pedida

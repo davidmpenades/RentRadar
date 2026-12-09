@@ -81,7 +81,7 @@ Reglas para todas las tareas:
       - salida fallida con la red emulada sin conexión;
       - foco visible y contraste del menú;
       - consola sin errores.
-- [ ] **T8. Lista de los bienes en el perfil.** RF-4, RF-5, RF-6, RF-8, RF-9
+- [x] **T8. Lista de los bienes en el perfil.** RF-4, RF-5, RF-6, RF-8, RF-9
   - Commit: `feat(profile): show the account's assets in the profile`
   - Hecho cuando:
     - el perfil pide la lista una sola vez y muestra cargando, vacío, error con «Reintentar» y éxito, con anuncios accesibles;
