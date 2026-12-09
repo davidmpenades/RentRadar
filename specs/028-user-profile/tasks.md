@@ -8,7 +8,7 @@ Reglas para todas las tareas:
 - Sin migraciones, sin dependencias nuevas y sin cambiar la forma de ninguna respuesta existente. El stack no se reinicia.
 - Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
 
-- [ ] **T1. Selector de los bienes de una cuenta.** RF-4, RF-6, RF-7, RF-9
+- [x] **T1. Selector de los bienes de una cuenta.** RF-4, RF-6, RF-7, RF-9
   - Commit: `feat(assets): select the assets of one owner`
   - Hecho cuando:
     - `assets_owned_by` devuelve los bienes activos y pausados de la cuenta y ninguno ajeno, del más reciente al más antiguo, con las ocho claves de la lista blanca;

@@ -24,6 +24,31 @@ PUBLIC_FIELDS = (
 )
 
 
+# Lista blanca de la cuenta propietaria: sin ubicación, radio, propietario ni id interno
+OWN_FIELDS = (
+    "public_id",
+    "title",
+    "category__slug",
+    "category__name",
+    "price",
+    "currency",
+    "price_unit",
+    "status",
+)
+
+
+def assets_owned_by(*, owner_id: int, limit: int) -> tuple[list[dict], bool]:
+    # Sin filtro de estado: la persona ve sus bienes pausados y activos
+    queryset = (
+        Asset.objects.filter(owner_id=owner_id)
+        .order_by("-created_at", "-id")
+        .values(*OWN_FIELDS)
+    )
+    # Una fila de más indica que quedan bienes sin devolver, sin contar
+    rows = list(queryset[: limit + 1])
+    return rows[:limit], len(rows) > limit
+
+
 def visible_assets_in_zone(
     *, zone: Zone, limit: int, filters: Filters = NO_FILTERS
 ) -> tuple[list[dict], bool]:
