@@ -97,7 +97,7 @@ Reglas para todas las tareas:
       - salida desde el perfil y Atrás;
       - la segunda petición cancelada de StrictMode, anotada;
     - petición de punta a punta con la cuenta que se haya decidido (ver «Riesgos» del plan).
-- [ ] **T9. Documentación de la arquitectura.** RF-1 a RF-9
+- [x] **T9. Documentación de la arquitectura.** RF-1 a RF-9
   - Commit: `docs(architecture): document the profile and the account menu`
   - Hecho cuando `docs/architecture.md` recoge:
     - el selector y la vista nuevos en el árbol de `assets`;
