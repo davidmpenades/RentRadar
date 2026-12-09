@@ -47,7 +47,7 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
   const path = useSyncExternalStore(navigator.subscribe, navigator.getPath);
   const session = useSession();
   const loginRef = useRef<HTMLAnchorElement>(null);
-  const logoutRef = useRef<HTMLButtonElement>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
   const zoneRef = useRef<HTMLDivElement>(null);
   const shownPath = useRef(path);
   // replace y no navigate: Atrás no debe volver al formulario
@@ -59,7 +59,7 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
   // El destino del foco solo existe tras pintar el nuevo estado de la barra
   useEffect(() => {
     if (!session.focusRequest) return;
-    const target = session.focusRequest.target === "login" ? loginRef : logoutRef;
+    const target = session.focusRequest.target === "login" ? loginRef : accountButtonRef;
     target.current?.focus();
   }, [session.focusRequest]);
 
@@ -74,11 +74,12 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
     <div className="flex h-dvh flex-col">
       <TopBar
         action={topBarAction(session.status)}
+        path={path}
         logoutPending={session.logoutPending}
         onNavigate={navigator.navigate}
         onLogout={session.logout}
         loginRef={loginRef}
-        logoutRef={logoutRef}
+        accountButtonRef={accountButtonRef}
       />
       {/* Recibe el foco por código y no es un control; el ! es necesario porque la regla global :focus-visible no va en una capa */}
       <div ref={zoneRef} tabIndex={-1} className="notice-host relative min-h-0 flex-1 outline-none!">

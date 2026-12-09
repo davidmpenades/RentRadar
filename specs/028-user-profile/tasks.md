@@ -62,7 +62,7 @@ Reglas para todas las tareas:
     - la función pura cubre abrir y cerrar, Escape abierto y cerrado, clic dentro y fuera, foco que sale hacia fuera, hacia dentro o hacia ninguna parte, opción activada y cambio de ancho;
     - cada caso dice si el foco vuelve al botón;
     - vitest, build y eslint en verde.
-- [ ] **T7. Botón del avatar con su menú en la barra.** RF-1
+- [x] **T7. Botón del avatar con su menú en la barra.** RF-1
   - Commit: `feat(app): replace the logout button with an account menu`
   - Hecho cuando:
     - con sesión, la barra muestra el botón «Menú de la cuenta» con el icono genérico, que despliega «Mi perfil» y «Salir»;

@@ -9,7 +9,7 @@ export type SessionSnapshot =
 
 export type SessionStatus = SessionSnapshot["status"];
 
-export type TopBarAction = "none" | "anonymous" | "logout";
+export type TopBarAction = "none" | "anonymous" | "account";
 
 export type LogoutNoticeKind = "logout_failed";
 
@@ -20,13 +20,13 @@ export type LogoutResult = {
   endsSession: boolean;
   // El fallo no va a la región global: lo anuncia la propia región del aviso
   announcement: string | null;
-  focus: "login" | "logout";
+  focus: "login" | "account";
   notice: LogoutNoticeKind | null;
 };
 
 export function topBarAction(status: SessionStatus): TopBarAction {
   if (status === "anonymous") return "anonymous";
-  if (status === "authenticated") return "logout";
+  if (status === "authenticated") return "account";
   return "none";
 }
 
@@ -76,12 +76,12 @@ export function logoutResult(outcome: SettledLogout): LogoutResult {
   if (outcome.kind === "loggedOut") {
     return { endsSession: true, announcement: es.session.loggedOut, focus: "login", notice: null };
   }
-  return { endsSession: false, announcement: null, focus: "logout", notice: "logout_failed" };
+  return { endsSession: false, announcement: null, focus: "account", notice: "logout_failed" };
 }
 
 // Cerrar el aviso no cambia la sesión ni lo que se anuncia: solo lo retira y devuelve el foco a Salir
-export function dismissResult(): { notice: null; focus: "logout" } {
-  return { notice: null, focus: "logout" };
+export function dismissResult(): { notice: null; focus: "account" } {
+  return { notice: null, focus: "account" };
 }
 
 const AUTHENTICATED_ANNOUNCEMENT = { loggedIn: es.session.loggedIn } as const;

@@ -14,7 +14,7 @@ import {
   type SessionStatus,
 } from "./sessionState";
 
-type FocusRequest = { target: "login" | "logout" };
+type FocusRequest = { target: "login" | "account" };
 
 const UNKNOWN: SessionSnapshot = { status: "unknown" };
 const ANONYMOUS: SessionSnapshot = { status: "anonymous" };

@@ -58,6 +58,8 @@ export const es = {
     login: "Entrar",
     register: "Registrarse",
     logout: "Salir",
+    accountMenu: "Menú de la cuenta",
+    profile: "Mi perfil",
   },
   session: {
     loggedOut: "Has salido",

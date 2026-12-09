@@ -31,7 +31,7 @@ describe("topBarAction", () => {
   it.each<[SessionStatus, ReturnType<typeof topBarAction>]>([
     ["unknown", "none"],
     ["anonymous", "anonymous"],
-    ["authenticated", "logout"],
+    ["authenticated", "account"],
   ])("con el estado %s la barra muestra %s", (status, action) => {
     expect(topBarAction(status)).toBe(action);
   });
@@ -180,13 +180,13 @@ describe("logoutResult", () => {
   });
 
   it.each(FAILURE_REASONS)(
-    "con failed(%s): la sesión sigue, foco en Salir y el aviso, que se anuncia solo",
+    "con failed(%s): la sesión sigue, foco en el botón de la cuenta y el aviso, que se anuncia solo",
     (reason) => {
       const outcome: LogoutOutcome = { kind: "failed", reason };
       expect(logoutResult(outcome)).toEqual({
         endsSession: false,
         announcement: null,
-        focus: "logout",
+        focus: "account",
         notice: "logout_failed",
       });
     },
@@ -209,8 +209,8 @@ describe("logoutResult", () => {
 });
 
 describe("dismissResult", () => {
-  it("retira el aviso y devuelve el foco a Salir, sin tocar la sesión ni el anuncio", () => {
-    expect(dismissResult()).toStrictEqual({ notice: null, focus: "logout" });
+  it("retira el aviso y devuelve el foco al botón de la cuenta, sin tocar la sesión ni el anuncio", () => {
+    expect(dismissResult()).toStrictEqual({ notice: null, focus: "account" });
   });
 });
 
