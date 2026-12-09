@@ -1,5 +1,6 @@
 import type { FormEvent, Ref } from "react";
 
+import { AppLink } from "../app/AppLink";
 import { es } from "../i18n/es";
 import { EyeIcon, EyeOffIcon } from "../register/EyeIcons";
 import { Messages } from "../register/RegistrationForm";
@@ -15,6 +16,7 @@ type LoginFormProps = {
   passwordVisible: boolean;
   onTogglePasswordVisible: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onNavigate: (path: string) => void;
   emailRef?: Ref<HTMLInputElement>;
   passwordRef?: Ref<HTMLInputElement>;
   statusRef?: Ref<HTMLDivElement>;
@@ -31,6 +33,7 @@ export function LoginForm({
   passwordVisible,
   onTogglePasswordVisible,
   onSubmit,
+  onNavigate,
   emailRef,
   passwordRef,
   statusRef,
@@ -112,9 +115,13 @@ export function LoginForm({
             {es.login.submit}
           </button>
         </form>
-        <a href="/register" className="mt-4 inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+        <AppLink
+          to="/register"
+          onNavigate={onNavigate}
+          className="mt-4 inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+        >
           {es.login.toRegister}
-        </a>
+        </AppLink>
       </div>
     </main>
   );

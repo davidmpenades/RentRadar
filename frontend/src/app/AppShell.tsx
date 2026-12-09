@@ -31,8 +31,8 @@ type PageProps = {
 function Page({ route, handoff, onLeaveToMap, onNavigate, onSearch }: PageProps) {
   if (route === "home") return <HomePage onNavigate={onNavigate} onSearch={onSearch} />;
   if (route === "notFound") return <NotFoundPage />;
-  if (route === "register" || route === "redirectToRegister") return <RegisterPage onLeave={onLeaveToMap} />;
-  if (route === "login" || route === "redirectToLogin") return <LoginPage onLeave={onLeaveToMap} />;
+  if (route === "register" || route === "redirectToRegister") return <RegisterPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
+  if (route === "login" || route === "redirectToLogin") return <LoginPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
   return <MapPage handoff={handoff} />;
 }
 

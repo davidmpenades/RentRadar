@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 
-import { isPlainLeftClick } from "../app/navigation";
+import { AppLink } from "../app/AppLink";
 import { SiteFooter } from "../app/SiteFooter";
 import { es } from "../i18n/es";
 import { CONTACT_URL } from "../landing/contact";
@@ -39,11 +39,6 @@ export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters()
     [placeDispatch],
   );
 
-  const goToMap = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!isPlainLeftClick(event)) return;
-    event.preventDefault();
-    onNavigate("/map");
-  };
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const submission = searchSubmission({ filters, placeState, remembered });
@@ -103,9 +98,9 @@ export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters()
                 {es.home.search}
               </button>
             </form>
-            <a href="/map" onClick={goToMap} className="btn btn-secondary self-start">
+            <AppLink to="/map" onNavigate={onNavigate} className="btn btn-secondary self-start">
               {es.home.goToMap}
-            </a>
+            </AppLink>
           </div>
         </div>
         <div className="mx-auto flex max-w-[40rem] flex-col gap-3 p-4 min-[900px]:py-8">

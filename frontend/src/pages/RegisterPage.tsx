@@ -15,6 +15,7 @@ import { settleUnexpected, shouldLeaveAuthForm } from "../session/sessionState";
 
 type RegisterPageProps = {
   onLeave: () => void;
+  onNavigate: (path: string) => void;
 };
 
 const NO_ERRORS: Pick<FormState, "emailMessages" | "passwordMessages" | "general"> = {
@@ -25,7 +26,7 @@ const NO_ERRORS: Pick<FormState, "emailMessages" | "passwordMessages" | "general
 
 const logError = (error: unknown) => console.error(error);
 
-export function RegisterPage({ onLeave }: RegisterPageProps) {
+export function RegisterPage({ onLeave, onNavigate }: RegisterPageProps) {
   const session = useSession();
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState(NO_ERRORS);
@@ -107,6 +108,7 @@ export function RegisterPage({ onLeave }: RegisterPageProps) {
       passwordVisible={passwordVisible}
       onTogglePasswordVisible={() => setPasswordVisible((visible) => !visible)}
       onSubmit={handleSubmit}
+      onNavigate={onNavigate}
       emailRef={emailRef}
       passwordRef={passwordRef}
       statusRef={statusRef}

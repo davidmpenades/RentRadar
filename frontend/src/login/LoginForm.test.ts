@@ -19,6 +19,7 @@ const BASE: Props = {
   passwordVisible: false,
   onTogglePasswordVisible: noop,
   onSubmit: noop,
+  onNavigate: noop,
 };
 
 const render = (props: Partial<Props> = {}) => renderToStaticMarkup(createElement(LoginForm, { ...BASE, ...props }));

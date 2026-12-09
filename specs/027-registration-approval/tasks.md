@@ -50,7 +50,7 @@ Cada tarea termina con los tests de su capa en verde (backend: `pytest` y `ruff`
     - vitest, build y eslint en verde;
     - navegador a 375 × 667 y 1280 × 800 con una cuenta `t27-*` creada desde el formulario, con la consola sin errores;
     - mutación 31 hecha.
-- [ ] **T6. Una sola pieza de navegación sin recarga.** RF-12
+- [x] **T6. Una sola pieza de navegación sin recarga.** RF-12
   - Commit: `refactor(app): share one link component for in-app navigation`
   - Hecho cuando:
     - la pieza compartida y su función pura tienen tests;
