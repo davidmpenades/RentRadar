@@ -70,7 +70,7 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
   - Con el par de IP y email bloqueado, se rechaza sin comprobar la contraseña, como hoy.
   - El texto vale para una cuenta pendiente y para una desactivada por el responsable (D-8). Borrador: «Tu cuenta aún no está activada: espera la aprobación del responsable.»
 - RF-4: CUANDO el responsable aprueba una cuenta pendiente en el panel de administración, EL SISTEMA permite entrar a esa cuenta desde ese momento. SI el responsable retira la aprobación, ENTONCES EL SISTEMA impide entrar a esa cuenta y su sesión abierta deja de valer.
-  - Solo el personal con permiso abre el panel: un visitante o una cuenta que no es personal es enviado a la entrada del panel y no ve nada de él, y el personal sin permiso de cambio recibe el acceso denegado (403).
+  - Solo el personal con permiso abre el panel: un visitante o una cuenta que no es personal es enviado a la entrada del panel y no ve nada de él, el personal sin ningún permiso sobre usuarios recibe el acceso denegado (403) en la lista, y el personal con solo permiso de ver la lista ve la lista sin la acción «Aprobar».
   - El panel se sirve desde una dirección que no es la de por defecto, activado en los tres entornos y sin exigir variables nuevas en el entorno actual del stack.
   - El administrador de usuarios identifica por email, muestra qué cuentas están pendientes y ofrece la acción «Aprobar», que se puede aplicar a varias cuentas a la vez.
 
@@ -153,7 +153,7 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
 - Dos registros simultáneos con el mismo email: uno crea la cuenta pendiente y el otro recibe `email_taken`; el aviso se prepara una sola vez.
 - Entrada de una cuenta inactiva con el par bloqueado por intentos: se rechaza sin comprobar la contraseña (RF-3).
 - Retirar la aprobación a una cuenta con sesión abierta: la sesión deja de valer en la siguiente petición (RF-4).
-- Personal sin permiso de cambio que intenta la acción «Aprobar»: acceso denegado y ninguna cuenta cambia (RF-4).
+- Personal con solo permiso de ver que fuerza un POST de la acción «Aprobar»: Django responde 302 con un mensaje y ninguna cuenta cambia; el 403 queda para el personal sin ningún permiso sobre usuarios (RF-4).
 - Un anónimo o una cuenta que no es personal pide el panel: es enviado a su entrada, sin ver nada de él (RF-4).
 - La dirección por defecto del panel no existe: da la página no encontrada (RF-4).
 - Responsable que aprueba y retira a la vez desde dos pestañas: gana la última escritura.
@@ -234,6 +234,7 @@ Corrigen incoherencias halladas al redactar el plan; no añaden funcionalidad.
 - RF-4: precisa qué es «acceso denegado» en el panel (entrada del panel para el anónimo y quien no es personal; 403 para el personal sin permiso) y añade tres casos límite.
 - RF-11: a 375 × 667 y 1280 × 800 la caja se ve entera sin desplazar y a 667 × 375 se ve entera desplazando solo en vertical (no cabe); sin desplazamiento horizontal en ninguno.
 - Criterios de finalización: aprobar y retirar se comprueban con tests, no en el navegador (límite registrado).
+- RF-4: el personal sin ningún permiso sobre usuarios recibe 403 en la lista; el personal con solo permiso de ver ve la lista sin la acción «Aprobar» y un POST forzado de la acción responde 302 con mensaje y no cambia ninguna cuenta. Sustituye al «acceso denegado» genérico del personal sin permiso de cambio.
 
 ## Dudas abiertas
 - [NECESITA ACLARACIÓN] Identidad y contacto del titular, canal para ejercer derechos y texto del aviso legal y de `/privacy`: pendiente del responsable (RF-7, RF-8).
