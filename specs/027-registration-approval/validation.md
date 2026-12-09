@@ -22,7 +22,7 @@ Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo proba
 - **Desbordamiento:** `scrollWidth > innerWidth` del documento y de la zona de contenido.
 - **Teclado:** pulsaciones reales (`Tab`, `Shift+Tab`, Intro, espacio) sobre el formulario de registro, el de entrada y el pie.
 - **Salida del backend:** `docker compose logs backend`, solo lectura.
-- **Cuentas de prueba:** tres cuentas `t27-*@example.com` (`t27-pendiente@example.com`, `t27-approved@example.com` y otra cuyo nombre consta en el informe de revisión), creadas desde el formulario de registro, nunca por consola ni por SQL.
+- **Cuentas de prueba:** cuatro cuentas `t27-*@example.com` (`t27-pendiente@example.com`, `t27-approved@example.com`, `t27-inactiva@example.com` y otra cuyo nombre consta en el informe de revisión), creadas desde el formulario de registro, nunca por consola ni por SQL.
 - **Capturas:** guardadas fuera del repositorio, en la carpeta de capturas de la 027 del responsable (29 imágenes, copiadas desde `frontend/dist`, ignorado por git): `inicio-`, `login-` y `register-` a tres anchos de partida, `t5-` a `t9-` de cada tarea y `t10-` de esta validación.
 
 ## Resumen por RF
@@ -141,4 +141,4 @@ Cada mutación se hizo sobre una copia del repositorio fuera de él, con `backen
 - El `href` de cada entrada de `credits.json` no se comprueba como `https`; el fichero es propio y versionado.
 
 ## Cuentas de prueba
-Tres cuentas creadas desde el formulario de registro de la base de desarrollo: `t27-pendiente@example.com` y una segunda `t27-*@example.com` (su nombre consta en el informe de revisión del responsable), inactivas y sin aprobar, y `t27-approved@example.com`, aprobada por el responsable. Pueden borrarse desde el panel.
+Cuatro cuentas creadas desde el formulario de registro de la base de desarrollo: `t27-pendiente@example.com`, `t27-inactiva@example.com` (para las capturas del aviso reescrito) y una tercera `t27-*@example.com` (su nombre consta en el informe de revisión del responsable), inactivas y sin aprobar, y `t27-approved@example.com`, aprobada por el responsable. Pueden borrarse desde el panel.
