@@ -6,7 +6,7 @@ Relacionada con: spec 011 (despliegue como demostración con el registro cerrado
 ## Contexto y objetivo
 Hoy, quien abre RentRadar aterriza directamente en el mapa de Valencia sin saber qué es ni que es una demostración. La dirección compartida no trae descripción ni vista previa, y no hay aviso legal, privacidad ni créditos de los datos. El proyecto se desplegará primero como demostración (011), así que la primera pantalla tiene que decir qué es, qué se puede ver sin sesión, cómo pedir una cuenta de demostración y quién está detrás.
 
-Esta spec añade una página de inicio pequeña, con un formulario de búsqueda sobre un collage de fotos. El formulario pregunta «¿Qué buscas?», con el campo de texto y los botones de categoría del mapa, y «¿Dónde?», con el buscador de municipios de la 026. Los dos se reutilizan sin duplicarlos: el mismo campo, la misma lógica y los mismos textos sirven a la página de inicio y al mapa. Elegir un municipio solo rellena el campo; el botón «Buscar» lleva al mapa con lo que esté puesto: el texto y la categoría filtran los bienes y el municipio centra el mapa. Lo que no esté puesto, el mapa lo deja como en su estado inicial. La página explica además que es una demostración, que sin iniciar sesión se ven el mapa y los bienes y que el acceso con una cuenta de demostración se da a quien lo pida, con un enlace de contacto. Termina en un pie con «Aviso legal», «Privacidad» y la línea de créditos de los municipios. Se completan los metadatos estáticos de la página (descripción, Open Graph e icono) y se retira de ella la preconexión al servidor de teselas, para que la página de inicio no abra ninguna conexión con terceros. Las fotos del collage van dentro del repositorio y las sirve la propia aplicación. Es una funcionalidad vertical que va de la pantalla al navegador, sin cambios en el backend ni en el contrato de la API.
+Esta spec añade una página de inicio pequeña, con un formulario de búsqueda sobre un collage de fotos. El formulario pregunta «¿Qué buscas?», con el campo de texto y los botones de categoría del mapa, y «¿Dónde?», con el buscador de municipios de la 026. Los dos se reutilizan sin duplicarlos: el mismo campo, la misma lógica y los mismos textos sirven a la página de inicio y al mapa. Elegir un municipio solo rellena el campo; el botón «Buscar» lleva al mapa con lo que esté puesto: el texto y la categoría filtran los bienes y el municipio centra el mapa. Lo que no esté puesto, el mapa lo deja como en su estado inicial. La página explica además que es una demostración, que sin iniciar sesión se ven el mapa y los bienes y que el acceso con una cuenta de demostración se da a quien lo pida, con un enlace de contacto. Termina en un pie con «Aviso legal», «Privacidad» y la línea de créditos de los municipios, y el aviso legal cita, por cortesía, a los autores de las fotos del collage. Se completan los metadatos estáticos de la página (descripción, Open Graph e icono) y se retira de ella la preconexión al servidor de teselas, para que la página de inicio no abra ninguna conexión con terceros. Las fotos del collage van dentro del repositorio y las sirve la propia aplicación. Es una funcionalidad vertical que va de la pantalla al navegador, sin cambios en el backend ni en el contrato de la API.
 
 **Privacidad:** lo que el visitante escribe en «Dónde» solo viaja a la API de RentRadar (026, RF-13), y lo escrito en «¿Qué buscas?», solo desde el mapa y a esa misma API. Lo puesto en el formulario pasa al mapa sin ir en la dirección (D-3), no se guarda nada en el navegador y la página de inicio no se conecta con ningún tercero (D-4), tampoco para las fotos.
 
@@ -53,7 +53,7 @@ Esta spec añade una página de inicio pequeña, con un formulario de búsqueda 
 - HU-1. Como visitante, quiero que la primera pantalla me pregunte qué busco y dónde, y me lleve al mapa con eso puesto, para no empezar arrastrando el mapa a ciegas.
 - HU-2. Como visitante, quiero saber que es una demostración, qué puedo ver sin sesión y cómo pedir una cuenta de demostración, para no esperar alquileres reales.
 - HU-3. Como persona que recibe un enlace, quiero ver un título y una descripción al previsualizarlo, para saber de qué trata antes de abrirlo.
-- HU-4. Como visitante, quiero encontrar el aviso legal, la privacidad y los créditos de los datos, para saber quién está detrás y de dónde salen los datos.
+- HU-4. Como visitante, quiero encontrar el aviso legal, la privacidad y los créditos de los datos y de las fotos, para saber quién está detrás y de dónde salen los datos y las fotos.
 - HU-5. Como visitante que vuelve atrás o recarga, quiero que el mapa no me lleve otra vez a una búsqueda que ya dejé, para que el historial se comporte como espero.
 - HU-6. Como visitante, quiero ver fotos de lo que se puede alquilar en la primera pantalla, para entender de un vistazo qué es RentRadar.
 
@@ -68,6 +68,8 @@ Esta spec añade una página de inicio pequeña, con un formulario de búsqueda 
 - **Páginas legales**: «Aviso legal» (`/legal`) y «Privacidad» (`/privacy`).
 - **Pie**: la zona final de la página de inicio y de las páginas legales, con los enlaces legales y la línea de créditos.
 - **Collage**: el conjunto de fotos que hace de fondo del formulario en la página de inicio (RF-12).
+- **Anotación de las fotos**: el fichero junto a las fotos con el autor, la dirección de su página y la licencia de cada una (RF-12).
+- **Créditos de las fotos**: la sección de `/legal` que cita a los autores de las fotos del collage, generada de la anotación de las fotos (RF-10, D-22).
 - **Enlace de contacto**: el enlace con el que el visitante pide una cuenta de demostración. Lo fija el responsable; hasta entonces, en la spec figura como `[ENLACE DE CONTACTO: lo fija el responsable]` y no se inventa (D-2).
 - **Anchos de verificación**: 375 × 667 y 1280 × 800, más 667 × 375, el caso apretado en altura de la 020 y la 026. La página de inicio no cambia de disposición a 900 px; si el plan la cambia, se añaden 899 y 900 px.
 
@@ -203,15 +205,25 @@ Esta spec tiene 12 RF (D-21).
 - RF-10: EL SISTEMA muestra un pie al final de la página de inicio y de las páginas legales (D-8) con un enlace «Aviso legal» a `/legal`, un enlace «Privacidad» a `/privacy` y la línea de créditos «Obra derivada de NGMEP CC-BY 4.0 ign.es», como texto; y muestra en `/legal` y en `/privacy` el texto que aporte el responsable para cada página (D-7).
   - El pie no se muestra en el mapa, en la entrada, en el registro ni en la página no encontrada.
   - Cada página legal tiene un título de nivel 1 («Aviso legal» o «Privacidad»), el texto, un enlace «Volver al inicio» a `/` y el pie. El texto se muestra como texto, sin interpretar marcado.
-  - No se publica ningún texto inventado ni de relleno.
+  - `/legal` muestra además, después del texto del responsable y antes de «Volver al inicio», una sección de nivel 2 «Créditos de las fotos» (D-22), generada de la anotación de las fotos (RF-12) y no escrita a mano:
+    - una entrada por cada entrada de la anotación, en su orden, con el autor, un enlace a la página anotada de la foto y la licencia;
+    - un texto de presentación que dice que se citan por cortesía y no dice que la licencia lo exija;
+    - los datos de la anotación se muestran como texto, sin interpretar marcado.
+  - `/privacy`, el pie y la página de inicio no llevan esa sección ni ninguna cita de las fotos.
+  - No se publica ningún texto inventado ni de relleno en el texto del responsable.
   - Criterio:
     - a los tres anchos, los tres elementos del pie se ven al final de la página sin cortarse;
     - los enlaces miden al menos 44 px de alto, se alcanzan con Tab y navegan sin recargar la página;
     - el pie es la región de información de la página para los lectores de pantalla;
     - la línea de créditos es la cita literal, sin «Continua»;
     - las dos páginas legales muestran el texto aportado, literal, y ningún enlace del pie lleva a la página no encontrada;
-    - la página legal se desplaza en vertical dentro de la zona de contenido y la barra superior queda fija.
-  - Prueba: vitest del marcado del pie y de las dos páginas (enlaces, destinos, texto literal de la cita); verificación en navegador.
+    - la página legal se desplaza en vertical dentro de la zona de contenido y la barra superior queda fija;
+    - `/legal` tiene la sección «Créditos de las fotos» con tantas entradas como la anotación de las fotos (8 hoy), y cada una muestra su autor, su licencia y un enlace cuyo destino es la página anotada;
+    - esos enlaces miden al menos 44 px de alto, se alcanzan con Tab, llevan `rel="noreferrer"` y no se precargan;
+    - el texto de presentación dice «por cortesía» y no contiene «obligatori», «obliga» ni «exig»;
+    - `/privacy`, el pie y la página de inicio no tienen la sección;
+    - un autor con marcado (por ejemplo `<b>`) se muestra como texto.
+  - Prueba: vitest del marcado del pie y de las dos páginas (enlaces, destinos, texto literal de la cita) y de la sección de créditos: cada entrada de la anotación, leída del propio fichero y no de una copia, aparece en la sección con su autor, su licencia y su destino; no hay entradas de más; `/privacy` no la tiene; una entrada con marcado se escapa; verificación en navegador.
 
 ### Botón «Buscar»
 - RF-11: CUANDO el visitante pulsa «Buscar» (con ratón, con tacto o con Intro, D-16), EL SISTEMA lleva al mapa con lo que esté puesto: el texto de «¿Qué buscas?», la categoría activa y el lugar elegido.
@@ -257,6 +269,7 @@ Esta spec tiene 12 RF (D-21).
   - La página de inicio y las legales no guardan nada en el navegador: el almacenamiento local, el de sesión y las cookies no cambian.
   - Esas páginas no abren ninguna conexión con terceros ni piden recursos a terceros (fuentes, imágenes, analítica, servidor de teselas). Las fotos del collage se sirven desde el origen de la aplicación. El navegador contacta con el servidor de teselas solo cuando se muestra el mapa, y «Privacidad» lo dice (D-7).
   - El enlace de contacto lleva a un servicio externo solo cuando el visitante lo pulsa: no se precarga y no envía la dirección de origen.
+- Los enlaces de los créditos de las fotos llevan a Unsplash o a Pexels solo cuando el visitante los pulsa: no se precargan y no envían la dirección de origen.
   - La página de inicio no pide bienes ni teselas.
   - Criterio: con la caché vacía, la pestaña de red de la página de inicio, cargada y tras una búsqueda, y la de las páginas legales solo contienen el origen de la aplicación; el HTML servido no contiene ninguna preconexión ni enlace a un tercero.
 - **Accesibilidad y móvil (constitución, punto 7).**
@@ -295,6 +308,12 @@ Esta spec tiene 12 RF (D-21).
 - Abrir «Ver el mapa» con un modificador (otra pestaña): el mapa en la vista inicial.
 - `/index.html`, `/home`, `/legal/x` y `/LEGAL`: página no encontrada (RF-1).
 - Una foto del collage no carga: la zona queda con el fondo sólido, sin hueco roto, y el formulario sigue funcionando (RF-12).
+- Se añade, se quita o se cambia una foto en la anotación: la sección de créditos de `/legal` la sigue sin tocar ningún texto (RF-10).
+- Una entrada de la anotación incompleta o con una página que no sea de Unsplash o de Pexels: no llega a la sección, porque el test de las fotos (RF-12) la rechaza antes.
+- Una foto retirada de su página de origen: el enlace del crédito se queda como está; no se comprueba en tiempo de ejecución.
+- Un autor con caracteres especiales o marcado: se muestra como texto (RF-10).
+- Abrir un enlace de crédito con un modificador (otra pestaña): lleva a la página de la foto, sin recargar la aplicación.
+- `/privacy`: sin créditos de las fotos (RF-10).
 - Visita sin JavaScript: la aplicación no funciona, como hoy; los metadatos sí se leen (RF-9).
 
 ## Fuera de alcance
@@ -306,6 +325,10 @@ Esta spec tiene 12 RF (D-21).
 - Enlaces compartibles a una búsqueda (dirección con el lugar, el texto o la categoría).
 - Cambiar los destinos de la entrada, del registro y de la página no encontrada, que siguen llevando a `/map`.
 - Pie en el mapa, en la entrada, en el registro y en la página no encontrada.
+- Los créditos de las fotos en el pie, en `/privacy`, en la página de inicio, sobre las fotos o en una página propia.
+- Mostrar en los créditos la foto, su categoría o su fichero, o texto sobre lo que exige cada licencia.
+- Los créditos de otros recursos (tipografías, iconos, imágenes de categoría): sus licencias siguen pendientes (014).
+- Comprobar en tiempo de ejecución que las páginas de las fotos siguen existiendo.
 - Recordar la última búsqueda y la geolocalización del visitante.
 - Cambios del buscador de municipios, del campo de texto y de las categorías más allá de separarlos de su sitio actual y de la colocación de la lista (RF-2, RF-3).
 - Cambios en el backend o en el contrato.
@@ -326,6 +349,9 @@ Esta spec tiene 12 RF (D-21).
 - Cada vez que cambie lo que se ve sin sesión, el texto de la explicación se mantiene a mano.
 - El registro con aprobación del responsable será una spec propia (027) antes del despliegue; la 024 no habla del registro.
 - Las fotos son de terceros, con la licencia de Unsplash o de Pexels; si una licencia cambiara o una foto se retirara, se sustituye.
+- Los créditos de las fotos se dan por cortesía: esta spec no revisa jurídicamente las licencias de Unsplash y de Pexels (revisión legal, 014). Si una licencia exigiera la cita, bastaría esta sección solo tras esa revisión.
+- «Privacidad» no está obligada a mencionar los enlaces de los créditos (llevan a un servicio externo solo al pulsarlos, como el de contacto); lo decide el responsable al aportar el texto.
+- La sección de créditos crece con la anotación sin límite propio; con 8 fotos cabe en la página.
 - Con la API de municipios caída, un texto sin elegir impide «Buscar» hasta que se borre el campo (D-14).
 - Atrás y recargar vacían el formulario (D-15).
 - La página de inicio pesa más por las fotos (objetivo de 600 KiB, RF-12); no se mide en una red lenta.
@@ -365,6 +391,7 @@ Aprobadas con la maqueta. Cada una lleva su recomendación; el resto de lo acept
 | D-19 | «Ver el mapa» junto a «Buscar» | Se mantiene: es el único camino que se abre en otra pestaña, y «Buscar» sin nada puesto hace lo mismo. Alternativa: quitarlo. Coste: dos caminos al mismo sitio | RF-2 |
 | D-20 | Fotos del fondo | 8, dentro del repositorio, en WebP y servidas por la aplicación, con autor, dirección y licencia anotados junto a ellas; objetivo de 600 KiB en total, que se mide en la validación y, si se supera, se recomprimen las fotos (no es condición de parada); ningún texto sobre una foto y el formulario sobre fondo sólido. Alternativa: servirlas desde Unsplash o Pexels (una conexión con un tercero que rompe D-4). Coste: peso en el repositorio y en la página | RF-12 |
 | D-21 | Número de RF | 12 RF, dentro del tope de 15; D-12 (10 RF) queda superada por este alcance. Alternativa: partir en dos specs, que no hace falta mientras el total no pase de 15 | Todos |
+| D-22 | Dónde van los créditos de las fotos y qué dicen | En `/legal`, en una sección «Créditos de las fotos» generada de la anotación de las fotos, y no en el pie; se citan por cortesía y el texto no dice que sea obligatorio. Ordenado por el responsable. Alternativas descartadas: una línea en el pie (mezcla la cita obligatoria de los municipios con otra de cortesía y crece con cada foto); la página de inicio (ningún texto sobre las fotos y la página ya es larga); un texto escrito a mano (se desfasa de la anotación). Coste: los créditos solo se ven tras entrar en `/legal`; el RF-10 pasa a cubrir también esta sección, sin RF nuevo | RF-10 |
 
 ### Textos de la página (D-9)
 Borrador para aprobar con la maqueta. El responsable los aprueba o los edita antes de la tarea que los pinta.
@@ -376,6 +403,10 @@ Borrador para aprobar con la maqueta. El responsable los aprueba o los edita ant
 - Segundo párrafo: «Sin iniciar sesión puedes ver el mapa y los bienes de ejemplo: busca un municipio y mira los de esa zona. Cada bien aparece en una zona aproximada, no en su dirección exacta.»
 - Tercer párrafo: «¿Quieres entrar con una cuenta de demostración?»
 - Enlace: «Pídela por LinkedIn» → `[ENLACE DE CONTACTO: lo fija el responsable]`.
+- Créditos de las fotos (RF-10, D-22), borrador por aprobar con la tarea que lo pinta:
+  - título de nivel 2: «Créditos de las fotos»;
+  - presentación: «Las fotos del fondo de la página de inicio son de estas personas. Se citan por cortesía.»;
+  - cada entrada: el autor como enlace a la página de la foto, seguido de la licencia entre paréntesis.
 - Descripción de la página estática (RF-9): «Demostración de RentRadar: busca un municipio de España y mira en el mapa bienes de ejemplo en alquiler entre particulares y profesionales.»
 
 ## Dudas abiertas
