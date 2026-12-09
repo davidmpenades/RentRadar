@@ -45,7 +45,7 @@ export const es = {
       intro: "Estos servicios reciben algún dato tuyo, cada uno en su momento:",
       tiles: "El servidor de teselas del mapa, cuando abres el mapa: recibe la petición de los trozos de mapa que se muestran.",
       photos: "Unsplash y Pexels, cuando pulsas el crédito de una foto: abres su página y reciben tu visita.",
-      mail: "El servicio de correo (Resend), por el aviso al responsable cuando alguien se registra: lleva el email de la cuenta nueva.",
+      mail: "El servicio de correo (Resend), por el aviso de cada registro nuevo: lleva el email de la cuenta nueva.",
     },
   },
   topBar: {

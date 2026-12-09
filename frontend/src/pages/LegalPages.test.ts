@@ -145,7 +145,7 @@ describe("/privacy", () => {
     const section = textOf(sectionOf(privacy(), es.privacy.thirdParties.title));
     expect(section).toMatch(/servidor de teselas del mapa, cuando abres el mapa/);
     expect(section).toMatch(/Unsplash y Pexels, cuando pulsas el crédito de una foto/);
-    expect(section).toMatch(/servicio de correo \(Resend\), por el aviso al responsable cuando alguien se registra/);
+    expect(section).toMatch(/servicio de correo \(Resend\), por el aviso de cada registro nuevo/);
     expect(sectionOf(privacy(), es.privacy.thirdParties.title).match(/<li\b/g)).toHaveLength(3);
   });
 
