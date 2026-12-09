@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState, type FormEvent, type MouseEvent
 
 import { isPlainLeftClick } from "../app/navigation";
 import { es } from "../i18n/es";
+import { CONTACT_URL } from "../landing/contact";
 import { homePlaceBridge, placeWarningAfter, searchSubmission, type HomeSearch } from "../landing/homeSearch";
 import { CategoryChips } from "../search/CategoryChips";
 import { clearFilters, setText, toggleCategory, type FilterState } from "../search/filters";
@@ -105,6 +106,15 @@ export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters()
               {es.home.goToMap}
             </a>
           </div>
+        </div>
+        <div className="mx-auto flex max-w-[40rem] flex-col gap-3 p-4 min-[900px]:py-8">
+          <h2 className="text-xl font-bold">{es.home.demo.title}</h2>
+          <p>{es.home.demo.intro}</p>
+          <p>{es.home.demo.browse}</p>
+          <p className="font-semibold">{es.home.demo.question}</p>
+          <a href={CONTACT_URL} rel="noreferrer" className="btn btn-secondary self-start">
+            {es.home.demo.contact}
+          </a>
         </div>
       </main>
     </div>

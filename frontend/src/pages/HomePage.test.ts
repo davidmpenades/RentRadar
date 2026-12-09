@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { es } from "../i18n/es";
+import { CONTACT_URL } from "../landing/contact";
 import { CATEGORY_CHIPS } from "../search/categories";
 import { PlaceField } from "../search/PlaceField";
 import { INITIAL_PLACE_STATE } from "../search/placeSearch";
@@ -54,6 +55,53 @@ describe("HomePage", () => {
     });
   });
 
+  describe("la explicación de la demostración", () => {
+    const html = () => page();
+    const explanation = () => {
+      const text = html();
+      return text.slice(text.indexOf(es.home.demo.title) - 40);
+    };
+    const contactLink = () =>
+      (html().match(/<a\b[^>]*>[^<]*<\/a>/g) ?? []).find((tag) => tag.includes(es.home.demo.contact)) ?? "";
+
+    it("usa los textos aprobados, literales", () => {
+      expect(es.home.demo).toEqual({
+        title: "Esto es una demostración",
+        intro:
+          "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes y las cuentas son de ejemplo: aquí no se alquila, no se paga ni se contacta con nadie.",
+        browse:
+          "Sin iniciar sesión puedes ver el mapa y los bienes de ejemplo: busca un municipio y mira los de esa zona. Cada bien aparece en una zona aproximada, no en su dirección exacta.",
+        question: "¿Quieres entrar con una cuenta de demostración?",
+        contact: "Pídela por LinkedIn",
+      });
+    });
+
+    it("pinta el título como h2 y los tres párrafos, después del formulario", () => {
+      const text = html();
+      expect(text.indexOf("</form>")).toBeLessThan(text.indexOf(es.home.demo.title));
+      expect(text).toMatch(new RegExp(`<h2\\b[^>]*>${es.home.demo.title}</h2>`));
+      for (const paragraph of [es.home.demo.intro, es.home.demo.browse, es.home.demo.question]) {
+        expect(text).toMatch(new RegExp(`<p\\b[^>]*>${paragraph.replace(/[?.]/g, "\\$&")}</p>`));
+      }
+    });
+
+    it("enlaza a LinkedIn por https, sin enviar la dirección de origen ni precargar", () => {
+      const link = contactLink();
+      const { href, rel } = attributesOf(link);
+      expect(href).toBe(CONTACT_URL);
+      expect(new URL(href ?? "").protocol).toBe("https:");
+      expect(new URL(href ?? "").hostname).toMatch(/(^|\.)linkedin\.com$/);
+      expect(rel?.split(" ")).toContain("noreferrer");
+      expect(classesOf(link)).toEqual(expect.arrayContaining(["btn", "btn-secondary"]));
+    });
+
+    it("sin credenciales, sin correo, sin hablar del registro y sin mayúsculas sostenidas", () => {
+      const text = explanation().replace(/<[^>]*>/g, " ");
+      expect(text).not.toMatch(/@|contraseña|registr/i);
+      expect(text).not.toMatch(/\b[A-ZÁÉÍÓÚÑ]{4,}\b/);
+    });
+  });
+
   describe("el formulario de búsqueda", () => {
     it("tiene un solo formulario, de búsqueda y sin otro dentro", () => {
       const html = page();
@@ -63,7 +111,9 @@ describe("HomePage", () => {
     });
 
     it("tiene las secciones «¿Qué buscas?» y «¿Dónde?» como títulos de nivel 2, en ese orden", () => {
-      const titles = (page().match(/<h2\b[^>]*>.*?<\/h2>/g) ?? []).map((h2) => h2.replace(/<[^>]*>/g, ""));
+      const html = page();
+      const form = html.slice(html.indexOf("<form"), html.indexOf("</form>"));
+      const titles = (form.match(/<h2\b[^>]*>.*?<\/h2>/g) ?? []).map((h2) => h2.replace(/<[^>]*>/g, ""));
       expect(titles).toEqual(["¿Qué buscas?", "¿Dónde?"]);
       expect([es.home.whatTitle, es.home.whereTitle]).toEqual(titles);
     });

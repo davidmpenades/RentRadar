@@ -88,7 +88,7 @@ Cada tarea termina con `npx vitest run`, `npm run build` y `npx eslint` de los f
     - las medidas de T4 a 375 × 667 se repiten con la franja (al menos 3 opciones enteras sin desplazar);
     - se mide también a 899 y 900 px.
 
-- [ ] **T9. Explicación de la demostración.** RF-8
+- [x] **T9. Explicación de la demostración.** RF-8
   - Parada: si el destino del enlace de contacto sigue siendo `[ENLACE DE CONTACTO: lo fija el responsable]`, la tarea no empieza.
   - Commit: `feat(home): explain the demo and how to ask for an account`
   - Hecho cuando:
