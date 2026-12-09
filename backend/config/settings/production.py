@@ -1,7 +1,12 @@
-from config.env import load_production_config, parse_bool, read_optional
+from config.env import (
+    load_production_config,
+    parse_bool,
+    read_mail_api_key,
+    read_optional,
+)
 from config.log_redaction import build_production_logging
 from config.settings.base import *  # noqa: F403
-from config.settings.base import build_database
+from config.settings.base import build_database, smtp_email_settings
 
 # Lo lee el comando de demostración; sin este valor se niega a ejecutarse
 ENVIRONMENT = "production"
@@ -27,4 +32,13 @@ DATABASES = build_database(
     port=_config.db_port,
 )
 
-LOGGING = build_production_logging((_config.secret_key, _config.db_password))
+# Solo con la clave el correo sale por Resend; sin ella, por la consola
+_mail_api_key = read_mail_api_key(None)
+if _mail_api_key:
+    globals().update(smtp_email_settings(_mail_api_key))
+
+LOGGING = build_production_logging(
+    secret
+    for secret in (_config.secret_key, _config.db_password, _mail_api_key)
+    if secret
+)

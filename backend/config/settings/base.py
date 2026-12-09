@@ -128,6 +128,25 @@ CACHES = {
 }
 
 
+# Por defecto el correo sale por la consola: sin la clave del servicio no hay envío real
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+# Por operación del socket: la petición no espera más (ver apps/users/notifications.py)
+EMAIL_TIMEOUT = 5
+DEFAULT_FROM_EMAIL = "RentRadar <avisos@rentradar.es>"
+
+
+def smtp_email_settings(api_key: str) -> dict:
+    # Servidor SMTP de Resend: el usuario es fijo y la contraseña es la clave
+    return {
+        "EMAIL_BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "EMAIL_HOST": "smtp.resend.com",
+        "EMAIL_PORT": 587,
+        "EMAIL_HOST_USER": "resend",
+        "EMAIL_HOST_PASSWORD": api_key,
+        "EMAIL_USE_TLS": True,
+    }
+
+
 def build_database(name: str, user: str, password: str, host: str, port: int) -> dict:
     return {
         "default": {

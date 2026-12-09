@@ -21,7 +21,9 @@ KNOWN_VARIABLES = frozenset(
         "DB_PASSWORD",
     }
 )
-UNTRIMMED_VARIABLES = frozenset({"DJANGO_SECRET_KEY", "DB_PASSWORD"})
+# Se leen si existen y no van en la plantilla del entorno: las pasa el despliegue
+UNLISTED_VARIABLES = frozenset({"RESEND_API_KEY"})
+UNTRIMMED_VARIABLES = frozenset({"DJANGO_SECRET_KEY", "DB_PASSWORD", "RESEND_API_KEY"})
 ENVIRONMENTS = ("development", "test", "production")
 PRODUCTION_REQUIRED = (
     "DJANGO_SECRET_KEY",
@@ -51,7 +53,7 @@ class ProductionConfig:
 
 
 def _read(environ: Mapping[str, str] | None, name: str) -> str:
-    if name not in KNOWN_VARIABLES:
+    if name not in KNOWN_VARIABLES | UNLISTED_VARIABLES:
         raise ValueError(f"Variable no declarada en KNOWN_VARIABLES: {name}")
     source = os.environ if environ is None else environ
     value = source.get(name, "")
@@ -85,6 +87,11 @@ def require(environ: Mapping[str, str] | None, names: Iterable[str]) -> dict[str
 
 def read_optional(environ: Mapping[str, str] | None, name: str) -> str:
     return _read(environ, name)
+
+
+def read_mail_api_key(environ: Mapping[str, str] | None = None) -> str:
+    # Vacía si no existe: entonces el correo sale por la consola
+    return _read(environ, "RESEND_API_KEY")
 
 
 def parse_bool(name: str, raw: str | None) -> bool:

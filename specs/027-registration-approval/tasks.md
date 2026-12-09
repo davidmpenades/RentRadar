@@ -21,7 +21,7 @@ Cada tarea termina con los tests de su capa en verde (backend: `pytest` y `ruff`
     - una sesión de una cuenta desactivada da `null`;
     - `openapi.json` sin diferencias;
     - mutaciones 20, 21, 26 y 27 hechas.
-- [ ] **T3. Aviso por correo al responsable.** RF-5, RF-6
+- [x] **T3. Aviso por correo al responsable.** RF-5, RF-6
   - Commit: `feat(users): email the staff when an account awaits approval`
   - Hecho cuando:
     - la consola es el backend por defecto y el SMTP de Resend sale solo con `RESEND_API_KEY`, que se lee solo si existe (nada en el Compose ni en `.env.example`) y queda tapada en los logs de producción;

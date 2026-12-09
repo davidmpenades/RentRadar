@@ -20,6 +20,7 @@ from apps.core.errors import DomainValidationError
 from apps.core.request_body import read_json_object, read_text_fields
 from apps.core.serializers import ApiErrorSerializer
 from apps.users.login import ACCOUNT_INACTIVE, CREDENTIALS_INVALID, check_credentials
+from apps.users.notifications import notify_pending_account
 from apps.users.serializers import (
     LoginErrorSerializer,
     LoginRequestSerializer,
@@ -86,10 +87,10 @@ def public_field_errors(message_dict):
 
 def _register_pending_account(*, email, password):
     try:
-        register_user(email=email, password=password)
+        user = register_user(email=email, password=password)
     except DomainValidationError as exc:
-        return exc.message_dict
-    return None
+        return None, exc.message_dict
+    return user, None
 
 
 class RegisterView(CsrfEnforcedMixin, APIView):
@@ -117,10 +118,13 @@ class RegisterView(CsrfEnforcedMixin, APIView):
         http_request = request._request
         data = read_json_object(http_request, max_bytes=REGISTRATION_MAX_BYTES)
         fields = read_text_fields(data, ("email", "password"))
-        errors = _register_pending_account(**fields)
+        user, errors = _register_pending_account(**fields)
         # Se lanza fuera del except: el error de dominio no queda como contexto
         if errors:
             raise ApiError("invalid_fields", public_field_errors(errors))
+
+        # Un fallo del aviso no cambia la respuesta: la cuenta ya existe
+        notify_pending_account(user.email)
 
         response = Response(
             RegistrationPendingSerializer({"status": PENDING_APPROVAL}).data,
