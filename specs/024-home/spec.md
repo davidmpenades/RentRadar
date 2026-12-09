@@ -1,21 +1,21 @@
 # Spec 024 — Página de inicio
 Estado: aprobada
 Depende de: spec 026 (buscador de municipios: esta spec lo reutiliza y separa la colocación de su lista de las medidas del mapa), spec 008 (campo de texto y botones de categoría: esta spec los reutiliza y los separa de la barra de filtros del mapa), spec 006 (mapa público, vista inicial y peticiones de bienes), spec 020 (estado inicial del plegado), spec 009 y spec 015 (barra superior, sesión, entrada y registro), spec 016 (sistema visual, anillo de foco y movimiento) y spec 012 (cita de la fuente de los municipios).
-Relacionada con: spec 011 (despliegue como demostración con el registro cerrado), spec 014 (cuenta y legal) y spec 027 (registro con aprobación del responsable), que aún no existen.
+Relacionada con: spec 011 (despliegue como demostración con el registro cerrado), spec 014 (cuenta y legal) y spec 027 (registro con aprobación del responsable, aviso legal, privacidad y créditos de las fotos), que aún no existen.
 
 ## Contexto y objetivo
-Hoy, quien abre RentRadar aterriza directamente en el mapa de Valencia sin saber qué es ni que es una demostración. La dirección compartida no trae descripción ni vista previa, y no hay aviso legal, privacidad ni créditos de los datos. El proyecto se desplegará primero como demostración (011), así que la primera pantalla tiene que decir qué es, qué se puede ver sin sesión, cómo pedir una cuenta de demostración y quién está detrás.
+Hoy, quien abre RentRadar aterriza directamente en el mapa de Valencia sin saber qué es ni que es una demostración. La dirección compartida no trae descripción ni vista previa, y no hay aviso legal, privacidad ni créditos de los datos. El proyecto se desplegará primero como demostración (011), así que la primera pantalla tiene que decir qué es, qué se puede ver sin sesión, cómo pedir una cuenta de demostración. El aviso legal y la privacidad llegan con la 027.
 
-Esta spec añade una página de inicio pequeña, con un formulario de búsqueda sobre un collage de fotos. El formulario pregunta «¿Qué buscas?», con el campo de texto y los botones de categoría del mapa, y «¿Dónde?», con el buscador de municipios de la 026. Los dos se reutilizan sin duplicarlos: el mismo campo, la misma lógica y los mismos textos sirven a la página de inicio y al mapa. Elegir un municipio solo rellena el campo; el botón «Buscar» lleva al mapa con lo que esté puesto: el texto y la categoría filtran los bienes y el municipio centra el mapa. Lo que no esté puesto, el mapa lo deja como en su estado inicial. La página explica además que es una demostración, que sin iniciar sesión se ven el mapa y los bienes y que el acceso con una cuenta de demostración se da a quien lo pida, con un enlace de contacto. Termina en un pie con «Aviso legal», «Privacidad» y la línea de créditos de los municipios, y el aviso legal cita, por cortesía, a los autores de las fotos del collage. Se completan los metadatos estáticos de la página (descripción, Open Graph e icono) y se retira de ella la preconexión al servidor de teselas, para que la página de inicio no abra ninguna conexión con terceros. Las fotos del collage van dentro del repositorio y las sirve la propia aplicación. Es una funcionalidad vertical que va de la pantalla al navegador, sin cambios en el backend ni en el contrato de la API.
+Esta spec añade una página de inicio pequeña, con un formulario de búsqueda sobre un collage de fotos. El formulario pregunta «¿Qué buscas?», con el campo de texto y los botones de categoría del mapa, y «¿Dónde?», con el buscador de municipios de la 026. Los dos se reutilizan sin duplicarlos: el mismo campo, la misma lógica y los mismos textos sirven a la página de inicio y al mapa. Elegir un municipio solo rellena el campo; el botón «Buscar» lleva al mapa con lo que esté puesto: el texto y la categoría filtran los bienes y el municipio centra el mapa. Lo que no esté puesto, el mapa lo deja como en su estado inicial. La página explica además que es una demostración, que sin iniciar sesión se ven el mapa y los bienes y que el acceso con una cuenta de demostración se da a quien lo pida, con un enlace de contacto. Termina en un pie con la línea de créditos de los municipios. Se completan los metadatos estáticos de la página (descripción, Open Graph e icono) y se retira de ella la preconexión al servidor de teselas, para que la página de inicio no abra ninguna conexión con terceros. Las fotos del collage van dentro del repositorio y las sirve la propia aplicación. Es una funcionalidad vertical que va de la pantalla al navegador, sin cambios en el backend ni en el contrato de la API.
 
 **Privacidad:** lo que el visitante escribe en «Dónde» solo viaja a la API de RentRadar (026, RF-13), y lo escrito en «¿Qué buscas?», solo desde el mapa y a esa misma API. Lo puesto en el formulario pasa al mapa sin ir en la dirección (D-3), no se guarda nada en el navegador y la página de inicio no se conecta con ningún tercero (D-4), tampoco para las fotos.
 
 ### Hechos de partida (leídos del repositorio el 07-12-2026; las medidas de la pantalla actual, tomadas en el navegador el mismo día)
 - **Rutas.** Antes de pintar, `/` y `/map/` se sustituyen por `/map` en el historial, sin añadir entrada.
-  - Existen `/map`, `/login` y `/register`. `/login/` y `/register/` se normalizan a su forma sin barra final. Cualquier otra dirección, incluida `/index.html`, muestra la página no encontrada.
+  - Existen `/map`, `/login` y `/register`. `/login/` y `/register/` se normalizan a su forma sin barra final. Cualquier otra dirección, incluida `/index.html`, muestra la página no encontrada, y también `/legal` y `/privacy`, que esta spec no crea.
   - El logo de la barra superior lleva a `/map`, igual que el enlace «Ir al mapa» de la página no encontrada.
   - Entrar o registrarse con éxito, o abrir la entrada o el registro con la sesión ya iniciada, lleva a `/map` sustituyendo la entrada del historial. Salir no cambia de página.
-  - No existen página de inicio, aviso legal ni privacidad.
+  - No existen página de inicio, aviso legal ni privacidad (estos dos, hasta la 027).
   - La raíz llega siempre como `/`: no hay una variante «sin barra final».
 - **Marco de las páginas.** La barra superior (009) y una zona de contenido de alto fijo envuelven todas las rutas. Cada página que necesite desplazarse en vertical lo hace dentro de esa zona. Al cambiar de página, el foco pasa a la zona.
 - **Buscador de la 026.** Tiene tres piezas:
@@ -43,17 +43,17 @@ Esta spec añade una página de inicio pequeña, con un formulario de búsqueda 
 - **Dominio e imagen.** El dominio está comprado y aún sin desplegar, y no hay imagen de portada.
 
 ## Usuarios
-- **Visitante** (anónimo): ve la página de inicio, busca qué y dónde o va al mapa, y lee la explicación, el aviso legal y la privacidad.
-- **Usuario con sesión**: ve la misma página de inicio y las mismas páginas legales; solo cambia la barra superior (009). No hay propietario ni recurso ajeno.
+- **Visitante** (anónimo): ve la página de inicio, busca qué y dónde o va al mapa, y lee la explicación.
+- **Usuario con sesión**: ve la misma página de inicio; solo cambia la barra superior (009). No hay propietario ni recurso ajeno.
 - **Usuario con teclado o lector de pantalla**: recorre la página, el buscador y el pie sin ratón.
 - **Previsualizador de enlaces** (mensajería, redes, buscadores): lee solo la página estática, sin ejecutar código.
-- **Responsable**: aporta el texto del aviso legal y de la privacidad y el enlace de contacto para pedir una cuenta de demostración, y aprueba los textos de la página y las fotos. No es un rol de la aplicación.
+- **Responsable**: aporta el enlace de contacto para pedir una cuenta de demostración, y aprueba los textos de la página y las fotos. No es un rol de la aplicación.
 
 ## Historias de usuario
 - HU-1. Como visitante, quiero que la primera pantalla me pregunte qué busco y dónde, y me lleve al mapa con eso puesto, para no empezar arrastrando el mapa a ciegas.
 - HU-2. Como visitante, quiero saber que es una demostración, qué puedo ver sin sesión y cómo pedir una cuenta de demostración, para no esperar alquileres reales.
 - HU-3. Como persona que recibe un enlace, quiero ver un título y una descripción al previsualizarlo, para saber de qué trata antes de abrirlo.
-- HU-4. Como visitante, quiero encontrar el aviso legal, la privacidad y los créditos de los datos y de las fotos, para saber quién está detrás y de dónde salen los datos y las fotos.
+- HU-4. Como visitante, quiero encontrar los créditos de los datos, para saber de dónde salen los municipios.
 - HU-5. Como visitante que vuelve atrás o recarga, quiero que el mapa no me lleve otra vez a una búsqueda que ya dejé, para que el historial se comporte como espero.
 - HU-6. Como visitante, quiero ver fotos de lo que se puede alquilar en la primera pantalla, para entender de un vistazo qué es RentRadar.
 
@@ -65,11 +65,8 @@ Esta spec añade una página de inicio pequeña, con un formulario de búsqueda 
 - **Llegada con búsqueda**: la visita a `/map` que empieza al pulsar «Buscar» con algo puesto en la página de inicio y acaba al salir de `/map`. Sin nada puesto no hay llegada con búsqueda: el mapa se muestra como al abrir `/map`.
 - **Aplicar el lugar**: poner su nombre en el campo «Dónde» del mapa y centrar el mapa en él con la regla de la 026 (RF-8).
 - **Mapa cargado**: el mapa existe y su estilo se ha cargado (006, RF-13; 026).
-- **Páginas legales**: «Aviso legal» (`/legal`) y «Privacidad» (`/privacy`).
-- **Pie**: la zona final de la página de inicio y de las páginas legales, con los enlaces legales y la línea de créditos.
+- **Pie**: la zona final de la página de inicio, con la línea de créditos.
 - **Collage**: el conjunto de fotos que hace de fondo del formulario en la página de inicio (RF-12).
-- **Anotación de las fotos**: el fichero junto a las fotos con el autor, la dirección de su página y la licencia de cada una (RF-12).
-- **Créditos de las fotos**: la sección de `/legal` que cita a los autores de las fotos del collage, generada de la anotación de las fotos (RF-10, D-22).
 - **Enlace de contacto**: el enlace con el que el visitante pide una cuenta de demostración. Lo fija el responsable; hasta entonces, en la spec figura como `[ENLACE DE CONTACTO: lo fija el responsable]` y no se inventa (D-2).
 - **Anchos de verificación**: 375 × 667 y 1280 × 800, más 667 × 375, el caso apretado en altura de la 020 y la 026. La página de inicio no cambia de disposición a 900 px; si el plan la cambia, se añaden 899 y 900 px.
 
@@ -81,17 +78,17 @@ Esta spec tiene 12 RF (D-21).
   - `/` muestra la página de inicio, sin redirigir (D-1);
   - `/map` muestra el mapa;
   - `/map/` se sustituye por `/map`, como hoy;
-  - `/legal` y `/privacy` muestran las páginas legales, y `/legal/` y `/privacy/` se sustituyen por su forma sin barra final, sin añadir entrada al historial;
   - `/login`, `/register` y sus formas con barra final no cambian, y entrar o registrarse con éxito sigue llevando a `/map`;
-  - cualquier otra dirección muestra la página no encontrada, también `/index.html`, `/home`, `/legal/x` y `/LEGAL`.
+  - cualquier otra dirección muestra la página no encontrada, también `/index.html`, `/home`, `/legal` y `/privacy` (D-7).
 
   El logo de la barra superior lleva a `/`. El enlace «Ir al mapa» de la página no encontrada no cambia.
   - Criterio:
     - abrir `/` muestra la página de inicio y la dirección sigue siendo `/`;
-    - abrir `/map/`, `/legal/` o `/privacy/` deja la forma sin barra final y Atrás no vuelve a la forma con barra;
+    - abrir `/map/` deja la forma sin barra final y Atrás no vuelve a la forma con barra;
+    - abrir `/legal` o `/privacy` muestra la página no encontrada;
     - el logo lleva a `/` sin recargar la página;
     - entrar con éxito lleva a `/map`.
-  - Prueba: vitest de la resolución de rutas (cada ruta nueva, sus formas con barra final y las variantes que dan 404) y de la normalización; verificación en navegador.
+  - Prueba: vitest de la resolución de rutas (`/`, la forma con barra final de `/map` y las variantes que dan 404, entre ellas `/legal` y `/privacy`) y de la normalización; verificación en navegador.
 
 ### Página de inicio y buscador
 - RF-2: EL SISTEMA muestra en la página de inicio un único formulario de búsqueda, sobre un fondo sólido (RF-12), con:
@@ -201,29 +198,17 @@ Esta spec tiene 12 RF (D-21).
     - el mapa sigue cargando sus teselas al mostrarse.
   - Prueba: vitest que lee la página estática; se actualiza el test que hoy exige la preconexión y los metadatos actuales, para que ahora la prohíba. Verificación con una petición real a la página y con el mapa en el navegador.
 
-### Pie y páginas legales
-- RF-10: EL SISTEMA muestra un pie al final de la página de inicio y de las páginas legales (D-8) con un enlace «Aviso legal» a `/legal`, un enlace «Privacidad» a `/privacy` y la línea de créditos «Obra derivada de NGMEP CC-BY 4.0 ign.es», como texto; y muestra en `/legal` y en `/privacy` el texto que aporte el responsable para cada página (D-7).
+### Pie
+- RF-10: EL SISTEMA muestra un pie al final de la página de inicio (D-8) con la línea de créditos «Obra derivada de NGMEP CC-BY 4.0 ign.es», como texto, sin enlaces.
   - El pie no se muestra en el mapa, en la entrada, en el registro ni en la página no encontrada.
-  - Cada página legal tiene un título de nivel 1 («Aviso legal» o «Privacidad»), el texto, un enlace «Volver al inicio» a `/` y el pie. El texto se muestra como texto, sin interpretar marcado.
-  - `/legal` muestra además, después del texto del responsable y antes de «Volver al inicio», una sección de nivel 2 «Créditos de las fotos» (D-22), generada de la anotación de las fotos (RF-12) y no escrita a mano:
-    - una entrada por cada entrada de la anotación, en su orden, con el autor, un enlace a la página anotada de la foto y la licencia;
-    - un texto de presentación que dice que se citan por cortesía y no dice que la licencia lo exija;
-    - los datos de la anotación se muestran como texto, sin interpretar marcado.
-  - `/privacy`, el pie y la página de inicio no llevan esa sección ni ninguna cita de las fotos.
-  - No se publica ningún texto inventado ni de relleno en el texto del responsable.
+  - `/legal` y `/privacy` no existen en esta spec: dan la página no encontrada (RF-1, D-7). El aviso legal, la privacidad y los créditos de las fotos pasan a la 027.
   - Criterio:
-    - a los tres anchos, los tres elementos del pie se ven al final de la página sin cortarse;
-    - los enlaces miden al menos 44 px de alto, se alcanzan con Tab y navegan sin recargar la página;
-    - el pie es la región de información de la página para los lectores de pantalla;
+    - a los tres anchos, el pie se ve al final de la página sin cortarse;
+    - el pie es la región de información de la página para los lectores de pantalla y está fuera de la región principal;
     - la línea de créditos es la cita literal, sin «Continua»;
-    - las dos páginas legales muestran el texto aportado, literal, y ningún enlace del pie lleva a la página no encontrada;
-    - la página legal se desplaza en vertical dentro de la zona de contenido y la barra superior queda fija;
-    - `/legal` tiene la sección «Créditos de las fotos» con tantas entradas como la anotación de las fotos (8 hoy), y cada una muestra su autor, su licencia y un enlace cuyo destino es la página anotada;
-    - esos enlaces miden al menos 44 px de alto, se alcanzan con Tab, llevan `rel="noreferrer"` y no se precargan;
-    - el texto de presentación dice «por cortesía» y no contiene «obligatori», «obliga» ni «exig»;
-    - `/privacy`, el pie y la página de inicio no tienen la sección;
-    - un autor con marcado (por ejemplo `<b>`) se muestra como texto.
-  - Prueba: vitest del marcado del pie y de las dos páginas (enlaces, destinos, texto literal de la cita) y de la sección de créditos: cada entrada de la anotación, leída del propio fichero y no de una copia, aparece en la sección con su autor, su licencia y su destino; no hay entradas de más; `/privacy` no la tiene; una entrada con marcado se escapa; verificación en navegador.
+    - el pie no contiene enlaces ni elementos enfocables;
+    - el pie no aparece en el mapa, en la entrada, en el registro ni en la página no encontrada.
+  - Prueba: vitest del marcado del pie (texto literal de la cita, sin enlaces, fuera de la región principal); verificación en navegador.
 
 ### Botón «Buscar»
 - RF-11: CUANDO el visitante pulsa «Buscar» (con ratón, con tacto o con Intro, D-16), EL SISTEMA lleva al mapa con lo que esté puesto: el texto de «¿Qué buscas?», la categoría activa y el lugar elegido.
@@ -266,21 +251,20 @@ Esta spec tiene 12 RF (D-21).
 - **Privacidad y terceros (D-4).**
   - Lo escrito en «Dónde» solo va a la API de RentRadar (026, RF-13). Lo escrito en «¿Qué buscas?» solo va a esa misma API, y solo desde el mapa.
   - El texto, la categoría y el lugar elegido no viajan en la dirección (D-3), así que no quedan en el historial como dirección ni en los registros del servidor.
-  - La página de inicio y las legales no guardan nada en el navegador: el almacenamiento local, el de sesión y las cookies no cambian.
-  - Esas páginas no abren ninguna conexión con terceros ni piden recursos a terceros (fuentes, imágenes, analítica, servidor de teselas). Las fotos del collage se sirven desde el origen de la aplicación. El navegador contacta con el servidor de teselas solo cuando se muestra el mapa, y «Privacidad» lo dice (D-7).
+  - La página de inicio no guarda nada en el navegador: el almacenamiento local, el de sesión y las cookies no cambian.
+  - La página de inicio no abre ninguna conexión con terceros ni pide recursos a terceros (fuentes, imágenes, analítica, servidor de teselas). Las fotos del collage se sirven desde el origen de la aplicación. El navegador contacta con el servidor de teselas solo cuando se muestra el mapa.
   - El enlace de contacto lleva a un servicio externo solo cuando el visitante lo pulsa: no se precarga y no envía la dirección de origen.
-- Los enlaces de los créditos de las fotos llevan a Unsplash o a Pexels solo cuando el visitante los pulsa: no se precargan y no envían la dirección de origen.
   - La página de inicio no pide bienes ni teselas.
-  - Criterio: con la caché vacía, la pestaña de red de la página de inicio, cargada y tras una búsqueda, y la de las páginas legales solo contienen el origen de la aplicación; el HTML servido no contiene ninguna preconexión ni enlace a un tercero.
+  - Criterio: con la caché vacía, la pestaña de red de la página de inicio, cargada y tras una búsqueda, solo contiene el origen de la aplicación; el HTML servido no contiene ninguna preconexión ni enlace a un tercero.
 - **Accesibilidad y móvil (constitución, punto 7).**
   - Se diseña a 375 px y se amplía.
   - Los controles miden 44 px como mínimo, todo se usa con el teclado, el foco es visible con el anillo de la 016 y los nombres accesibles están en castellano.
-  - Cada página tiene un solo título de nivel 1 y sus secciones de nivel 2. Hay una región principal, en la página de inicio una sola región de búsqueda y, en las páginas con pie, una región de información.
-  - Un recorrido con Tab va de la barra superior al campo de texto, a las categorías, al buscador de municipios, a «Buscar», al enlace «Ver el mapa», al enlace de contacto y al pie, sin trampas.
+  - Cada página tiene un solo título de nivel 1 y sus secciones de nivel 2. Hay una región principal, en la página de inicio una sola región de búsqueda y, en la página con pie, una región de información.
+  - Un recorrido con Tab va de la barra superior al campo de texto, a las categorías, al buscador de municipios, a «Buscar», al enlace «Ver el mapa», y al enlace de contacto, sin trampas; el pie no tiene nada enfocable.
   - No hay desbordamiento horizontal a los anchos de verificación, y la consola no tiene errores.
 - **Colores.** Se reutilizan los colores y las superficies de la 016, y nada se pone sobre el mapa. Ningún texto va directamente sobre una foto: el formulario, la explicación y el pie van sobre superficies sólidas de la 016, así que el contraste no se mide. Si el plan trae un color nuevo (por ejemplo, un velo sobre las fotos), se mide (4,5:1 en texto y 3:1 en elementos gráficos).
 - **Movimiento.** No hay animaciones propias. El centrado de la llegada con búsqueda es inmediato (RF-5).
-- **Idioma (constitución, punto 8).** Textos y nombres accesibles en castellano; rutas (`/legal`, `/privacy`), identificadores y ficheros en inglés.
+- **Idioma (constitución, punto 8).** Textos y nombres accesibles en castellano; rutas, identificadores y ficheros en inglés.
 - **Dependencias e imágenes.** Ninguna dependencia nueva (constitución, punto 1) ni variables de construcción nuevas. Se permiten imágenes nuevas, las fotos del collage (RF-12); sigue sin haber icono PNG (D-10).
 
 ## Casos límite
@@ -304,31 +288,23 @@ Esta spec tiene 12 RF (D-21).
 - Intro en «Dónde» con la lista abierta o con una petición pendiente: elige y no navega (RF-11, D-16).
 - Desplazar la página de inicio con la lista abierta: la lista sigue pegada al campo (RF-3).
 - El teclado virtual reduce la altura en la página de inicio: la lista se acorta y se desplaza (RF-3). No se mide con un teclado real.
-- Fallo de salida (009) en la página de inicio o en las legales: el aviso aparece como en la entrada y el registro.
+- Fallo de salida (009) en la página de inicio: el aviso aparece como en la entrada y el registro.
 - Abrir «Ver el mapa» con un modificador (otra pestaña): el mapa en la vista inicial.
-- `/index.html`, `/home`, `/legal/x` y `/LEGAL`: página no encontrada (RF-1).
+- `/index.html`, `/home`, `/legal` y `/privacy`: página no encontrada (RF-1).
 - Una foto del collage no carga: la zona queda con el fondo sólido, sin hueco roto, y el formulario sigue funcionando (RF-12).
-- Se añade, se quita o se cambia una foto en la anotación: la sección de créditos de `/legal` la sigue sin tocar ningún texto (RF-10).
-- Una entrada de la anotación incompleta o con una página que no sea de Unsplash o de Pexels: no llega a la sección, porque el test de las fotos (RF-12) la rechaza antes.
-- Una foto retirada de su página de origen: el enlace del crédito se queda como está; no se comprueba en tiempo de ejecución.
-- Un autor con caracteres especiales o marcado: se muestra como texto (RF-10).
-- Abrir un enlace de crédito con un modificador (otra pestaña): lleva a la página de la foto, sin recargar la aplicación.
-- `/privacy`: sin créditos de las fotos (RF-10).
 - Visita sin JavaScript: la aplicación no funciona, como hoy; los metadatos sí se leen (RF-9).
 
 ## Fuera de alcance
 - Dirección y imagen de Open Graph e icono PNG: se dejan para la 011, con dominio y portada.
 - Metadatos distintos por ruta o prerrenderizado: la página estática es única.
 - Textos legales definitivos, borrado de cuenta y revisión legal (014).
+- Aviso legal, Privacidad y Créditos de las fotos (D-22, con su borrador de texto) pasan a la 027, con sus rutas `/legal` y `/privacy`, sus enlaces desde el pie y la nota de «Privacidad» sobre el servidor de teselas y el enlace de contacto (D-7).
+- Enlaces en el pie.
 - Credenciales de demostración en la página, en el frontend o en variables de construcción, también en la 011: el acceso se da a quien lo pida.
 - La cuenta de demostración, su reinicio, los límites de subida y el cierre del registro (011).
 - Enlaces compartibles a una búsqueda (dirección con el lugar, el texto o la categoría).
 - Cambiar los destinos de la entrada, del registro y de la página no encontrada, que siguen llevando a `/map`.
 - Pie en el mapa, en la entrada, en el registro y en la página no encontrada.
-- Los créditos de las fotos en el pie, en `/privacy`, en la página de inicio, sobre las fotos o en una página propia.
-- Mostrar en los créditos la foto, su categoría o su fichero, o texto sobre lo que exige cada licencia.
-- Los créditos de otros recursos (tipografías, iconos, imágenes de categoría): sus licencias siguen pendientes (014).
-- Comprobar en tiempo de ejecución que las páginas de las fotos siguen existiendo.
 - Recordar la última búsqueda y la geolocalización del visitante.
 - Cambios del buscador de municipios, del campo de texto y de las categorías más allá de separarlos de su sitio actual y de la colocación de la lista (RF-2, RF-3).
 - Cambios en el backend o en el contrato.
@@ -343,19 +319,16 @@ Esta spec tiene 12 RF (D-21).
 - La 011 decide la cuenta de demostración, su reinicio y los límites de subida.
 - Hasta la 011, la barra superior ofrece «Registrarse» mientras la página de inicio dice que la cuenta de demostración se da a quien la pida: el texto vale en los dos casos, pero la barra y la explicación no se ajustan entre sí.
 - El enlace de contacto no existe hasta que lo fije el responsable; la tarea que pinta la explicación no empieza sin él.
-- El código del mapa se descarga también en la página de inicio y en las legales.
+- El código del mapa se descarga también en la página de inicio.
 - Al recargar el mapa se pierde la búsqueda y no hay enlaces a una búsqueda (D-3).
 - La página no se mide con el texto ampliado al 200 %, y el teclado virtual no se mide con un teclado real.
 - Cada vez que cambie lo que se ve sin sesión, el texto de la explicación se mantiene a mano.
 - El registro con aprobación del responsable será una spec propia (027) antes del despliegue; la 024 no habla del registro.
 - Las fotos son de terceros, con la licencia de Unsplash o de Pexels; si una licencia cambiara o una foto se retirara, se sustituye.
-- Los créditos de las fotos se dan por cortesía: esta spec no revisa jurídicamente las licencias de Unsplash y de Pexels (revisión legal, 014). Si una licencia exigiera la cita, bastaría esta sección solo tras esa revisión.
-- «Privacidad» no está obligada a mencionar los enlaces de los créditos (llevan a un servicio externo solo al pulsarlos, como el de contacto); lo decide el responsable al aportar el texto.
-- La sección de créditos crece con la anotación sin límite propio; con 8 fotos cabe en la página.
 - Con la API de municipios caída, un texto sin elegir impide «Buscar» hasta que se borre el campo (D-14).
 - Atrás y recargar vacían el formulario (D-15).
 - La página de inicio pesa más por las fotos (objetivo de 600 KiB, RF-12); no se mide en una red lenta.
-- El enlace de contacto lleva a un servicio externo, solo al pulsarlo; «Privacidad» lo dice (D-7).
+- El enlace de contacto lleva a un servicio externo, solo al pulsarlo; hasta la 027 no hay página de privacidad que lo diga (D-7).
 - La página de inicio no ofrece «Quitar filtros»: el texto se borra con «Borrar texto» y la categoría se quita pulsándola otra vez.
 - Sacar el campo de texto y las categorías de la barra del mapa puede alterar su aspecto: se mide de nuevo (RF-2).
 
@@ -370,8 +343,8 @@ Cerradas por el responsable el 07-12-2026. El responsable aprobó la spec entera
 | D-4 | Preconexión al servidor de teselas | Se quita de la página estática. La página de inicio, con la caché vacía, no abre ninguna conexión con terceros (pestaña de red y HTML servido). Coste: el primer mapa puede tardar algo más | RF-9 y RNF «Privacidad» |
 | D-5 | Registro abierto o cerrado | La página de inicio no habla del registro | RF-8 |
 | D-6 | Dirección e imagen de Open Graph | No se declaran hasta la 011 | RF-9 |
-| D-7 | Aviso legal y privacidad | Rutas `/legal` y `/privacy`. El responsable aporta el texto antes de la tarea que las pinta, que es la última del plan; si no está al llegar a ella, se para y no se pone relleno. «Privacidad» dice, al menos, que lo buscado va solo a la API propia, que el servidor de teselas se contacta al abrir el mapa y que el enlace de contacto lleva a un servicio externo | RF-10 |
-| D-8 | Dónde va el pie | Solo en la página de inicio y en las legales | RF-10 |
+| D-7 | Aviso legal y privacidad | Superada por D-23: no se crean en esta spec; `/legal` y `/privacy` dan la página no encontrada hasta la 027. Decisión original, que la 027 recoge: rutas `/legal` y `/privacy` con el texto que aporta el responsable, sin relleno; «Privacidad» dice, al menos, que lo buscado va solo a la API propia, que el servidor de teselas se contacta al abrir el mapa y que el enlace de contacto lleva a un servicio externo | RF-1, RF-10 |
+| D-8 | Dónde va el pie | Solo en la página de inicio (D-23; antes, también en las legales) | RF-10 |
 | D-9 | Textos de la página | Borrador de abajo, pendiente de aprobar con la maqueta | RF-8, RF-9 |
 | D-10 | Icono táctil PNG | Solo el SVG; el PNG, con la 011 | RF-9 |
 | D-11 | RF-5 estricto | Se mantiene: ninguna respuesta de la vista inicial, ni la de una petición sin los filtros de la llegada, puede pisar el lugar elegido. El plan incluye un test del arranque de la página del mapa (estado y peticiones), demostrado con una mutación | RF-5 |
@@ -391,7 +364,8 @@ Aprobadas con la maqueta. Cada una lleva su recomendación; el resto de lo acept
 | D-19 | «Ver el mapa» junto a «Buscar» | Se mantiene: es el único camino que se abre en otra pestaña, y «Buscar» sin nada puesto hace lo mismo. Alternativa: quitarlo. Coste: dos caminos al mismo sitio | RF-2 |
 | D-20 | Fotos del fondo | 8, dentro del repositorio, en WebP y servidas por la aplicación, con autor, dirección y licencia anotados junto a ellas; objetivo de 600 KiB en total, que se mide en la validación y, si se supera, se recomprimen las fotos (no es condición de parada); ningún texto sobre una foto y el formulario sobre fondo sólido. Alternativa: servirlas desde Unsplash o Pexels (una conexión con un tercero que rompe D-4). Coste: peso en el repositorio y en la página | RF-12 |
 | D-21 | Número de RF | 12 RF, dentro del tope de 15; D-12 (10 RF) queda superada por este alcance. Alternativa: partir en dos specs, que no hace falta mientras el total no pase de 15 | Todos |
-| D-22 | Dónde van los créditos de las fotos y qué dicen | En `/legal`, en una sección «Créditos de las fotos» generada de la anotación de las fotos, y no en el pie; se citan por cortesía y el texto no dice que sea obligatorio. Ordenado por el responsable. Alternativas descartadas: una línea en el pie (mezcla la cita obligatoria de los municipios con otra de cortesía y crece con cada foto); la página de inicio (ningún texto sobre las fotos y la página ya es larga); un texto escrito a mano (se desfasa de la anotación). Coste: los créditos solo se ven tras entrar en `/legal`; el RF-10 pasa a cubrir también esta sección, sin RF nuevo | RF-10 |
+| D-22 | Dónde van los créditos de las fotos y qué dicen | Trasladada a la 027 (D-23). Decisión original: en `/legal`, en una sección «Créditos de las fotos» generada de la anotación de las fotos, y no en el pie; se citan por cortesía y el texto no dice que sea obligatorio. Ordenado por el responsable. Alternativas descartadas: una línea en el pie (mezcla la cita obligatoria de los municipios con otra de cortesía y crece con cada foto); la página de inicio (ningún texto sobre las fotos y la página ya es larga); un texto escrito a mano (se desfasa de la anotación). Coste: los créditos solo se ven tras entrar en `/legal`; el RF-10 pasa a cubrir también esta sección, sin RF nuevo | 027 |
+| D-23 | Aviso legal, privacidad y créditos de las fotos | El responsable los saca de esta spec y los pasa a la 027 (registro con aprobación): `/legal`, `/privacy`, la sección «Créditos de las fotos» (D-22, con su borrador de texto) y su componente. En la 024 el pie solo lleva la línea de créditos de los municipios y no tiene enlaces; `/legal` y `/privacy` dan la página no encontrada. La anotación de las fotos se queda como está. Coste: hasta la 027 no hay aviso legal ni privacidad, ni nota de que el enlace de contacto y el servidor de teselas son terceros | RF-1, RF-10 |
 
 ### Textos de la página (D-9)
 Borrador para aprobar con la maqueta. El responsable los aprueba o los edita antes de la tarea que los pinta.
@@ -403,7 +377,7 @@ Borrador para aprobar con la maqueta. El responsable los aprueba o los edita ant
 - Segundo párrafo: «Sin iniciar sesión puedes ver el mapa y los bienes de ejemplo: busca un municipio y mira los de esa zona. Cada bien aparece en una zona aproximada, no en su dirección exacta.»
 - Tercer párrafo: «¿Quieres entrar con una cuenta de demostración?»
 - Enlace: «Pídela por LinkedIn» → `[ENLACE DE CONTACTO: lo fija el responsable]`.
-- Créditos de las fotos (RF-10, D-22), borrador por aprobar con la tarea que lo pinta:
+- Créditos de las fotos (D-22), borrador que pasa a la 027 (D-23):
   - título de nivel 2: «Créditos de las fotos»;
   - presentación: «Las fotos del fondo de la página de inicio son de estas personas. Se citan por cortesía.»;
   - cada entrada: el autor como enlace a la página de la foto, seguido de la licencia entre paréntesis.
@@ -412,7 +386,7 @@ Borrador para aprobar con la maqueta. El responsable los aprueba o los edita ant
 ## Dudas abiertas
 - [NECESITA ACLARACIÓN] Fotos sustitutas del collage (RF-12): autor, página, licencia y categoría de cada una, aprobadas antes de la tarea que las incorpora.
 
-La maqueta y los textos de D-9 están aprobados. El responsable aporta aún el destino del enlace de contacto (antes de la tarea que pinta la explicación) y el texto de las páginas legales (antes de la última tarea del plan).
+La maqueta y los textos de D-9 están aprobados. El destino del enlace de contacto está fijado. El texto del aviso legal y de la privacidad ya no lo aporta el responsable en esta spec: pasa a la 027 (D-23).
 
 ## Criterios de finalización
 - Los tests de vitest, `npm run build` y `npx eslint` de los ficheros tocados, en verde.
@@ -426,7 +400,7 @@ La maqueta y los textos de D-9 están aprobados. El responsable aporta aún el d
   - el mapa queda centrado en el municipio, con el texto y la categoría puestos, con una sola petición de bienes que lleva ese texto y esa categoría, y la dirección `/map`;
   - recargar y Atrás o Adelante no vuelven a aplicar la búsqueda;
   - la página estática servida trae los metadatos de RF-9 y ninguna preconexión.
-- Los textos de D-9 están aprobados y el enlace de contacto fijado antes de la tarea que los pinta; el texto de las páginas legales, aportado antes de la última tarea del plan.
+- Los textos de D-9 están aprobados y el enlace de contacto fijado antes de la tarea que los pinta.
 - Las fotos están aprobadas antes de la tarea que las incorpora; el fichero de anotaciones trae autor, dirección y licencia de cada una, y el peso total servido se mide y se registra en la validación (objetivo de RF-12, D-20).
 - `git diff` de la rama sin cambios en `backend/`, en `backend/openapi.json`, en los tipos generados ni en `package.json` y su fichero de bloqueo; los únicos ficheros binarios nuevos son las fotos del collage.
 - Pruebas de mecanismo: solo en RF-5 (ninguna respuesta que no sea la de la llegada pisa la búsqueda). Ningún RF guarda ni envía datos personales: el lugar es un municipio público que no sale del navegador, el texto es el mismo que el mapa ya envía a la API de RentRadar y no hay credenciales en el frontend.

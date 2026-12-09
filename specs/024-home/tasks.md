@@ -99,18 +99,15 @@ Cada tarea termina con `npx vitest run`, `npm run build` y `npx eslint` de los f
     - el enlace mide 44 px y se alcanza con Tab;
     - el correo de demostración no aparece en el código servido ni en el repositorio del frontend.
 
-- [ ] **T10. Aviso legal, privacidad, créditos de las fotos y pie.** RF-1, RF-10
-  - Parada: si faltan los textos de «Aviso legal» o de «Privacidad», o si «Privacidad» no dice que lo buscado solo va a la API propia, que el servidor de teselas se contacta al abrir el mapa y que el enlace de contacto lleva a un servicio externo, la tarea no empieza. No se pone relleno. Tampoco empieza sin la presentación de los créditos de las fotos aprobada por el responsable (borrador en D-9).
-  - Commit: `feat(legal): add the legal pages, photo credits and footer`
+- [ ] **T10. Pie de la página de inicio.** RF-1, RF-10
+  - Commit: `feat(home): add the footer with the municipality credit`
   - Hecho cuando:
-    - `/legal` y `/privacy` resuelven, y `/legal/` y `/privacy/` se sustituyen sin entrada nueva en el historial; `route.test.ts` cubre las variantes 404;
-    - `AppLink` sustituye las tres copias de la navegación sin recarga;
-    - `SiteFooter` está en la página de inicio y en las legales, fuera de `main`;
-    - `PhotoCredits` pinta en `/legal`, desde `credits.json`, la sección «Créditos de las fotos» con una entrada por foto (autor como enlace a su página y licencia) y la presentación aprobada, que dice «por cortesía»; `/privacy`, el pie y la página de inicio no la tienen;
-    - `LegalPage.test.ts` cubre enlaces, destinos, la cita literal, el texto aportado escapado, «Volver al inicio» y los créditos (cada entrada del fichero aparece, ninguna de más, `privacy` sin ellos, autor con marcado escapado, sin lenguaje de obligación); las mutaciones 11, 12, 14, 15 y 16 lo ponen en rojo;
-    - en el navegador, a los tres anchos:
-      - el pie se ve entero;
-      - los enlaces, también los 8 de los créditos, miden 44 px, se alcanzan con Tab y no recargan la aplicación (los de crédito salen a Unsplash o Pexels solo al pulsarlos);
-      - la red de `/legal`, con la caché vacía, solo contiene el propio origen;
-      - la página legal se desplaza con la barra fija, también con Av Pág tras navegar;
+    - `SiteFooter` pinta la cita «Obra derivada de NGMEP CC-BY 4.0 ign.es» como texto, sin enlaces, y la página de inicio lo pone después de `main`, fuera de él;
+    - `HomePage.test.ts` cubre la cita literal sin «Continua», la ausencia de enlaces y que el `footer` queda fuera de `main`;
+    - `route.test.ts` cubre `/legal`, `/privacy`, `/legal/`, `/privacy/` y `/LEGAL` como página no encontrada; la mutación 17 lo pone en rojo;
+    - en el navegador, a 375 × 667 y 1280 × 800:
+      - el pie se ve entero al final de la página;
+      - es la región de información, fuera de la región principal, y no tiene nada enfocable;
+      - `/legal` y `/privacy` muestran la página no encontrada;
       - el pie no aparece en el mapa, la entrada, el registro ni la página no encontrada.
+  - Trasladado a la 027 (D-23): `/legal`, `/privacy`, sus textos, los enlaces del pie, `AppLink`, «Créditos de las fotos» y las mutaciones 11, 12, 14, 15 y 16.

@@ -5,7 +5,7 @@ Spec: specs/024-home/spec.md (aprobada)
 Solo frontend. Sin dependencias nuevas, sin cambios en `backend/`, `backend/openapi.json`, `frontend/src/api/schema.gen.ts` ni `package.json` y su fichero de bloqueo. Los únicos binarios nuevos son las 8 fotos del collage.
 
 El plan se apoya en siete ideas:
-- **Rutas.** `/` deja de redirigir y muestra la página de inicio; `/map/` sigue sustituyéndose por `/map`. El logo lleva a `/`. `/legal` y `/privacy` llegan con sus páginas en la última tarea.
+- **Rutas.** `/` deja de redirigir y muestra la página de inicio; `/map/` sigue sustituyéndose por `/map`. El logo lleva a `/`. `/legal` y `/privacy` no existen en esta spec (pasan a la 027, D-23) y dan la página no encontrada.
 - **Una sola copia de cada pieza.** El campo «Buscar por título» y los chips de categoría pasan a componentes compartidos que usan la barra del mapa y la página de inicio. El buscador de municipios es el mismo `PlaceField` con el mismo controlador de la 026. Solo se le añade una colocación de la lista bajo el campo, sin mapa.
 - **Elegir sin mapa sin tocar la máquina.** La página de inicio crea el controlador de la 026 con un puente propio: el mapa «siempre está listo» y «centrar» solo guarda el lugar elegido. Así no existe la fase «mapUnavailable» en la página de inicio, y los casos de la 026 no cambian.
 - **Entrega de un solo uso en memoria.** Un almacén creado en `main.tsx` e inyectado en `AppShell` (como el navegador) guarda lo puesto entre «Buscar» y el montaje del mapa. El mapa lo lee sin borrarlo al pintarse y lo da por usado en un efecto que no hace nada si se repite. Así aguanta StrictMode, recargar lo vacía y Atrás o Adelante no lo encuentran.
@@ -17,7 +17,7 @@ El plan se apoya en siete ideas:
 | Sitio | Hoy | Con esta spec |
 |---|---|---|
 | `app/route.ts` | `/` y `/map/` → `redirectToMap` | `/` → `home`; `/map/` → `redirectToMap` |
-| `main.tsx` | `replaceState` a `/map` para `redirectToMap` | Solo para `/map/`; en T10, también `/legal/` y `/privacy/` |
+| `main.tsx` | `replaceState` a `/map` para `redirectToMap` | Solo para `/map/` (sin cambios) |
 | `app/TopBar.tsx` | Logo a `/map` | Logo a `/` |
 | `app/AppShell.tsx` (`leaveToMap`) | Entrar, registrarse o abrirlas con sesión → `replace("/map")` | Sin cambios |
 | `app/NotFoundPage.tsx` | «Ir al mapa» a `/map` | Sin cambios |
@@ -30,15 +30,14 @@ El plan se apoya en siete ideas:
 |---|---|---|---|
 | `frontend/index.html` | Modifica | Descripción, `og:title`, `og:description`, `og:type`, `og:locale`, `og:site_name`; se quita la preconexión; se conservan icono, color de tema y esquema (T1) | RF-9 |
 | `frontend/src/app/indexHtml.test.ts` | Modifica | El caso de la preconexión pasa a prohibir preconexiones y cualquier `href`/`src` de terceros; casos nuevos de descripción (70–160 puntos de código) y Open Graph (T1) | RF-9 |
-| `frontend/src/app/route.ts` | Modifica | Rutas `home` (T2), `legal`, `privacy`, `redirectToLegal`, `redirectToPrivacy` (T10) | RF-1 |
-| `frontend/src/app/route.test.ts` | Modifica | `/` → `home`; rutas nuevas y sus variantes 404 (`/home`, `/legal/x`, `/LEGAL`, `/legal//`, `//legal`, `/legal.html` y lo mismo con `privacy`) | RF-1 |
-| `frontend/src/main.tsx` | Modifica | Crea la entrega (`createSearchHandoff`) y la pasa a `AppShell` (T5); redirecciones de `/legal/` y `/privacy/` (T10) | RF-1, RF-6 |
-| `frontend/src/app/AppShell.tsx` | Modifica | Página `home` (T2); entrega y `launchSearch` (T5, T7); páginas legales (T10) | RF-1, RF-5, RF-11 |
-| `frontend/src/app/TopBar.tsx` | Modifica | Logo a `/` (T2); usa `AppLink` (T10) | RF-1 |
+| `frontend/src/app/route.ts` | Modifica | Ruta `home` (T2) | RF-1 |
+| `frontend/src/app/route.test.ts` | Modifica | `/` → `home`; variantes 404 (`/home`, `/index.html` y, en T10, `/legal`, `/privacy`, `/legal/`, `/privacy/` y `/LEGAL`) | RF-1 |
+| `frontend/src/main.tsx` | Modifica | Crea la entrega (`createSearchHandoff`) y la pasa a `AppShell` (T5) | RF-1, RF-6 |
+| `frontend/src/app/AppShell.tsx` | Modifica | Página `home` (T2); entrega y `launchSearch` (T5, T7) | RF-1, RF-5, RF-11 |
+| `frontend/src/app/TopBar.tsx` | Modifica | Logo a `/` (T2) | RF-1 |
 | `frontend/src/app/TopBar.test.ts` | Modifica | La marca enlaza a `/` | RF-1 |
-| `frontend/src/app/AppLink.tsx` | Crea (T10) | Enlace que navega sin recargar salvo con modificador (tercer uso de `followLink`: barra, página de inicio y pie) | RF-1, RF-2, RF-10 |
 | `frontend/src/pages/HomePage.tsx` | Crea | Contenedor con desplazamiento; `main` con cabecera (collage y tarjeta), formulario, explicación; `footer` hermano de `main` | RF-2, RF-3, RF-4, RF-8, RF-10, RF-11, RF-12 |
-| `frontend/src/pages/HomePage.test.ts` | Crea | Marcado: un h1, h2 de las secciones, nombres accesibles, un solo `form role="search"` sin anidar, sin «Quitar filtros», «Buscar» `type="submit"` con `btn`, «Ver el mapa» a `/map`, aviso, explicación y enlace de contacto | RF-2, RF-8, RF-11 |
+| `frontend/src/pages/HomePage.test.ts` | Crea | Marcado: un h1, h2 de las secciones, nombres accesibles, un solo `form role="search"` sin anidar, sin «Quitar filtros», «Buscar» `type="submit"` con `btn`, «Ver el mapa» a `/map`, aviso, explicación y enlace de contacto; pie (T10): cita literal, sin enlaces y fuera de `main` | RF-2, RF-8, RF-10, RF-11 |
 | `frontend/src/search/TextSearchField.tsx` | Crea (T3) | Etiqueta, icono, campo `filter-text` (64, sin autocompletar ni corrector, sin `name`) y «Borrar texto»; recibe la referencia del campo | RF-2 |
 | `frontend/src/search/CategoryChips.tsx` | Crea (T3) | Los 12 chips con `aria-pressed`, marca y `scrollIntoView` al enfocar; sin el envoltorio del grupo (D-P6) | RF-2 |
 | `frontend/src/search/FilterBar.tsx` | Modifica (T3) | Usa los dos componentes; conserva `data-filter-bar`, el `form role="search"`, el `div role="group"` y `data-place-row` con sus clases. Marcado idéntico | RF-2 |
@@ -61,15 +60,12 @@ El plan se apoya en siete ideas:
 | `frontend/src/styles/home.css` | Crea (T8) | Collage: franja de 4 tiras y rejilla de 4 × 2 a 900 px, fondos `cover`, color sólido de respaldo | RF-12 |
 | `frontend/src/styles/index.css` | Modifica (T8) | `@import "./home.css";` | RF-12 |
 | `frontend/src/assets/landing/*.webp` | Crea (T8) | 8 fotos de 640 × 640 px, sin metadatos | RF-12 |
-| `frontend/src/assets/landing/credits.json` | Crea (T8) | Por foto: fichero, categoría, autor, página, licencia; en T10 también es la fuente de la sección de créditos de `/legal`, sin cambios | RF-12, RF-10 |
+| `frontend/src/assets/landing/credits.json` | Crea (T8) | Por foto: fichero, categoría, autor, página, licencia | RF-12 |
 | `frontend/src/landing/photos.test.ts` | Crea (T8) | La carpeta: 8 WebP, anotación completa, categoría válida, sin ficheros de más | RF-12 |
 | `frontend/src/testing/webp.ts` | Modifica ? (T8) | Exportar la lectura de bloques para comprobar que las fotos no traen EXIF ni XMP | RF-12 |
 | `frontend/src/landing/contact.ts` | Crea (T9) | `CONTACT_URL`, el destino que fija el responsable | RF-8 |
-| `frontend/src/app/SiteFooter.tsx` | Crea (T10) | Pie: «Aviso legal», «Privacidad» y línea de créditos | RF-10 |
-| `frontend/src/pages/LegalPage.tsx` | Crea (T10) | Página legal por clave (`legal` o `privacy`): h1, texto, «Volver al inicio» y pie; solo en `legal`, entre el texto y «Volver al inicio», `PhotoCredits` con `credits.json` importado | RF-10 |
-| `frontend/src/landing/PhotoCredits.tsx` | Crea (T10) | Sección de nivel 2 «Créditos de las fotos»: presentación y una entrada por foto (autor como enlace a su página, licencia); recibe la anotación por parámetro | RF-10 |
-| `frontend/src/pages/LegalPage.test.ts` | Crea (T10) | Marcado de las dos páginas y del pie; la sección de créditos: cada entrada del fichero aparece, sin entradas de más, ausente en `privacy`, texto escapado, «por cortesía» sin lenguaje de obligación | RF-10 |
-| `frontend/src/i18n/es.ts` | Modifica | `home` (T2, T3, T4, T7, T9), `footer` y `legal` (T10; incluye el título y la presentación de los créditos de las fotos) | RF-2, RF-8, RF-10, RF-11 |
+| `frontend/src/app/SiteFooter.tsx` | Crea (T10) | Pie: línea de créditos «Obra derivada de NGMEP CC-BY 4.0 ign.es», como texto y sin enlaces; lo pinta `HomePage`, fuera de `main` | RF-10 |
+| `frontend/src/i18n/es.ts` | Modifica | `home` (T2, T3, T4, T7, T9), `footer` (T10) | RF-2, RF-8, RF-10, RF-11 |
 | `specs/024-home/validation.md` | Crea | Evidencia de navegador y veredicto | Todos |
 | `MEMORY.md` | Modifica | Al cerrar la spec | — |
 
@@ -82,7 +78,7 @@ Ninguno.
 Sin cambios. Se usan la lista pública de bienes (006 y 008) y `GET /api/v1/public/municipalities/?q=` (012), igual que hoy. Permisos: el anónimo y el usuario con sesión ven lo mismo; no hay recurso ajeno.
 
 ## Lógica
-- **`resolveRoute(pathname)`**: añade `home` (`/`), `legal`, `privacy`, `redirectToLegal` (`/legal/`) y `redirectToPrivacy` (`/privacy/`). Comparación exacta, como hoy.
+- **`resolveRoute(pathname)`**: añade `home` (`/`). `/legal` y `/privacy` siguen sin ruta y dan `notFound` (D-23). Comparación exacta, como hoy.
 - **`createSearchHandoff()`** → `{ offer(search: unknown), peek(): { id, search } | null, consume(id) }`. `offer` sustituye lo pendiente con un id nuevo. `peek` no modifica nada. `consume(id)` borra solo si el id coincide; repetirlo no hace nada.
 - **`launchSearch({ handoff, navigator }, search)`**: si `navigator.getPath() !== "/"` no hace nada. Si no, `offer` y luego `navigate("/map")`. Una segunda pulsación ya ocurre en `/map` y no ofrece nada.
 - **`parseArrival(raw: unknown)`** → `{ text, category, place }`, pieza a pieza (D-17), sin lanzar ni registrar:
@@ -101,7 +97,6 @@ Sin cambios. Se usan la lista pública de bienes (006 y 008) y `GET /api/v1/publ
   - `usePlaceSuggestions(bridge, arrivalPlaceState(...))`;
   - `handleCenter` pasa a `centerOn(place, { instant })`, con la misma medida de la zona libre;
   - el `dispatch` que recibe `PlaceField` pasa antes por `arrivalOnPlaceEvent`.
-- **`PhotoCredits({ credits })`** (RF-10): una entrada por elemento de `credits`, en su orden, sin filtrar ni ordenar; el autor es el texto del enlace a `page` y la licencia va detrás, entre paréntesis. React escapa los datos. `LegalPage` solo la pinta con la clave `legal` y le pasa el `credits.json` importado (la anotación entra como parámetro, no se lee dentro del componente).
 - **`homePlaceBridge(remember)`** → `{ isMapReady: () => true, onCenter: remember }`.
 - **`chosenPlace(state, remembered)`** → `remembered` solo si `state.chosen`.
 - **`searchSubmission({ filters, placeState, remembered })`** → `{ kind: "go", search }` o `{ kind: "chooseFromList" }`:
@@ -163,12 +158,10 @@ Sin cambios. Se usan la lista pública de bienes (006 y 008) y `GET /api/v1/publ
 - Contenedor `h-full overflow-y-auto` con dos hermanos: `main` y `footer`. Fuera de `main`, el `footer` es la región de información.
 - Las secciones del formulario son `div` con h2, no `section` con nombre, para no crear regiones de más. Hay una sola región de búsqueda, el `form role="search"`, sin formularios anidados.
 - El collage lleva `aria-hidden="true"` y son `div` sin foco ni texto.
-- Orden de Tab: barra → campo de texto (y «Borrar texto») → chips → «Dónde» (y «Borrar lugar») → «Buscar» → «Ver el mapa» → enlace de contacto → pie.
-- Créditos de las fotos (solo `/legal`): `section` con h2 «Créditos de las fotos» (sin nombre accesible propio, para no crear otra región), un párrafo de presentación y una lista `ul` de 8 entradas. Cada enlace es `inline-flex min-h-11` con `rel="noreferrer"`; sin `preload`, sin `prefetch` y sin texto sobre las fotos.
+- Orden de Tab: barra → campo de texto (y «Borrar texto») → chips → «Dónde» (y «Borrar lugar») → «Buscar» → «Ver el mapa» → enlace de contacto; el pie no tiene nada enfocable.
 - Tamaños:
   - «Buscar»: `btn btn-primary btn-form` (48 px);
   - «Ver el mapa» y el enlace de contacto: `btn btn-secondary` (44 px);
-  - enlaces del pie y «Volver al inicio»: `inline-flex min-h-11`.
 
 **Estados.**
 - Buscador: los de la 026, tal cual.
@@ -185,7 +178,7 @@ Sin cambios. Se usan la lista pública de bienes (006 y 008) y `GET /api/v1/publ
   - pesan de 45 a 65 KiB, unos 450 KiB en total, para un objetivo de 600 (D-20);
   - el peso se mide en la red.
 
-**Textos.** Todos en `es.ts`. La descripción solo en `index.html`. Los textos legales, como secciones de texto plano (título opcional y párrafos), pintados por React sin interpretar marcado.
+**Textos.** Todos en `es.ts`. La descripción solo en `index.html`.
 
 ## Decisiones
 | Decisión | Opciones | Elegida | Qué evita | Coste |
@@ -203,8 +196,15 @@ Sin cambios. Se usan la lista pública de bienes (006 y 008) y `GET /api/v1/publ
 | D-P11 Una sola petición (RF-5) | a) Al cargar con lugar no se pide: pide el `moveend` del centrado (camino de la 026); b) calcular el cuadro con `viewBounds` y pedir al cargar | a | b duplica la lectura del cuadro visible | Los 300 ms de espera del planificador antes de la petición |
 | D-P12 Intro en «Dónde» (RF-11, D-16) | a) `placeEnterTarget` y dejar pasar Intro al formulario con la lista cerrada; b) prop `onSubmit` en `PlaceField` | a | b añade un camino de envío distinto del de «¿Qué buscas?» | El Intro que confirma un IME se fía del navegador (afirmación no verificada) |
 | D-P13 Anotación de las fotos | a) `credits.json`; b) `CREDITS.md` | a | b obliga al test a interpretar Markdown | Menos cómodo de leer |
-| D-P14 Enlaces sin recarga | a) Extraer `AppLink` en T10 (tercer uso); b) extraerlo en T2 | a | b extrae en el segundo uso (AGENTS.md) | Tocar `TopBar.tsx` en T10 |
-| D-P15 Cómo se genera la sección de créditos (RF-10, D-22) | a) Componente que recibe la anotación por parámetro y `LegalPage` le pasa el JSON importado; b) componente que importa el JSON; c) script que genera el texto en la construcción | a | b impide probar el componente con una entrada con marcado; c es un paso de construcción nuevo y un fichero generado que se desfasa | `LegalPage` conoce el JSON; el JSON entra en el código del cliente (unos 2 KiB) |
+| D-P14 Enlaces sin recarga | a) Extraer `AppLink` en T10 (tercer uso); b) extraerlo en T2; c) no extraer en esta spec | c | a y b extraen antes del tercer uso (AGENTS.md); el tercero, el pie con enlaces legales, pasó a la 027 (D-23) | Dos copias de `followLink` (barra y página de inicio) hasta la 027 |
+
+## Trasladado a la 027 (D-23)
+Se queda fuera de esta spec y no se implementa aquí:
+- `/legal` y `/privacy`, sus páginas (`LegalPage.tsx` y su test), `redirectToLegal` y `redirectToPrivacy`, y sus redirecciones en `main.tsx`.
+- La sección «Créditos de las fotos» (`PhotoCredits.tsx`, D-22 con su borrador de texto) y la decisión D-P15 (generarla de `credits.json` con la anotación por parámetro).
+- Los enlaces «Aviso legal» y «Privacidad» del pie y `AppLink` (tercer uso de la navegación sin recarga).
+- Las mutaciones 11, 12, 14, 15 y 16.
+- `credits.json` y `photos.test.ts` se quedan como están.
 
 ## Blast radius
 - **Cambia a propósito:**
@@ -222,7 +222,6 @@ Sin cambios. Se usan la lista pública de bienes (006 y 008) y `GET /api/v1/publ
   - `MapPage.tsx` (arranque y centrado) y `MapView.tsx` (duración del centrado);
   - sin entrega, el arranque es el de hoy: una petición de la vista inicial al cargar.
 - **Global:** `index.css` (un `@import`), `es.ts` (claves nuevas, ninguna cambiada).
-- **Créditos de las fotos (T10):** `credits.json` no cambia y sigue vigilado por `photos.test.ts` (8 entradas, anotación completa, página con el prefijo de su servicio); ese test no se modifica. Un cambio de forma en el JSON rompería `PhotoCredits` en el build (tipos de `resolveJsonModule`).
 
 ## Riesgos
 | Riesgo | Mitigación |
@@ -233,17 +232,15 @@ Sin cambios. Se usan la lista pública de bienes (006 y 008) y `GET /api/v1/publ
 | El centrado inmediato se pierde si `loadedMap` aún no está puesto cuando llega la petición | `onReady` se llama después de `setLoadedMap` en el mismo evento; comprobar en el navegador con un municipio pequeño, uno mediano y Cáceres |
 | Con la vista final igual a la inicial no hay `moveend` y no se piden bienes | Comprobar con Valencia; si ocurre, pedir ya al cargar cuando el centrado no cambia la vista |
 | Una entrega queda pendiente y se aplica en otra visita | `launchSearch` solo desde `/`; consumo por id al montar; test de doble envío; recarga, Atrás y Adelante en el navegador |
-| Con el foco en la zona, Av Pág no desplaza el contenedor interno de las páginas largas | Comprobar en T10 en `/legal`; si no desplaza, proponer el cambio antes de cerrar la tarea |
-| El aviso de salida de la 016 se ancla a `--panel-height` y en la página de inicio queda mal colocado | Comprobar el fallo de salida en la página de inicio y en las legales |
+| Con el foco en la zona, Av Pág no desplaza el contenedor interno de la página de inicio | Comprobar en T10 a 375 × 667; si no desplaza, proponer el cambio antes de cerrar la tarea |
+| El aviso de salida de la 016 se ancla a `--panel-height` y en la página de inicio queda mal colocado | Comprobar el fallo de salida en la página de inicio |
 | El peso de las fotos pasa de 600 KiB | Medir en la red y recomprimir (D-20) |
-| La sección de créditos se desfasa de la anotación | Se genera de ella; el test lee el mismo fichero y compara entrada por entrada |
-| El texto de cortesía se lee como una afirmación legal | Texto aprobado por el responsable (D-9, borrador de D-22); el test prohíbe «obligatori», «obliga» y «exig» |
-| El código de MapLibre pide algo a un tercero en una ruta sin mapa | Pestaña de red con la caché vacía en la página de inicio y en las legales |
+| El código de MapLibre pide algo a un tercero en una ruta sin mapa | Pestaña de red con la caché vacía en la página de inicio |
 
 ## Estrategia de tests
 | RF | Cómo se verifica |
 |---|---|
-| RF-1 | vitest de `resolveRoute` (rutas nuevas, formas con barra final y variantes 404) y de la marca (`TopBar.test.ts`). Navegador: `/` se queda en `/`; `/map/`, `/legal/` y `/privacy/` se normalizan sin entrada nueva en el historial; el logo lleva a `/` sin recargar; entrar lleva a `/map` |
+| RF-1 | vitest de `resolveRoute` (`/`, la forma con barra final de `/map` y variantes 404, entre ellas `/legal` y `/privacy`) y de la marca (`TopBar.test.ts`). Navegador: `/` se queda en `/`; `/map/` se normaliza sin entrada nueva en el historial; `/legal` y `/privacy` muestran la página no encontrada; el logo lleva a `/` sin recargar; entrar lleva a `/map` |
 | RF-2 | vitest de `HomePage.test.ts` (h1, h2, nombres accesibles, grupo, un solo formulario sin anidar, sin «Quitar filtros», «Buscar» y «Ver el mapa») y `FilterBar.test.ts`, `fold.test.ts` y `foldState.test.ts` sin cambios. Navegador: árbol de accesibilidad, recorrido con teclado, barra del mapa (160/120 px) y búsqueda de copias en el código (las etiquetas `es.search.*` y `es.place.*` solo se usan en el componente compartido) |
 | RF-3 | vitest de `listBelowField` y `listBox.test.ts` sin cambios. Navegador: rectángulos con 1, 5 y 8 resultados a 375 × 667, 667 × 375, 899, 900 y 1280 × 800; desplazamiento con la lista abierta; la 026 (RF-4) medida de nuevo |
 | RF-4 | vitest de `homeSearch.test.ts` (elegir con el puente por clic, Intro e Intro pendiente da el lugar elegido y nunca «mapUnavailable»; editar o borrar lo descarta). Navegador: dirección en `/`, foco en el campo, sin peticiones de bienes |
@@ -252,7 +249,7 @@ Sin cambios. Se usan la lista pública de bienes (006 y 008) y `GET /api/v1/publ
 | RF-7 | vitest de `parseArrival`: cada pieza válida, ausente, de tipo erróneo y fuera de rango o de lista (65 puntos de código, categoría desconocida, `Infinity`, superficie 0, clave de más); independencia de piezas. Navegador: consola sin errores |
 | RF-8 | vitest de `HomePage.test.ts`: texto de `es.ts`, destino `CONTACT_URL` (https y LinkedIn), `rel` con `noreferrer`, sin `@` ni «contraseña». Navegador: visible a 1280 × 800 sin desplazar, 44 px, Tab; búsqueda del correo de demostración en el código servido |
 | RF-9 | vitest de `indexHtml.test.ts`. Petición real a la página estática del servidor de desarrollo; las teselas del mapa siguen cargando |
-| RF-10 | vitest de `LegalPage.test.ts` (pie: enlaces, destinos, cita literal sin «Continua», `footer` fuera de `main`; páginas: h1, texto aportado literal y escapado, «Volver al inicio»; créditos: cada entrada de `credits.json` aparece en la sección de `legal` con autor, licencia y destino, sin entradas de más, ausente en `privacy`, autor con marcado escapado, presentación con «cortesía» y sin lenguaje de obligación). Navegador: tres anchos, 44 px, Tab, sin recargar, desplazamiento con la barra fija; los 8 enlaces de crédito miden 44 px y se alcanzan con Tab; la red de `/legal` con la caché vacía solo contiene el propio origen |
+| RF-10 | vitest de `HomePage.test.ts` (pie: cita literal sin «Continua», sin enlaces, `footer` fuera de `main`). Navegador: árbol de accesibilidad (región de información fuera de la principal), pie entero a los tres anchos, nada enfocable con Tab, y sin pie en el mapa, la entrada, el registro ni la página no encontrada |
 | RF-11 | vitest de `searchSubmission` (texto recortado, vacío que no viaja, categoría, lugar elegido, bloqueo y aviso que se quita), de `placeEnterTarget` y de `launchSearch` (doble envío). Navegador: red, historial, doble pulsación, Intro con la lista abierta y cerrada, foco tras navegar |
 | RF-12 | vitest de `photos.test.ts` (8 WebP, sin EXIF ni XMP, anotación completa, categoría válida, sin ficheros de más). Navegador: disposición a 375 × 667 y 1280 × 800, collage que cubre su zona a los tres anchos, red de la página de inicio solo con el propio origen (y 4 fotos a 375 px), peso medido, foto bloqueada sin icono roto, formulario quieto al cargar |
 
@@ -270,12 +267,10 @@ Sin cambios. Se usan la lista pública de bienes (006 y 008) y `GET /api/v1/publ
 | 8 | `homeSearch.test.ts`: editar descarta el lugar | `homeSearch.ts`: `chosenPlace` sin mirar `state.chosen` | «editar descarta» |
 | 9 | `HomePage.test.ts`: sin «Quitar filtros» con filtros puestos | `HomePage.tsx`: pintar el botón de `FilterBar` | «sin Quitar filtros» |
 | 10 | `HomePage.test.ts`: un solo formulario, sin anidar | `HomePage.tsx`: envolver el campo de texto en otro `form` | «un solo formulario» |
-| 11 | `LegalPage.test.ts`: el texto no se interpreta | `LegalPage.tsx`: `dangerouslySetInnerHTML` | «texto escapado» |
-| 12 | `LegalPage.test.ts`: el pie va fuera de `main` | `HomePage.tsx` o `LegalPage.tsx`: mover el `footer` dentro de `main` | «región de información» |
 | 13 | `photos.test.ts`: sin ficheros de más | Copia temporal de una foto con otro nombre en la carpeta | «sin ficheros de más» |
-| 14 | `LegalPage.test.ts`: cada entrada de `credits.json` aparece en la sección | `PhotoCredits.tsx`: pintar `credits.slice(1)` | «cada entrada aparece» |
-| 15 | `LegalPage.test.ts`: `privacy` no lleva créditos | `LegalPage.tsx`: pintar `PhotoCredits` con las dos claves | «privacy sin créditos» |
-| 16 | `LegalPage.test.ts`: el autor con marcado se escapa | `PhotoCredits.tsx`: `dangerouslySetInnerHTML` en el autor | «autor escapado» |
+| 17 | `route.test.ts`: `/legal` y `/privacy` dan 404 | `route.ts`: que `/legal` resuelva a `home` | «legal y privacy dan 404» |
+
+Mutaciones 11, 12, 14, 15 y 16 (texto escapado de las páginas legales, pie fuera de `main` en `LegalPage`, entradas de los créditos, `privacy` sin créditos y autor escapado): trasladadas a la 027 (D-23) con `LegalPage.tsx`, `PhotoCredits.tsx` y su test.
 
 Los demás tests nuevos fallan antes de implementar, porque el módulo o el marcado no existen. Se ven en rojo por la razón esperada.
 
