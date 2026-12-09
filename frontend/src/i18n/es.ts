@@ -23,6 +23,29 @@ export const es = {
     title: "Página no encontrada",
     goToMap: "Ir al mapa",
   },
+  legal: {
+    title: "Aviso legal",
+    pending: "Pendiente del responsable.",
+    owner: "Titular",
+    terms: "Condiciones de uso",
+    credits: {
+      title: "Créditos de las fotos",
+      intro: "Las fotos del fondo de la página de inicio son de estas personas. Se citan por cortesía.",
+    },
+  },
+  privacy: {
+    title: "Política de privacidad",
+    controller: "Quién trata tus datos",
+    data: "Qué datos tratamos y para qué",
+    rights: "Cómo ejercer tus derechos",
+    thirdParties: {
+      title: "Terceros que reciben datos",
+      intro: "Estos servicios reciben algún dato tuyo, cada uno en su momento:",
+      tiles: "El servidor de teselas del mapa, cuando abres el mapa: recibe la petición de los trozos de mapa que se muestran.",
+      photos: "Unsplash y Pexels, cuando pulsas el crédito de una foto: abres su página y reciben tu visita.",
+      mail: "El servicio de correo (Resend), por el aviso al responsable cuando alguien se registra: lleva el email de la cuenta nueva.",
+    },
+  },
   topBar: {
     brand: "RentRadar",
     login: "Entrar",

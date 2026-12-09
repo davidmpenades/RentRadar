@@ -58,7 +58,7 @@ Cada tarea termina con los tests de su capa en verde (backend: `pytest` y `ruff`
     - `isPlainLeftClick` solo se usa en la pieza compartida;
     - navegador: sin petición de documento al seguir los enlaces, Ctrl+clic abre otra pestaña, y la barra está bien a 667 × 375;
     - mutación 32 hecha.
-- [ ] **T7. Aviso legal, privacidad y créditos de las fotos.** RF-7, RF-8
+- [x] **T7. Aviso legal, privacidad y créditos de las fotos.** RF-7, RF-8
   - Commit: `feat(legal): add the legal notice, privacy policy and photo credits`
   - Hecho cuando:
     - las rutas y sus redirecciones con barra final tienen tests;

@@ -31,6 +31,16 @@ describe("resolveRoute", () => {
     expect(resolveRoute("/login")).toBe("login");
   });
 
+  it("muestra el aviso legal en /legal y normaliza la barra final", () => {
+    expect(resolveRoute("/legal")).toBe("legal");
+    expect(resolveRoute("/legal/")).toBe("redirectToLegal");
+  });
+
+  it("muestra la privacidad en /privacy y normaliza la barra final", () => {
+    expect(resolveRoute("/privacy")).toBe("privacy");
+    expect(resolveRoute("/privacy/")).toBe("redirectToPrivacy");
+  });
+
   it.each([
     "/otra",
     "/map//",
@@ -40,11 +50,10 @@ describe("resolveRoute", () => {
     "/map.html",
     "/index.html",
     "/home",
-    "/legal",
-    "/privacy",
-    "/legal/",
-    "/privacy/",
     "/LEGAL",
+    "/PRIVACY",
+    "/legal//",
+    "/privacy//",
     "//map",
     "",
     "/register//",
