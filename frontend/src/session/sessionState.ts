@@ -74,8 +74,14 @@ export function dismissResult(): { notice: null; focus: "logout" } {
   return { notice: null, focus: "logout" };
 }
 
-export function authenticatedResult(how: "registered" | "loggedIn"): { status: SessionStatus; announcement: string } {
-  return { status: "authenticated", announcement: how === "registered" ? es.session.registered : es.session.loggedIn };
+const AUTHENTICATED_ANNOUNCEMENT = { loggedIn: es.session.loggedIn } as const;
+
+// El registro ya no abre sesión: solo la entrada deja la sesión abierta
+export function authenticatedResult(how: keyof typeof AUTHENTICATED_ANNOUNCEMENT): {
+  status: SessionStatus;
+  announcement: string;
+} {
+  return { status: "authenticated", announcement: AUTHENTICATED_ANNOUNCEMENT[how] };
 }
 
 export function shouldLeaveAuthForm(status: SessionStatus): boolean {

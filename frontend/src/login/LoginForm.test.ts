@@ -16,9 +16,11 @@ const BASE: Props = {
   passwordMessages: [],
   general: null,
   submitting: false,
+  showPhotos: false,
   passwordVisible: false,
   onTogglePasswordVisible: noop,
   onSubmit: noop,
+  onNavigate: noop,
 };
 
 const render = (props: Partial<Props> = {}) => renderToStaticMarkup(createElement(LoginForm, { ...BASE, ...props }));
@@ -100,6 +102,36 @@ describe("LoginForm: estructura", () => {
     expect(es.login.toRegister).toBe("¿No tienes cuenta? Regístrate");
     expect(classesOf(link)).toEqual(expect.arrayContaining(["inline-flex", "min-h-11"]));
     expect(html.indexOf('type="submit"')).toBeLessThan(html.indexOf('href="/register"'));
+  });
+});
+
+describe("LoginForm: las fotos de la página de inicio", () => {
+  it("sin showPhotos no hay ningún elemento de collage ni tesela: no se pide ninguna foto", () => {
+    expect(render()).not.toContain("home-collage");
+    expect(render()).not.toContain("home-tile");
+  });
+
+  it("con showPhotos lleva el collage decorativo de 8 teselas, antes de la caja y fuera de ella", () => {
+    const html = render({ showPhotos: true });
+    const collage = tag(html, /<div\b[^>]*home-collage[^>]*>/);
+    expect(attr(collage, "aria-hidden")).toBe("true");
+    expect(html.match(/home-tile-\d/g)).toHaveLength(8);
+    expect(html.indexOf("home-collage")).toBeLessThan(html.indexOf("<h1"));
+    expect(textOf(tag(html, /<div\b[^>]*home-collage[^>]*>.*?<\/div><\/div>/s))).toBe("");
+  });
+
+  it("el envoltorio ancla las fotos y la caja queda blanca, opaca y por encima", () => {
+    const html = render({ showPhotos: true });
+    const wrapper = tag(html, /<div\b[^>]*\bmin-h-full\b[^>]*>/);
+    expect(classesOf(wrapper)).toEqual(expect.arrayContaining(["relative", "min-h-full", "px-4", "py-8", "sm:py-16"]));
+    const box = tag(html, /<div\b[^>]*\bmax-w-sm\b[^>]*>/);
+    expect(classesOf(box)).toEqual(expect.arrayContaining(["relative", "mx-auto", "max-w-sm", "bg-white", "p-6"]));
+    expect(classesOf(tag(html, /<main\b[^>]*>/))).toEqual(expect.arrayContaining(["h-full", "overflow-y-auto"]));
+  });
+
+  it("la caja no cambia con las fotos: mismo texto y mismos controles", () => {
+    const strip = (html: string) => html.replace(/<div\b[^>]*home-collage[^>]*>.*?<\/div><\/div>/s, "");
+    expect(strip(render({ showPhotos: true }))).toBe(render());
   });
 });
 

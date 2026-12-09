@@ -44,8 +44,24 @@ Spec siguiente a la 015 y a la /sdd-change de la 009.
 - Aviso de un nuevo inicio de sesión.
 - Contraseñas filtradas: valorar HIBP.
 - 2FA para el staff.
-- El admin de Django, no expuesto a internet.
+- El admin de Django, no expuesto a internet (hoy está en `backoffice/`, ver «Registro con aprobación (027)»).
 - Salir de todas las sesiones.
+
+## Registro con aprobación (027)
+Hecho en la 027 (detalle en `docs/architecture.md` y `specs/027-registration-approval/validation.md`):
+- El registro es abierto y deja la cuenta inactiva, sin sesión ni cookies; solo la aprobación del responsable, en el panel de Django, la activa. Una cuenta con campos extra en el cuerpo (`is_active`, `is_staff`…) sigue inactiva y sin permisos.
+- La entrada de una cuenta inactiva con su contraseña correcta da `account_inactive`, sin sesión y sin contar como fallo; con una contraseña errónea es indistinguible de un email desconocido (misma respuesta, un solo hash, mismas consultas y mismo límite). `get_user` solo carga cuentas activas: retirar la aprobación cierra la sesión abierta.
+- El panel (`backoffice/`) solo lo abre el personal activo; el `UserAdmin` propio no edita nada salvo `is_active`, no crea ni borra cuentas y no incluye grupos. La guarda de CSRF del URLconf salta solo el resolver del panel, y un test fija que el panel rechaza un `POST` sin token.
+- El aviso al responsable lleva el email de la cuenta nueva y nunca la contraseña; el fallo del envío no cambia la respuesta ni deja datos personales en los registros; sin superusuarios activos no se envía nada.
+
+Pendiente, para la 011 antes de abrir el registro al público:
+- **`RESEND_API_KEY`**: el código la lee si existe y no está en `.env.example` ni en el Compose; la 011 decide cómo se pasa al contenedor y cómo se documenta.
+- **Remitente**: fijo en el código con el dominio propio; no entrega hasta verificar el dominio en el servicio de correo (SPF, DKIM y DMARC). Sin dominio verificado, Resend solo entrega al correo de la propia cuenta.
+- **Consola en producción**: sin la clave, el backend de consola escribiría en los registros el email de quien se registra; hay que exigir la clave antes de abrir el registro.
+- **Panel**: exposición y protección en producción (restricción en el proxy, límite de intentos de su entrada, que no tiene, o doble factor) y quién sirve sus ficheros estáticos.
+- **Último superusuario**: un superusuario puede desactivarse a sí mismo desde el panel y dejar a la instancia sin quien apruebe; no hay salvaguarda.
+- **Texto legal**: la identidad y el contacto del titular, el canal para ejercer derechos y el texto de `/legal` y `/privacy` están «pendiente del responsable»; el registro no se abre al público sin ellos.
+- **Enumeración por el registro**: `email_taken` distingue un email registrado, también pendiente, como ya hacía la 009; no hay verificación del email hasta la 013.
 
 ## Publicar bienes (010)
 Hecho en la 010 (detalle en `docs/architecture.md` y `specs/010-asset-photos/validation.md`):

@@ -19,11 +19,13 @@ from apps.core.csrf import CsrfEnforcedMixin
 from apps.core.errors import DomainValidationError
 from apps.core.request_body import read_json_object, read_text_fields
 from apps.core.serializers import ApiErrorSerializer
-from apps.users.login import CREDENTIALS_INVALID, check_credentials
+from apps.users.login import ACCOUNT_INACTIVE, CREDENTIALS_INVALID, check_credentials
+from apps.users.notifications import notify_pending_account
 from apps.users.serializers import (
     LoginErrorSerializer,
     LoginRequestSerializer,
     RegistrationErrorSerializer,
+    RegistrationPendingSerializer,
     RegistrationRequestSerializer,
     SessionSerializer,
 )
@@ -36,6 +38,7 @@ from apps.users.throttling import (
     login_pair_key,
 )
 
+PENDING_APPROVAL = "pending_approval"
 REGISTRATION_MAX_BYTES = 4096
 LOGIN_MAX_BYTES = 4096
 
@@ -65,9 +68,6 @@ def set_cookie_header(status_code, description):
     )
 
 
-REGISTRATION_COOKIES = set_cookie_header(
-    201, "Cookies sessionid (HttpOnly) y csrftoken nuevas."
-)
 SESSION_COOKIES = set_cookie_header(
     200, "Cookie csrftoken; borra sessionid si la sesión no es válida."
 )
@@ -85,21 +85,16 @@ def public_field_errors(message_dict):
     }
 
 
-def _register_and_open_session(http_request, *, email, password):
-    # La cuenta y su sesión nueva se crean juntas o no se crea ninguna
+def _register_pending_account(*, email, password):
     try:
-        with transaction.atomic():
-            user = register_user(email=email, password=password)
-            # Sin flush(), login() conservaría la clave o los datos de la anterior
-            http_request.session.flush()
-            login(http_request, user)
+        user = register_user(email=email, password=password)
     except DomainValidationError as exc:
         return None, exc.message_dict
     return user, None
 
 
 class RegisterView(CsrfEnforcedMixin, APIView):
-    # Sin autenticación: el registro sustituye la sesión, nunca la lee
+    # Sin autenticación: el registro no lee ni cambia la sesión
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [RegistrationThrottle]
@@ -108,10 +103,10 @@ class RegisterView(CsrfEnforcedMixin, APIView):
     @extend_schema(
         operation_id="registerAccount",
         tags=["auth"],
-        parameters=[CSRF_HEADER, REGISTRATION_COOKIES],
+        parameters=[CSRF_HEADER],
         request=RegistrationRequestSerializer,
         responses={
-            201: SessionSerializer,
+            201: RegistrationPendingSerializer,
             400: RegistrationErrorSerializer,
             403: ApiErrorSerializer,
             405: ApiErrorSerializer,
@@ -123,13 +118,17 @@ class RegisterView(CsrfEnforcedMixin, APIView):
         http_request = request._request
         data = read_json_object(http_request, max_bytes=REGISTRATION_MAX_BYTES)
         fields = read_text_fields(data, ("email", "password"))
-        user, errors = _register_and_open_session(http_request, **fields)
+        user, errors = _register_pending_account(**fields)
         # Se lanza fuera del except: el error de dominio no queda como contexto
         if errors:
             raise ApiError("invalid_fields", public_field_errors(errors))
 
+        # Un fallo del aviso no cambia la respuesta: la cuenta ya existe
+        notify_pending_account(user.email)
+
         response = Response(
-            SessionSerializer({"user": user}).data, status=status.HTTP_201_CREATED
+            RegistrationPendingSerializer({"status": PENDING_APPROVAL}).data,
+            status=status.HTTP_201_CREATED,
         )
         patch_cache_control(response, no_store=True)
         return response
@@ -176,11 +175,16 @@ class LoginView(CsrfEnforcedMixin, APIView):
         if wait is not None:
             raise Throttled(wait)
         user = check_credentials(http_request, **fields)
-        # Todas las causas dan la misma respuesta y ninguna toca la sesión
+        # Todas las causas dan la misma respuesta (salvo la cuenta inactiva con su
+        # contraseña, más abajo) y ninguna toca la sesión
         if user is None:
             # Solo un fallo de credenciales cuenta; un acierto no reinicia el contador
             failures.record_failure(pair_key)
             raise ApiError("invalid_fields", {"non_field": [CREDENTIALS_INVALID]})
+
+        # Solo con la contraseña correcta: no abre sesión ni cuenta como fallo
+        if not user.is_active:
+            raise ApiError("invalid_fields", {"non_field": [ACCOUNT_INACTIVE]})
 
         _open_session(http_request, user)
         response = Response(SessionSerializer({"user": user}).data)

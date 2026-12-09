@@ -96,12 +96,13 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
   });
 }
 
-const registered = () => json({ user: { email: "ana@example.com" } }, 201);
+const accepted = () => json({ status: "pending_approval" }, 201);
 const authenticated = () => json({ user: { email: "ana@example.com" } });
 const anonymous = () => json({ user: null });
 const csrfFailed = () => json({ code: "csrf_failed" }, 403);
 const loggedOut = () => new Response(null, { status: 204 });
 const loggedIn = () => json({ user: { email: "ana@example.com" } });
+const accountInactive = () => json({ code: "invalid_fields", params: { non_field: ["account_inactive"] } }, 400);
 const credentialsInvalid = () => json({ code: "invalid_fields", params: { non_field: ["credentials_invalid"] } }, 400);
 
 // Un fetch que respeta la señal: no responde hasta que se aborta
@@ -375,9 +376,9 @@ describe("whoAmI", () => {
 
 describe("register: la petición", () => {
   it("hace un POST JSON a la ruta con barra final, con el token y las cookies del mismo origen", async () => {
-    const { client, calls, timers } = setup([registered]);
+    const { client, calls, timers } = setup([accepted]);
 
-    expect(await client.register(CREDENTIALS)).toEqual({ kind: "registered" });
+    expect(await client.register(CREDENTIALS)).toEqual({ kind: "pending" });
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(REGISTER_URL);
@@ -392,7 +393,7 @@ describe("register: la petición", () => {
   });
 
   it("envía el token de 64 caracteres tal cual", async () => {
-    const { client, calls } = setup([registered], [`csrftoken=${TOKEN_LONG}`]);
+    const { client, calls } = setup([accepted], [`csrftoken=${TOKEN_LONG}`]);
     await client.register(CREDENTIALS);
     expect(headersOf(calls[0])["X-CSRFToken"]).toBe(TOKEN_LONG);
   });
@@ -404,7 +405,7 @@ describe("register: la petición", () => {
     ["con un token de 33 caracteres", `csrftoken=${TOKEN_A}x`],
     ["con símbolos", `csrftoken=${TOKEN_A.slice(1)}!`],
   ])("%s: no envía la cabecera X-CSRFToken (el servidor responderá csrf_failed)", async (_name, cookies) => {
-    const { client, calls } = setup([registered], [cookies]);
+    const { client, calls } = setup([accepted], [cookies]);
 
     await client.register(CREDENTIALS);
 
@@ -413,7 +414,7 @@ describe("register: la petición", () => {
   });
 
   it("lee la cookie en cada envío, sin guardar el token: dos registros seguidos usan cada uno el suyo", async () => {
-    const { client, calls, readCookies } = setup([registered, registered], [COOKIE_A, COOKIE_B]);
+    const { client, calls, readCookies } = setup([accepted, accepted], [COOKIE_A, COOKIE_B]);
 
     await client.register(CREDENTIALS);
     await client.register(CREDENTIALS);
@@ -424,7 +425,7 @@ describe("register: la petición", () => {
   });
 
   it("no lee la cookie hasta que se envía: el valor del momento del envío es el que viaja", async () => {
-    const { client, calls, readCookies } = setup([registered], [COOKIE_B]);
+    const { client, calls, readCookies } = setup([accepted], [COOKIE_B]);
     expect(readCookies).not.toHaveBeenCalled();
     await client.register(CREDENTIALS);
     expect(headersOf(calls[0])["X-CSRFToken"]).toBe(TOKEN_B);
@@ -434,11 +435,11 @@ describe("register: la petición", () => {
 describe("register: el reintento ante csrf_failed", () => {
   it("pregunta quién soy y reintenta una sola vez, releyendo el token en el reintento", async () => {
     const { client, calls, readCookies, timers } = setup(
-      [csrfFailed, anonymous, registered],
+      [csrfFailed, anonymous, accepted],
       [COOKIE_A, COOKIE_B],
     );
 
-    expect(await client.register(CREDENTIALS)).toEqual({ kind: "registered" });
+    expect(await client.register(CREDENTIALS)).toEqual({ kind: "pending" });
 
     expect(calls.map((call) => call.url)).toEqual([REGISTER_URL, SESSION_URL, REGISTER_URL]);
     expect(readCookies).toHaveBeenCalledTimes(2);
@@ -450,7 +451,7 @@ describe("register: el reintento ante csrf_failed", () => {
   });
 
   it("si el segundo intento vuelve a dar csrf_failed, es el error general y no hay un tercer envío", async () => {
-    const { client, calls } = setup([csrfFailed, anonymous, csrfFailed, authenticated, registered]);
+    const { client, calls } = setup([csrfFailed, anonymous, csrfFailed, authenticated, accepted]);
 
     expect(await client.register(CREDENTIALS)).toEqual({ kind: "failed", reason: "csrf" });
 
@@ -462,9 +463,9 @@ describe("register: el reintento ante csrf_failed", () => {
     ["con un error del servidor", () => json({ code: "x" }, 500)],
     ["con la red caída", networkDown],
   ] as const)("reintenta igualmente cuando quién soy responde %s", async (_name, whoAmI) => {
-    const { client, calls } = setup([csrfFailed, whoAmI, registered]);
+    const { client, calls } = setup([csrfFailed, whoAmI, accepted]);
 
-    expect(await client.register(CREDENTIALS)).toEqual({ kind: "registered" });
+    expect(await client.register(CREDENTIALS)).toEqual({ kind: "pending" });
 
     expect(calls.map((call) => call.url)).toEqual([REGISTER_URL, SESSION_URL, REGISTER_URL]);
   });
@@ -481,19 +482,19 @@ describe("register: el reintento ante csrf_failed", () => {
     });
   });
 
-  it("si el reintento vence, pregunta quién soy (sin sesión es failed timeout) y no reintenta más", async () => {
-    const { client, calls, timers } = setup([csrfFailed, anonymous, hang, anonymous]);
+  it("si el reintento vence es failed timeout y no pregunta quién soy otra vez", async () => {
+    const { client, calls, timers } = setup([csrfFailed, anonymous, hang, authenticated]);
 
     const pending = client.register(CREDENTIALS);
     await armed(timers, 3);
     timers.fire();
 
     expect(await pending).toEqual({ kind: "failed", reason: "timeout" });
-    expect(calls.map((call) => call.url)).toEqual([REGISTER_URL, SESSION_URL, REGISTER_URL, SESSION_URL]);
+    expect(calls.map((call) => call.url)).toEqual([REGISTER_URL, SESSION_URL, REGISTER_URL]);
   });
 
   it("un 403 con otro código no se reintenta", async () => {
-    const { client, calls } = setup([() => json({ code: "forbidden" }, 403), anonymous, registered]);
+    const { client, calls } = setup([() => json({ code: "forbidden" }, 403), anonymous, accepted]);
 
     expect(await client.register(CREDENTIALS)).toEqual({ kind: "failed", reason: "request" });
 
@@ -501,7 +502,7 @@ describe("register: el reintento ante csrf_failed", () => {
   });
 
   it("csrf_failed con otro estado no se reintenta", async () => {
-    const { client, calls } = setup([() => json({ code: "csrf_failed" }, 400), anonymous, registered]);
+    const { client, calls } = setup([() => json({ code: "csrf_failed" }, 400), anonymous, accepted]);
 
     expect(await client.register(CREDENTIALS)).toEqual({ kind: "failed", reason: "request" });
 
@@ -510,74 +511,46 @@ describe("register: el reintento ante csrf_failed", () => {
 });
 
 describe("register: el tiempo máximo", () => {
-  it("espera 10 s, aborta la petición y, con sesión, es un éxito", async () => {
+  it("espera 10 s, aborta la petición y es failed timeout, sin preguntar quién soy", async () => {
     const { client, calls, timers } = setup([hang, authenticated]);
 
     const pending = client.register(CREDENTIALS);
     timers.fire();
 
-    expect(await pending).toEqual({ kind: "registered" });
-    expect(timers.armedWith).toEqual([WRITE_MS, WHO_AM_I_MS]);
+    expect(await pending).toEqual({ kind: "failed", reason: "timeout" });
+    expect(timers.armedWith).toEqual([WRITE_MS]);
     expect(calls[0]?.init.signal.aborted).toBe(true);
-    expect(calls.map((call) => call.url)).toEqual([REGISTER_URL, SESSION_URL]);
-    expect(timers.clearCalls).toBe(2);
-  });
-
-  it("vencido y sin sesión es failed timeout", async () => {
-    const { client, timers } = setup([hang, anonymous]);
-
-    const pending = client.register(CREDENTIALS);
-    timers.fire();
-
-    expect(await pending).toEqual({ kind: "failed", reason: "timeout" });
-  });
-
-  it.each([
-    ["con un error del servidor", () => json({ code: "x" }, 500)],
-    ["con la red caída", networkDown],
-    ["con una forma inválida", () => json({ user: "x" })],
-  ] as const)("vencido y con quién soy %s es failed timeout", async (_name, whoAmI) => {
-    const { client, timers } = setup([hang, whoAmI]);
-
-    const pending = client.register(CREDENTIALS);
-    timers.fire();
-
-    expect(await pending).toEqual({ kind: "failed", reason: "timeout" });
+    expect(calls.map((call) => call.url)).toEqual([REGISTER_URL]);
+    expect(timers.clearCalls).toBe(1);
   });
 
   it("un cuerpo que llegó a medias también vence a los 10 s", async () => {
-    const { client, timers } = setup([bodyThatNeverArrives(201), authenticated]);
+    const { client, calls, timers } = setup([bodyThatNeverArrives(201), authenticated]);
 
     const pending = client.register(CREDENTIALS);
     await tick();
     expect(timers.clearCalls).toBe(0);
     timers.fire();
 
-    expect(await pending).toEqual({ kind: "registered" });
+    expect(await pending).toEqual({ kind: "failed", reason: "timeout" });
+    expect(calls).toHaveLength(1);
   });
 
-  it.each([
-    ["con sesión", authenticated, { kind: "registered" }],
-    ["sin sesión", anonymous, { kind: "failed", reason: "network" }],
-  ] as const)(
-    "un 201 cuyo cuerpo se corta con un TypeError al vencer el temporizador pregunta quién soy y, %s, gana la etiqueta del valor devuelto",
-    async (_name, whoAmI, expected) => {
-      const spies = watchConsole();
-      const { client, calls, timers } = setup([bodyThatIsCutOffWhenAborted(201), whoAmI]);
+  it("un 201 cuyo cuerpo se corta con un TypeError al vencer el temporizador es un tiempo vencido", async () => {
+    const spies = watchConsole();
+    const { client, calls, timers } = setup([bodyThatIsCutOffWhenAborted(201), authenticated]);
 
-      const pending = client.register(CREDENTIALS);
-      await tick();
-      expect(timers.clearCalls).toBe(0);
-      timers.fire();
+    const pending = client.register(CREDENTIALS);
+    await tick();
+    expect(timers.clearCalls).toBe(0);
+    timers.fire();
 
-      expect(await pending).toEqual(expected);
-      expect(calls.map((call) => call.url)).toEqual([REGISTER_URL, SESSION_URL]);
-      expect(calls[0]?.init.signal.aborted).toBe(true);
-      expect(timers.armedWith).toEqual([WRITE_MS, WHO_AM_I_MS]);
-      expect(timers.clearCalls).toBe(2);
-      for (const spy of spies) expect(spy).not.toHaveBeenCalled();
-    },
-  );
+    expect(await pending).toEqual({ kind: "failed", reason: "timeout" });
+    expect(calls.map((call) => call.url)).toEqual([REGISTER_URL]);
+    expect(calls[0]?.init.signal.aborted).toBe(true);
+    expect(timers.clearCalls).toBe(1);
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+  });
 
   it("un fallo de red que llega con el temporizador ya disparado sigue siendo un tiempo vencido", async () => {
     const { client, timers } = setup([
@@ -589,7 +562,6 @@ describe("register: el tiempo máximo", () => {
           }
           init.signal.addEventListener("abort", () => reject(new TypeError("Failed to fetch")), { once: true });
         }),
-      anonymous,
     ]);
 
     const pending = client.register(CREDENTIALS);
@@ -597,61 +569,34 @@ describe("register: el tiempo máximo", () => {
 
     expect(await pending).toEqual({ kind: "failed", reason: "timeout" });
   });
-
-  it("la pregunta de quién soy tras vencer tiene su propio temporizador de 5 s", async () => {
-    const { client, timers, calls } = setup([hang, hang]);
-
-    const pending = client.register(CREDENTIALS);
-    timers.fire();
-    await armed(timers, 2);
-    expect(timers.armedWith).toEqual([WRITE_MS, WHO_AM_I_MS]);
-    timers.fire();
-
-    expect(await pending).toEqual({ kind: "failed", reason: "timeout" });
-    expect(calls[1]?.init.signal.aborted).toBe(true);
-  });
 });
 
 describe("register: la respuesta", () => {
-  it("un 201 válido es registered y no pregunta quién soy", async () => {
-    const { client, calls } = setup([registered, authenticated]);
+  it("un 201 con la forma exacta es pending y no pregunta quién soy", async () => {
+    const { client, calls } = setup([accepted, authenticated]);
 
-    expect(await client.register(CREDENTIALS)).toEqual({ kind: "registered" });
+    expect(await client.register(CREDENTIALS)).toEqual({ kind: "pending" });
 
     expect(calls).toHaveLength(1);
   });
 
   it.each([
-    ["user nulo", () => json({ user: null }, 201)],
-    ["sin user", () => json({}, 201)],
-    ["user sin email", () => json({ user: {} }, 201)],
-    ["email vacío", () => json({ user: { email: "" } }, 201)],
-    ["email que no es texto", () => json({ user: { email: 3 } }, 201)],
-    ["campo desconocido en user", () => json({ user: { email: "ana@example.com", id: 1 } }, 201)],
-    ["campo desconocido en la raíz", () => json({ user: { email: "ana@example.com" }, extra: 1 }, 201)],
+    ["una sesión abierta", () => json({ user: { email: "ana@example.com" } }, 201)],
+    ["sin status", () => json({}, 201)],
+    ["otro estado", () => json({ status: "active" }, 201)],
+    ["status que no es texto", () => json({ status: 1 }, 201)],
+    ["status nulo", () => json({ status: null }, 201)],
+    ["un campo de más", () => json({ status: "pending_approval", user: null }, 201)],
     ["una lista", () => json([], 201)],
-    ["un Content-Type ajeno", () => new Response('{"user":{"email":"a@b.c"}}', { status: 201, headers: { "Content-Type": "text/html" } })],
-    ["sin Content-Type", () => new Response(new TextEncoder().encode('{"user":{"email":"a@b.c"}}'), { status: 201 })],
-    ["JSON roto", () => new Response('{"user":', { status: 201, headers: { "Content-Type": "application/json" } })],
-  ])("un 201 con %s pregunta quién soy: con sesión es registered", async (_name, respond) => {
+    ["un Content-Type ajeno", () => new Response('{"status":"pending_approval"}', { status: 201, headers: { "Content-Type": "text/html" } })],
+    ["sin Content-Type", () => new Response(new TextEncoder().encode('{"status":"pending_approval"}'), { status: 201 })],
+    ["JSON roto", () => new Response('{"status":', { status: 201, headers: { "Content-Type": "application/json" } })],
+  ])("un 201 con %s es failed invalid, sin preguntar quién soy", async (_name, respond) => {
     const { client, calls } = setup([respond, authenticated]);
-
-    expect(await client.register(CREDENTIALS)).toEqual({ kind: "registered" });
-
-    expect(calls.map((call) => call.url)).toEqual([REGISTER_URL, SESSION_URL]);
-  });
-
-  it.each([
-    ["user nulo", () => json({ user: null }, 201)],
-    ["sin user", () => json({}, 201)],
-    ["un Content-Type ajeno", () => new Response('{"user":{"email":"a@b.c"}}', { status: 201, headers: { "Content-Type": "text/html" } })],
-    ["JSON roto", () => new Response('{"user":', { status: 201, headers: { "Content-Type": "application/json" } })],
-  ])("un 201 con %s y sin sesión es failed invalid", async (_name, respond) => {
-    const { client, calls } = setup([respond, anonymous]);
 
     expect(await client.register(CREDENTIALS)).toEqual({ kind: "failed", reason: "invalid" });
 
-    expect(calls.map((call) => call.url)).toEqual([REGISTER_URL, SESSION_URL]);
+    expect(calls.map((call) => call.url)).toEqual([REGISTER_URL]);
   });
 
   it.each([
@@ -663,7 +608,7 @@ describe("register: la respuesta", () => {
     [401, "unauthorized"],
     [422, "algo_nuevo"],
   ])("un %d con el código %s es failed request, sin reintento ni quién soy", async (status, code) => {
-    const { client, calls } = setup([() => json({ code }, status), anonymous, registered]);
+    const { client, calls } = setup([() => json({ code }, status), anonymous, accepted]);
 
     expect(await client.register(CREDENTIALS)).toEqual({ kind: "failed", reason: "request" });
 
@@ -689,7 +634,7 @@ describe("register: la respuesta", () => {
   });
 
   it("un 403 sin cuerpo válido tampoco se reintenta", async () => {
-    const { client, calls } = setup([() => new Response("Forbidden", { status: 403 }), anonymous, registered]);
+    const { client, calls } = setup([() => new Response("Forbidden", { status: 403 }), anonymous, accepted]);
 
     expect(await client.register(CREDENTIALS)).toEqual({ kind: "failed", reason: "invalid" });
 
@@ -766,7 +711,7 @@ describe("register: la respuesta", () => {
 
   it("un TypeError de fetch es failed network, sin preguntar quién soy ni reintentar", async () => {
     const spies = watchConsole();
-    const { client, calls, timers } = setup([networkDown, authenticated, registered]);
+    const { client, calls, timers } = setup([networkDown, authenticated, accepted]);
 
     expect(await client.register(CREDENTIALS)).toEqual({ kind: "failed", reason: "network" });
 
@@ -779,7 +724,7 @@ describe("register: la respuesta", () => {
     "un %d con el cuerpo cortado es failed network, sin preguntar quién soy y sin escribir en la consola",
     async (status) => {
       const spies = watchConsole();
-      const { client, calls, timers } = setup([bodyThatIsCutOff(status), authenticated, registered]);
+      const { client, calls, timers } = setup([bodyThatIsCutOff(status), authenticated, accepted]);
 
       expect(await client.register(CREDENTIALS)).toEqual({ kind: "failed", reason: "network" });
 
@@ -791,7 +736,7 @@ describe("register: la respuesta", () => {
   );
 
   it("un 403 con el cuerpo cortado no se reintenta ni pregunta quién soy: no se puede saber si era csrf_failed", async () => {
-    const { client, calls, readCookies } = setup([bodyThatIsCutOff(403), anonymous, registered], [COOKIE_A, COOKIE_B]);
+    const { client, calls, readCookies } = setup([bodyThatIsCutOff(403), anonymous, accepted], [COOKIE_A, COOKIE_B]);
 
     expect(await client.register(CREDENTIALS)).toEqual({ kind: "failed", reason: "network" });
 
@@ -799,28 +744,16 @@ describe("register: la respuesta", () => {
     expect(readCookies).toHaveBeenCalledTimes(1);
   });
 
-  it("un 201 con el cuerpo cortado pregunta quién soy: con sesión es registered", async () => {
+  it("un 201 con el cuerpo cortado es failed network, sin preguntar quién soy y sin escribir en la consola", async () => {
     const spies = watchConsole();
     const { client, calls, timers } = setup([bodyThatIsCutOff(201), authenticated]);
 
-    expect(await client.register(CREDENTIALS)).toEqual({ kind: "registered" });
-
-    expect(calls.map((call) => call.url)).toEqual([REGISTER_URL, SESSION_URL]);
-    expect(timers.armedWith).toEqual([WRITE_MS, WHO_AM_I_MS]);
-    expect(timers.clearCalls).toBe(2);
-    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["sin sesión", anonymous],
-    ["con un error del servidor", () => json({ code: "x" }, 500)],
-    ["con la red caída", networkDown],
-  ] as const)("un 201 con el cuerpo cortado y quién soy %s es failed network", async (_name, whoAmI) => {
-    const { client, calls } = setup([bodyThatIsCutOff(201), whoAmI]);
-
     expect(await client.register(CREDENTIALS)).toEqual({ kind: "failed", reason: "network" });
 
-    expect(calls.map((call) => call.url)).toEqual([REGISTER_URL, SESSION_URL]);
+    expect(calls.map((call) => call.url)).toEqual([REGISTER_URL]);
+    expect(timers.armedWith).toEqual([WRITE_MS]);
+    expect(timers.clearCalls).toBe(1);
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
   });
 
   it.each([201, 400, 403, 429])("un error que no es un TypeError al leer el cuerpo de un %d se propaga", async (status) => {
@@ -1431,6 +1364,33 @@ describe("login: la respuesta", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("un 400 con exactamente account_inactive en non_field es accountInactive, sin preguntar quién soy ni reintentar", async () => {
+    const { client, calls } = setup([accountInactive, authenticated, loggedIn]);
+
+    expect(await client.login(CREDENTIALS)).toEqual({ kind: "accountInactive" });
+
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each([
+    ["una clave de más junto a non_field", { non_field: ["account_inactive"], email: ["email_invalid"] }],
+    ["dos códigos en non_field", { non_field: ["account_inactive", "account_inactive"] }],
+    ["los dos códigos de la entrada juntos", { non_field: ["credentials_invalid", "account_inactive"] }],
+    ["el código en otro campo", { email: ["account_inactive"] }],
+    ["non_field como texto", { non_field: "account_inactive" }],
+    ["otra capitalización", { non_field: ["ACCOUNT_INACTIVE"] }],
+  ])("un 400 invalid_fields con %s no es accountInactive: es failed invalid", async (_name, params) => {
+    const { client } = setup([() => json({ code: "invalid_fields", params }, 400)]);
+
+    expect(await client.login(CREDENTIALS)).toEqual({ kind: "failed", reason: "invalid" });
+  });
+
+  it("account_inactive con otro estado no es accountInactive", async () => {
+    const { client } = setup([() => json({ code: "invalid_fields", params: { non_field: ["account_inactive"] } }, 403)]);
+
+    expect(await client.login(CREDENTIALS)).toEqual({ kind: "failed", reason: "request" });
+  });
+
   it("credentials_invalid con otro estado no es credentialsInvalid", async () => {
     const { client } = setup([() => json({ code: "invalid_fields", params: { non_field: ["credentials_invalid"] } }, 403)]);
 
@@ -1516,12 +1476,11 @@ describe("las credenciales de todas las llamadas", () => {
       anonymous,
       csrfFailed,
       anonymous,
-      registered,
+      accepted,
       csrfFailed,
       anonymous,
       loggedOut,
-      () => json({ user: "x" }, 201),
-      authenticated,
+      accepted,
     ]);
 
     await client.whoAmI();
@@ -1538,9 +1497,8 @@ describe("las credenciales de todas las llamadas", () => {
       SESSION_URL,
       LOGOUT_URL,
       REGISTER_URL,
-      SESSION_URL,
     ]);
-    expect(calls.map((call) => call.init.credentials)).toEqual(Array(9).fill("same-origin"));
+    expect(calls.map((call) => call.init.credentials)).toEqual(Array(8).fill("same-origin"));
   });
 });
 

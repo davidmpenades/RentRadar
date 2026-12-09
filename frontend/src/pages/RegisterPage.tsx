@@ -12,9 +12,11 @@ import {
 } from "../register/registerForm";
 import { useSession } from "../session/SessionProvider";
 import { settleUnexpected, shouldLeaveAuthForm } from "../session/sessionState";
+import { useWideLayout } from "../ui/useWideLayout";
 
 type RegisterPageProps = {
   onLeave: () => void;
+  onNavigate: (path: string) => void;
 };
 
 const NO_ERRORS: Pick<FormState, "emailMessages" | "passwordMessages" | "general"> = {
@@ -25,11 +27,13 @@ const NO_ERRORS: Pick<FormState, "emailMessages" | "passwordMessages" | "general
 
 const logError = (error: unknown) => console.error(error);
 
-export function RegisterPage({ onLeave }: RegisterPageProps) {
+export function RegisterPage({ onLeave, onNavigate }: RegisterPageProps) {
   const session = useSession();
+  const showPhotos = useWideLayout() === "wide";
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState(NO_ERRORS);
   const [submitting, setSubmitting] = useState(false);
+  const [pending, setPending] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   // Un objeto nuevo por petición, para que el mismo destino vuelva a enfocarse
   const [focusRequest, setFocusRequest] = useState<{ target: FocusTarget } | null>(null);
@@ -76,9 +80,10 @@ export function RegisterPage({ onLeave }: RegisterPageProps) {
     void (async () => {
       try {
         const outcome = await settleUnexpected(() => sessionClient.register({ email, password }), logError);
-        if (outcome.kind === "registered") {
+        if (outcome.kind === "pending") {
           if (passwordInput) passwordInput.value = "";
-          session.markAuthenticated("registered");
+          setPending(true);
+          setFocusRequest({ target: "status" });
           return;
         }
         const state = formStateAfter(outcome);
@@ -101,9 +106,12 @@ export function RegisterPage({ onLeave }: RegisterPageProps) {
       passwordMessages={errors.passwordMessages}
       general={errors.general}
       submitting={submitting}
+      showPhotos={showPhotos}
+      pending={pending}
       passwordVisible={passwordVisible}
       onTogglePasswordVisible={() => setPasswordVisible((visible) => !visible)}
       onSubmit={handleSubmit}
+      onNavigate={onNavigate}
       emailRef={emailRef}
       passwordRef={passwordRef}
       statusRef={statusRef}

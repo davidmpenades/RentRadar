@@ -1,4 +1,5 @@
 import pytest
+from django.contrib import admin
 from django.http import HttpResponse
 from django.urls import URLResolver, get_resolver, include, path
 from django.views import View
@@ -11,11 +12,15 @@ from apps.core.csrf import CsrfEnforcedMixin, SessionAfterCsrfAuthentication
 from apps.users.views import LoginView, LogoutView, RegisterView
 
 UNSAFE_METHODS = ("post", "put", "patch", "delete")
+ADMIN_APP = "admin"
 
 
 def callbacks(patterns):
     for pattern in patterns:
         if isinstance(pattern, URLResolver):
+            # El panel de Django tiene su propio CSRF y se prueba aparte
+            if pattern.app_name == ADMIN_APP:
+                continue
             yield from callbacks(pattern.url_patterns)
         else:
             yield pattern.callback
@@ -66,6 +71,14 @@ def served_by_csrf_first_authentication(patterns):
     return misconfigured
 
 
+def resolvers_skipped(patterns):
+    return [
+        pattern.app_name
+        for pattern in patterns
+        if isinstance(pattern, URLResolver) and pattern.app_name == ADMIN_APP
+    ]
+
+
 def project_patterns():
     return get_resolver("config.urls").url_patterns
 
@@ -74,6 +87,17 @@ def test_every_project_view_that_changes_state_has_the_explicit_csrf_check():
     _, unguarded = check_views(project_patterns())
 
     assert unguarded == []
+
+
+def test_the_walk_skips_only_the_admin_resolver():
+    patterns = project_patterns()
+
+    assert resolvers_skipped(patterns) == [ADMIN_APP]
+    assert [
+        pattern.app_name
+        for pattern in patterns
+        if isinstance(pattern, URLResolver) and pattern.app_name
+    ] == [ADMIN_APP]
 
 
 def test_the_walk_reaches_the_registration_view():
@@ -356,3 +380,14 @@ def test_the_authentication_guard_accepts_the_declared_view_and_other_sessions()
     ]
 
     assert served_by_csrf_first_authentication(patterns) == []
+
+
+def test_the_walk_still_flags_an_unguarded_view_next_to_the_admin():
+    patterns = [
+        path("backoffice/", admin.site.urls),
+        path("x/", include([path("y/", UnguardedPost.as_view())])),
+    ]
+
+    _, unguarded = check_views(patterns)
+
+    assert unguarded == [UnguardedPost]

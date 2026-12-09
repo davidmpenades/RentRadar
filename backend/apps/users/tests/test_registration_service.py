@@ -5,7 +5,7 @@ from django.test.utils import CaptureQueriesContext
 
 from apps.core.errors import DomainValidationError
 from apps.users.models import User
-from apps.users.services import register_user
+from apps.users.services import create_superuser, create_user, register_user
 from apps.users.tests.helpers import skip_validation
 
 EMAIL = "ana@correo.es"
@@ -73,6 +73,21 @@ def test_registered_user_gets_no_admin_permissions():
     assert user.is_superuser is False
     assert not user.groups.exists()
     assert not user.user_permissions.exists()
+
+
+@pytest.mark.django_db
+def test_registered_user_is_pending_until_the_staff_approves_it():
+    user = register_user(email=EMAIL, password=PASSWORD)
+
+    user.refresh_from_db()
+    assert user.is_active is False
+
+
+@pytest.mark.django_db
+def test_the_other_ways_to_create_an_account_stay_active():
+    assert create_user(email=EMAIL, password=PASSWORD).is_active is True
+    root = create_superuser(email="root@correo.es", password=PASSWORD)
+    assert root.is_active is True
 
 
 @pytest.mark.django_db

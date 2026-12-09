@@ -594,18 +594,10 @@
                 ],
                 "responses": {
                     "201": {
-                        "headers": {
-                            "Set-Cookie": {
-                                "schema": {
-                                    "type": "string"
-                                },
-                                "description": "Cookies sessionid (HttpOnly) y csrftoken nuevas."
-                            }
-                        },
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Session"
+                                    "$ref": "#/components/schemas/RegistrationPending"
                                 }
                             }
                         },
@@ -1207,6 +1199,22 @@
                     "code"
                 ]
             },
+            "RegistrationPending": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/StatusEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "status"
+                ]
+            },
             "RegistrationRequest": {
                 "type": "object",
                 "properties": {
@@ -1253,6 +1261,13 @@
                 "required": [
                     "email"
                 ]
+            },
+            "StatusEnum": {
+                "enum": [
+                    "pending_approval"
+                ],
+                "type": "string",
+                "description": "* `pending_approval` - pending_approval"
             }
         },
         "securitySchemes": {

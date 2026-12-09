@@ -5,6 +5,7 @@ from apps.core.text import contains_lone_surrogate
 from apps.users.services import PASSWORD_MAX_LENGTH
 
 CREDENTIALS_INVALID = "credentials_invalid"
+ACCOUNT_INACTIVE = "account_inactive"
 
 
 def is_queryable_email(email):

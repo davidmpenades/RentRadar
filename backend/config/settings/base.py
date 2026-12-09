@@ -7,9 +7,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DEBUG = False
 
 INSTALLED_APPS = [
+    "django.contrib.admin",
     "django.contrib.contenttypes",
     "django.contrib.auth",
     "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
     "django.contrib.gis",
     "rest_framework",
     "drf_spectacular",
@@ -23,6 +26,9 @@ INSTALLED_APPS = [
 
 AUTH_USER_MODEL = "users.User"
 
+# La entrada necesita ver las cuentas inactivas con su contraseña; las sesiones, no
+AUTHENTICATION_BACKENDS = ["apps.users.backends.EmailPasswordBackend"]
+
 MIDDLEWARE = [
     # El primero actúa el último al volver la respuesta, tras Session y CSRF
     "apps.core.middleware.CleanMarkedResponseMiddleware",
@@ -33,8 +39,27 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+# Solo el panel de administración usa plantillas: la API responde JSON
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+# Los estáticos del panel; servirlos en producción es cosa del despliegue
+STATIC_URL = "static/"
 
 # 15 MiB de fichero más 16 KiB de cabeceras y delimitadores del multipart; el proxy
 # del despliegue debe repetir este tope
@@ -123,6 +148,25 @@ CACHES = {
         "OPTIONS": {"MAX_ENTRIES": 20000, "CULL_FREQUENCY": 10},
     },
 }
+
+
+# Por defecto el correo sale por la consola: sin la clave del servicio no hay envío real
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+# Por operación del socket: la petición no espera más (ver apps/users/notifications.py)
+EMAIL_TIMEOUT = 5
+DEFAULT_FROM_EMAIL = "RentRadar <avisos@rentradar.es>"
+
+
+def smtp_email_settings(api_key: str) -> dict:
+    # Servidor SMTP de Resend: el usuario es fijo y la contraseña es la clave
+    return {
+        "EMAIL_BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "EMAIL_HOST": "smtp.resend.com",
+        "EMAIL_PORT": 587,
+        "EMAIL_HOST_USER": "resend",
+        "EMAIL_HOST_PASSWORD": api_key,
+        "EMAIL_USE_TLS": True,
+    }
 
 
 def build_database(name: str, user: str, password: str, host: str, port: int) -> dict:

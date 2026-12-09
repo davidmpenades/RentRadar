@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 
-import { isPlainLeftClick } from "../app/navigation";
+import { AppLink } from "../app/AppLink";
 import { SiteFooter } from "../app/SiteFooter";
 import { es } from "../i18n/es";
-import { CONTACT_URL } from "../landing/contact";
+import { PhotoCollage } from "../landing/PhotoCollage";
 import { homePlaceBridge, placeWarningAfter, searchSubmission, type HomeSearch } from "../landing/homeSearch";
 import { CategoryChips } from "../search/CategoryChips";
 import { clearFilters, setText, toggleCategory, type FilterState } from "../search/filters";
@@ -17,8 +17,6 @@ type HomePageProps = {
   onSearch: (search: HomeSearch) => void;
   initialFilters?: FilterState;
 };
-
-const TILES = [1, 2, 3, 4, 5, 6, 7, 8];
 
 export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters() }: HomePageProps) {
   const [filters, setFilters] = useState(initialFilters);
@@ -39,11 +37,6 @@ export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters()
     [placeDispatch],
   );
 
-  const goToMap = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!isPlainLeftClick(event)) return;
-    event.preventDefault();
-    onNavigate("/map");
-  };
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const submission = searchSubmission({ filters, placeState, remembered });
@@ -60,11 +53,7 @@ export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters()
     <div className="h-full overflow-y-auto">
       <main>
         <div className="relative min-[900px]:px-4 min-[900px]:py-12">
-          <div aria-hidden="true" className="home-collage">
-            {TILES.map((tile) => (
-              <div key={tile} className={`home-tile home-tile-${tile}`} />
-            ))}
-          </div>
+          <PhotoCollage />
           <div className="relative mx-auto flex flex-col min-[900px]:max-w-[40rem] gap-6 bg-white p-4 min-[900px]:rounded-surface min-[900px]:p-6 min-[900px]:shadow-glass">
             <h1 className="text-2xl font-bold text-balance">{es.home.title}</h1>
             <form role="search" onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -103,9 +92,9 @@ export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters()
                 {es.home.search}
               </button>
             </form>
-            <a href="/map" onClick={goToMap} className="btn btn-secondary self-start">
+            <AppLink to="/map" onNavigate={onNavigate} className="btn btn-secondary self-start">
               {es.home.goToMap}
-            </a>
+            </AppLink>
           </div>
         </div>
         <div className="mx-auto flex max-w-[40rem] flex-col gap-3 p-4 min-[900px]:py-8">
@@ -113,12 +102,12 @@ export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters()
           <p>{es.home.demo.intro}</p>
           <p>{es.home.demo.browse}</p>
           <p className="font-semibold">{es.home.demo.question}</p>
-          <a href={CONTACT_URL} rel="noreferrer" className="btn btn-secondary self-start">
-            {es.home.demo.contact}
-          </a>
+          <AppLink to="/register" onNavigate={onNavigate} className="btn btn-secondary self-start">
+            {es.home.demo.createAccount}
+          </AppLink>
         </div>
       </main>
-      <SiteFooter />
+      <SiteFooter onNavigate={onNavigate} />
     </div>
   );
 }

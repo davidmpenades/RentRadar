@@ -23,7 +23,7 @@ export type SessionContextValue = {
   focusRequest: FocusRequest | null;
   logout: () => void;
   dismissNotice: () => void;
-  markAuthenticated: (how: "registered" | "loggedIn") => void;
+  markAuthenticated: (how: "loggedIn") => void;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -75,7 +75,7 @@ export function SessionProvider({ client, logError, children }: SessionProviderP
     setFocusRequest({ target: result.focus });
   }, []);
 
-  const markAuthenticated = useCallback((how: "registered" | "loggedIn") => {
+  const markAuthenticated = useCallback((how: "loggedIn") => {
     const result = authenticatedResult(how);
     setStatus(result.status);
     setNotice(null);

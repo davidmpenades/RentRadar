@@ -11,6 +11,11 @@ class SessionSerializer(serializers.Serializer):
     user = SessionUserSerializer(read_only=True, allow_null=True)
 
 
+# El registro no abre sesión: solo dice que la cuenta espera aprobación
+class RegistrationPendingSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=["pending_approval"], read_only=True)
+
+
 # Solo describe la petición: la vista lee el cuerpo con su lector acotado.
 # drf-spectacular añade «Request» al nombre: el componente queda RegistrationRequest
 @extend_schema_serializer(component_name="Registration")

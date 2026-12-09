@@ -1,6 +1,12 @@
-from config.env import parse_bool, parse_port, read_optional, require
+from config.env import (
+    parse_bool,
+    parse_port,
+    read_mail_api_key,
+    read_optional,
+    require,
+)
 from config.settings.base import *  # noqa: F403
-from config.settings.base import build_database
+from config.settings.base import build_database, smtp_email_settings
 
 # Lo lee el comando de demostración; sin este valor se niega a ejecutarse
 ENVIRONMENT = "development"
@@ -28,3 +34,8 @@ DATABASES = build_database(
     host=_env["DB_HOST"],
     port=parse_port("DB_PORT", _env["DB_PORT"]),
 )
+
+# Solo con la clave el correo sale por Resend; sin ella, por la consola
+_mail_api_key = read_mail_api_key(None)
+if _mail_api_key:
+    globals().update(smtp_email_settings(_mail_api_key))

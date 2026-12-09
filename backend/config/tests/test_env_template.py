@@ -3,7 +3,7 @@ import re
 import pytest
 from django.conf import settings
 
-from config.env import KNOWN_VARIABLES
+from config.env import KNOWN_VARIABLES, UNLISTED_VARIABLES
 
 TEMPLATE = settings.BASE_DIR.parent / ".env.example"
 SECTION = re.compile(r"^# --- (?P<name>.+) ---$")
@@ -75,3 +75,10 @@ def test_backend_examples_are_readable_and_not_empty(sections):
 
 def test_backend_template_enables_debug(sections):
     assert sections[BACKEND_SECTION]["DJANGO_DEBUG"][0] == "true"
+
+
+def test_the_unlisted_variables_are_read_but_stay_out_of_the_template(sections):
+    assert {"RESEND_API_KEY"} == UNLISTED_VARIABLES
+    assert UNLISTED_VARIABLES.isdisjoint(KNOWN_VARIABLES)
+    listed = {name for block in sections.values() for name in block}
+    assert UNLISTED_VARIABLES.isdisjoint(listed)

@@ -89,18 +89,26 @@ def test_the_registration_documents_each_answer_and_its_component(spec):
     responses = spec["paths"][REGISTER_PATH]["post"]["responses"]
 
     assert set(responses) == {"201", "400", "403", "405", "413", "429"}
-    assert component_name(json_schema(responses["201"])) == "Session"
+    assert component_name(json_schema(responses["201"])) == "RegistrationPending"
     assert component_name(json_schema(responses["400"])) == "RegistrationError"
     for status in ("403", "405", "413", "429"):
         assert component_name(json_schema(responses[status])) == "ApiError"
 
 
-def test_the_success_documents_the_cookies_it_sets(spec):
+def test_the_registration_documents_no_cookie_in_any_answer(spec):
     responses = spec["paths"][REGISTER_PATH]["post"]["responses"]
 
-    assert set(responses["201"]["headers"]) == {"Set-Cookie"}
-    for status in ("400", "403", "405", "413", "429"):
+    for status in responses:
         assert "headers" not in responses[status]
+
+
+def test_the_pending_component_has_only_a_status_with_one_value(spec):
+    pending = spec["components"]["schemas"]["RegistrationPending"]
+
+    assert set(pending["properties"]) == {"status"}
+    assert pending["required"] == ["status"]
+    (status_ref,) = pending["properties"]["status"]["allOf"]
+    assert resolve(spec, status_ref)["enum"] == ["pending_approval"]
 
 
 def test_the_session_component_has_a_nullable_user_with_only_the_email(spec):

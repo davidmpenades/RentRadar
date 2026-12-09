@@ -9,6 +9,7 @@ type LoginFailure = Exclude<SettledLogin, { kind: "loggedIn" }>;
 
 function loginMessage(outcome: LoginFailure): string {
   if (outcome.kind === "credentialsInvalid") return es.login.credentialsInvalid;
+  if (outcome.kind === "accountInactive") return es.login.accountInactive;
   if (outcome.kind === "throttled") return throttledMessage(outcome.retryAfterSeconds);
   return generalMessage(outcome.reason);
 }
@@ -19,7 +20,7 @@ export function formStateAfterLogin(outcome: LoginFailure): FormState {
     emailMessages: [],
     passwordMessages: [],
     general: loginMessage(outcome),
-    clearPassword: outcome.kind === "credentialsInvalid",
+    clearPassword: outcome.kind === "credentialsInvalid" || outcome.kind === "accountInactive",
     focus: "status",
     submitting: false,
   };

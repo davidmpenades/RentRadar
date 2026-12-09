@@ -3,8 +3,10 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { useFreeZoneTop } from "../map/useFreeZoneTop";
 import type { HomeSearch } from "../landing/homeSearch";
 import { HomePage } from "../pages/HomePage";
+import { LegalPage } from "../pages/LegalPage";
 import { LoginPage } from "../pages/LoginPage";
 import { MapPage } from "../pages/MapPage";
+import { PrivacyPage } from "../pages/PrivacyPage";
 import { RegisterPage } from "../pages/RegisterPage";
 import { useSession } from "../session/SessionProvider";
 import { topBarAction } from "../session/sessionState";
@@ -31,8 +33,10 @@ type PageProps = {
 function Page({ route, handoff, onLeaveToMap, onNavigate, onSearch }: PageProps) {
   if (route === "home") return <HomePage onNavigate={onNavigate} onSearch={onSearch} />;
   if (route === "notFound") return <NotFoundPage />;
-  if (route === "register" || route === "redirectToRegister") return <RegisterPage onLeave={onLeaveToMap} />;
-  if (route === "login" || route === "redirectToLogin") return <LoginPage onLeave={onLeaveToMap} />;
+  if (route === "register" || route === "redirectToRegister") return <RegisterPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
+  if (route === "login" || route === "redirectToLogin") return <LoginPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
+  if (route === "legal" || route === "redirectToLegal") return <LegalPage />;
+  if (route === "privacy" || route === "redirectToPrivacy") return <PrivacyPage />;
   return <MapPage handoff={handoff} />;
 }
 

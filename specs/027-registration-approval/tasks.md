@@ -1,0 +1,92 @@
+# Tareas 027 — Registro con aprobación, páginas legales y entrada con el aspecto de la página de inicio
+Plan: specs/027-registration-approval/plan.md · Spec: specs/027-registration-approval/spec.md (aprobada)
+
+Cada tarea termina con los tests de su capa en verde (backend: `pytest` y `ruff`; frontend: `npx vitest run`, `npm run build` y `npx eslint` de los ficheros tocados), un commit y `git log --oneline -3`. Cada test nuevo que pudiera pasar sin implementar se demuestra con su mutación (tabla del plan), sobre una copia fuera del repositorio. La casilla se marca en el commit de su tarea. Sin dependencias ni variables de entorno nuevas en el stack; ningún correo real; sin `makemigrations`. Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
+
+- [x] **T1. Registro de cuentas pendientes sin sesión y contrato nuevo.** RF-1
+  - Commit: `feat(users): register accounts pending approval without a session`
+  - Hecho cuando:
+    - `register_user` crea cuentas inactivas y las otras vías, activas;
+    - el registro responde 201 `{"status": "pending_approval"}` sin cookies ni `Vary` y no toca ninguna sesión;
+    - los campos extra no dan permisos ni aprueban, y «quién soy» da `null` tras registrar;
+    - `openapi.json` y los tipos del frontend están regenerados, con desfase 0;
+    - pytest, ruff, vitest, build y eslint en verde;
+    - mutaciones 19, 22 y 28 hechas.
+- [x] **T2. Entrada de cuentas inactivas.** RF-3, RF-4 (la sesión que deja de valer)
+  - Commit: `feat(users): tell inactive accounts apart only with the right password`
+  - Hecho cuando:
+    - el backend de autenticación propio está en `AUTHENTICATION_BACKENDS`;
+    - una cuenta inactiva con su contraseña recibe `account_inactive`, sin sesión y sin fallo anotado;
+    - una cuenta inactiva con contraseña errónea es idéntica al email desconocido (cuerpo, cabeceras, cookies, un hash, mismas consultas y la misma espera tras el límite);
+    - una sesión de una cuenta desactivada da `null`;
+    - `openapi.json` sin diferencias;
+    - mutaciones 20, 21, 26 y 27 hechas.
+- [x] **T3. Aviso por correo al responsable.** RF-5, RF-6
+  - Commit: `feat(users): email the staff when an account awaits approval`
+  - Hecho cuando:
+    - la consola es el backend por defecto y el SMTP de Resend sale solo con `RESEND_API_KEY`, que se lee solo si existe (nada en el Compose ni en `.env.example`) y queda tapada en los logs de producción;
+    - los destinatarios (superusuarios activos) se obtienen en la petición, antes de lanzar el hilo; el hilo es `daemon` y no hace consultas a la base de datos;
+    - sin superusuarios activos no se envía nada y se registra un aviso sin datos personales;
+    - el aviso lleva el email nuevo y no la contraseña, sale una vez por cuenta y nunca al aprobar;
+    - la espera es máxima; un fallo (backend que lanza o red bloqueada) da 201, cuenta creada y registro sin datos;
+    - mutaciones 24, 25 y 29 hechas.
+- [x] **T4. Panel de administración para aprobar cuentas.** RF-4
+  - Commit: `feat(admin): enable the admin panel to approve accounts`
+  - Hecho cuando:
+    - `admin`, `messages` y `staticfiles`, las plantillas, el middleware de mensajes y la dirección de los estáticos están activados y `manage.py check` no da errores;
+    - el panel está en una dirección que no es la de por defecto y la de por defecto da 404;
+    - pasan los tests de permisos (anónimo, cuenta que no es personal, personal sin permiso y superusuario), listado, filtro, búsqueda, acción «Aprobar» en lote, solo `is_active` editable, sin alta ni borrado, retirar la aprobación cierra la sesión y CSRF;
+    - la guarda CSRF del URLconf salta solo el resolver del panel;
+    - sin migraciones pendientes y sin cambios en `openapi.json`;
+    - mutaciones 23 y 30 hechas;
+    - la migración del panel en la base de datos de desarrollo la aplica el sistema una vez con `migrate`, autorizado por el responsable, fuera del commit.
+- [x] **T5. Mensajes de «pendiente» y de cuenta inactiva en el cliente.** RF-2 (sin la línea de privacidad), RF-3
+  - Commit: `feat(auth): show pending approval and inactive account messages`
+  - Hecho cuando:
+    - el cliente de sesión distingue «pendiente» y «cuenta inactiva» con esquemas estrictos y comprobación en compilación;
+    - la pantalla del registro queda sin campos ni botón, con el texto en la región de estado y el foco en ella;
+    - la entrada muestra el aviso y borra la contraseña;
+    - el registro ya no abre sesión en el cliente;
+    - vitest, build y eslint en verde;
+    - navegador a 375 × 667 y 1280 × 800 con una cuenta `t27-*` creada desde el formulario, con la consola sin errores;
+    - mutación 31 hecha.
+- [x] **T6. Una sola pieza de navegación sin recarga.** RF-12
+  - Commit: `refactor(app): share one link component for in-app navigation`
+  - Hecho cuando:
+    - la pieza compartida y su función pura tienen tests;
+    - la barra, «Ver el mapa» y los dos enlaces entre formularios la usan, con la navegación recibida por props;
+    - `isPlainLeftClick` solo se usa en la pieza compartida;
+    - navegador: sin petición de documento al seguir los enlaces, Ctrl+clic abre otra pestaña, y la barra está bien a 667 × 375;
+    - mutación 32 hecha.
+- [x] **T7. Aviso legal, privacidad y créditos de las fotos.** RF-7, RF-8
+  - Commit: `feat(legal): add the legal notice, privacy policy and photo credits`
+  - Hecho cuando:
+    - las rutas y sus redirecciones con barra final tienen tests;
+    - las dos páginas tienen título de nivel 1, región principal y secciones, «Pendiente del responsable.» y los terceros con su momento;
+    - los créditos generados de la anotación de las fotos salen solo en `/legal`, con el texto escapado;
+    - navegador a tres anchos, sin pie ni conexiones con terceros al cargar;
+    - mutaciones 11, 14, 15 y 16 hechas.
+- [x] **T8. Página de inicio con «Crea una cuenta» y enlaces del pie.** RF-9, RF-10
+  - Commit: `feat(landing): offer account creation and legal links in the footer`
+  - Hecho cuando:
+    - los textos de RF-10 son literales y «Crea una cuenta» lleva a `/register`;
+    - el fichero del destino de contacto está borrado y no queda «linkedin» en el código del frontend;
+    - el pie tiene dos enlaces de 44 px fuera de la región principal, solo en la página de inicio;
+    - navegador con teclado y foco;
+    - mutación 12 hecha.
+- [x] **T9. Fotos detrás de la entrada y el registro, y línea de privacidad.** RF-11, RF-2 (la línea)
+  - Commit: `feat(auth): show the landing collage behind login and registration`
+  - Hecho cuando:
+    - el collage es un componente compartido y el marcado de la página de inicio no cambia;
+    - las fotos se pintan solo desde 900 px;
+    - la línea con el enlace a `/privacy` mide 44 px y no lleva casilla;
+    - medidas de la caja a 375 × 667, 667 × 375, 899 × 800, 900 × 800 y 1280 × 800 (la del registro, 466 más la línea);
+    - red sin fotos por debajo de 900 px;
+    - mutación 33 hecha.
+- [x] **T10. Documentación y validación.** RF-1 a RF-12
+  - Commit: `docs(spec): validate spec 027 and update architecture and security`
+  - Hecho cuando:
+    - la arquitectura y la seguridad están actualizadas, con los hallazgos para la 011;
+    - `validation.md` recoge, RF por RF, tests, capturas, el recorrido con teclado, la consola, los límites y la tabla de mutaciones;
+    - el recorrido de punta a punta en el navegador está hecho con cuentas `t27-*` creadas desde el formulario (registro, no entra, aviso de espera con la contraseña correcta, respuesta de siempre con una incorrecta) y el aviso se ve en la salida del backend; aprobar y retirar quedan cubiertos por los tests del panel (límite);
+    - la revisión de /sdd-validate está hecha en una vuelta.

@@ -3,7 +3,7 @@ import sys
 
 import pytest
 
-from config.env import KNOWN_VARIABLES
+from config.env import KNOWN_VARIABLES, UNLISTED_VARIABLES
 
 DEVELOPMENT_ENVIRON = {
     "DJANGO_SECRET_KEY": "insecure-dev-only-not-a-secret",
@@ -37,7 +37,7 @@ def _forget_settings_modules():
 @pytest.fixture
 def load_settings(monkeypatch):
     def load(env, **environ):
-        for name in KNOWN_VARIABLES:
+        for name in KNOWN_VARIABLES | UNLISTED_VARIABLES:
             monkeypatch.delenv(name, raising=False)
         for name, value in environ.items():
             monkeypatch.setenv(name, value)

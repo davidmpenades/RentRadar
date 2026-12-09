@@ -204,20 +204,18 @@ describe("dismissResult", () => {
 });
 
 describe("authenticatedResult: lo que hace markAuthenticated", () => {
-  it.each([
-    ["registered", es.session.registered, "Cuenta creada."],
-    ["loggedIn", es.session.loggedIn, "Has entrado."],
-  ] as const)("con %s pasa a la sesión abierta y anuncia su texto", (how, announcement, text) => {
-    expect(authenticatedResult(how)).toEqual({ status: "authenticated", announcement });
-    expect(announcement).toBe(text);
+  it("con loggedIn pasa a la sesión abierta y anuncia su texto", () => {
+    expect(authenticatedResult("loggedIn")).toEqual({ status: "authenticated", announcement: es.session.loggedIn });
+    expect(es.session.loggedIn).toBe("Has entrado.");
   });
 
-  it.each(["registered", "loggedIn"] as const)(
-    "con %s, la respuesta de quién soy del arranque que llega después no la deshace",
-    (how) => {
-      expect(statusAfterWhoAmI(authenticatedResult(how).status, "anonymous")).toBe("authenticated");
-    },
-  );
+  it("la respuesta de quién soy del arranque que llega después no la deshace", () => {
+    expect(statusAfterWhoAmI(authenticatedResult("loggedIn").status, "anonymous")).toBe("authenticated");
+  });
+
+  it("el registro ya no tiene texto de sesión abierta", () => {
+    expect(Object.keys(es.session)).not.toContain("registered");
+  });
 });
 
 describe("shouldLeaveAuthForm", () => {
@@ -234,9 +232,10 @@ describe("settleUnexpected", () => {
   it.each<LogoutOutcome | RegisterOutcome | LoginOutcome>([
     { kind: "loggedOut" },
     ...FAILURE_REASONS.map((reason) => ({ kind: "failed" as const, reason })),
-    { kind: "registered" },
+    { kind: "pending" },
     { kind: "loggedIn" },
     { kind: "credentialsInvalid" },
+    { kind: "accountInactive" },
     { kind: "throttled", retryAfterSeconds: 60 },
   ])("devuelve tal cual %o, con una sola llamada y sin registrar nada", async (outcome) => {
     const run = vi.fn(async () => outcome);

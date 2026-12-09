@@ -17,9 +17,12 @@ const BASE: Props = {
   passwordMessages: [],
   general: null,
   submitting: false,
+  pending: false,
+  showPhotos: false,
   passwordVisible: false,
   onTogglePasswordVisible: noop,
   onSubmit: noop,
+  onNavigate: noop,
 };
 
 const render = (props: Partial<Props> = {}) => renderToStaticMarkup(createElement(RegistrationForm, { ...BASE, ...props }));
@@ -104,6 +107,82 @@ describe("RegistrationForm: estructura", () => {
     const region = tag(render(), /<div\b[^>]*\brole="status"[^>]*>/);
     expect(region).not.toBe("");
     expect(attr(region, "tabindex")).toBe("-1");
+  });
+});
+
+describe("RegistrationForm: la línea de privacidad", () => {
+  const html = render();
+  const link = tag(html, /<a\b[^>]*\bhref="\/privacy"[^>]*>[^<]*<\/a>/);
+
+  it("es la frase entera como enlace a /privacy, de al menos 44 px", () => {
+    expect(textOf(link)).toBe(es.register.privacy);
+    expect(es.register.privacy).toBe("Consulta cómo tratamos tus datos en la política de privacidad.");
+    expect(classesOf(link)).toEqual(expect.arrayContaining(["inline-flex", "min-h-11", "underline"]));
+  });
+
+  it("va bajo «Crear cuenta» y antes de «¿Ya tienes cuenta? Entra»", () => {
+    expect(html.indexOf('type="submit"')).toBeLessThan(html.indexOf('href="/privacy"'));
+    expect(html.indexOf('href="/privacy"')).toBeLessThan(html.indexOf('href="/login"'));
+  });
+
+  it("no lleva casilla de aceptación y el envío no depende de ella", () => {
+    expect(html).not.toContain('type="checkbox"');
+    expect(html.match(/<input\b/g)).toHaveLength(2);
+    expect(link).not.toMatch(/\bdisabled\b|aria-disabled/);
+    expect(html.indexOf("<form")).toBeLessThan(html.indexOf('type="submit"'));
+    expect(html.indexOf('href="/privacy"')).toBeGreaterThan(html.indexOf("</form>"));
+  });
+
+  it("no sale en la pantalla de cuenta pendiente", () => {
+    expect(render({ pending: true })).not.toContain('href="/privacy"');
+  });
+});
+
+describe("RegistrationForm: las fotos de la página de inicio", () => {
+  it("sin showPhotos no hay ningún elemento de collage ni tesela: no se pide ninguna foto", () => {
+    for (const pending of [false, true]) {
+      expect(render({ pending })).not.toContain("home-collage");
+      expect(render({ pending })).not.toContain("home-tile");
+    }
+  });
+
+  it.each([false, true])("con showPhotos (pending=%s) lleva el collage decorativo de 8 teselas", (pending) => {
+    const html = render({ showPhotos: true, pending });
+    expect(attr(tag(html, /<div\b[^>]*home-collage[^>]*>/), "aria-hidden")).toBe("true");
+    expect(html.match(/home-tile-\d/g)).toHaveLength(8);
+    expect(html.indexOf("home-collage")).toBeLessThan(html.indexOf("<h1"));
+  });
+
+  it("el envoltorio ancla las fotos y la caja queda blanca, opaca y por encima", () => {
+    const html = render({ showPhotos: true });
+    expect(classesOf(tag(html, /<div\b[^>]*\bmin-h-full\b[^>]*>/))).toEqual(
+      expect.arrayContaining(["relative", "min-h-full", "px-4", "py-8", "sm:py-16"]),
+    );
+    expect(classesOf(tag(html, /<div\b[^>]*\bmax-w-sm\b[^>]*>/))).toEqual(
+      expect.arrayContaining(["relative", "mx-auto", "max-w-sm", "bg-white", "p-6"]),
+    );
+  });
+});
+
+describe("RegistrationForm: cuenta pendiente", () => {
+  const html = render({ pending: true });
+
+  it("sin campos ni botón de envío: ni formulario, ni entradas, ni ojo", () => {
+    expect(html).not.toContain("<form");
+    expect(html).not.toContain("<input");
+    expect(html).not.toContain("<button");
+    expect(html).not.toContain(es.register.submit);
+  });
+
+  it("el texto va en la región de estado, enfocable por código", () => {
+    expect(textOf(statusOf(html))).toBe(es.register.pending);
+    expect(statusTagOf(html)).toContain('tabindex="-1"');
+    expect(es.register.pending).toBe("Cuenta creada. Está pendiente de aprobación: cuando se apruebe podrás entrar.");
+  });
+
+  it("conserva el título y el enlace a la entrada", () => {
+    expect(html).toContain(es.register.title);
+    expect(html).toContain('href="/login"');
   });
 });
 

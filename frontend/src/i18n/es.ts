@@ -9,19 +9,44 @@ export const es = {
     demo: {
       title: "Esto es una demostración",
       intro:
-        "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes y las cuentas son de ejemplo: aquí no se alquila, no se paga ni se contacta con nadie.",
+        "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes son de ejemplo: aquí no se alquila, no se paga ni se contacta con nadie.",
       browse:
         "Sin iniciar sesión puedes ver el mapa y los bienes de ejemplo: busca un municipio y mira los de esa zona. Cada bien aparece en una zona aproximada, no en su dirección exacta.",
-      question: "¿Quieres entrar con una cuenta de demostración?",
-      contact: "Pídela por LinkedIn",
+      question: "¿Quieres entrar con una cuenta? Crea la tuya: podrás entrar cuando se apruebe.",
+      createAccount: "Crea una cuenta",
     },
   },
   footer: {
     credit: "Obra derivada de NGMEP CC-BY 4.0 ign.es",
+    legal: "Aviso legal",
+    privacy: "Privacidad",
   },
   notFound: {
     title: "Página no encontrada",
     goToMap: "Ir al mapa",
+  },
+  legal: {
+    title: "Aviso legal",
+    pending: "Pendiente del responsable.",
+    owner: "Titular",
+    terms: "Condiciones de uso",
+    credits: {
+      title: "Créditos de las fotos",
+      intro: "Las fotos del fondo de la página de inicio son de estas personas. Se citan por cortesía.",
+    },
+  },
+  privacy: {
+    title: "Política de privacidad",
+    controller: "Quién trata tus datos",
+    data: "Qué datos tratamos y para qué",
+    rights: "Cómo ejercer tus derechos",
+    thirdParties: {
+      title: "Terceros que reciben datos",
+      intro: "Estos servicios reciben algún dato tuyo, cada uno en su momento:",
+      tiles: "El servidor de teselas del mapa, cuando abres el mapa: recibe la petición de los trozos de mapa que se muestran.",
+      photos: "Unsplash y Pexels, cuando pulsas el crédito de una foto: abres su página y reciben tu visita.",
+      mail: "El servicio de correo (Resend), por el aviso de cada registro nuevo: lleva el email de la cuenta nueva.",
+    },
   },
   topBar: {
     brand: "RentRadar",
@@ -31,7 +56,6 @@ export const es = {
   },
   session: {
     loggedOut: "Has salido",
-    registered: "Cuenta creada.",
     loggedIn: "Has entrado.",
     logoutFailed: "No se ha podido salir. Inténtalo de nuevo.",
     retry: "Reintentar",
@@ -52,6 +76,8 @@ export const es = {
     passwordHint: "Al menos {min} caracteres.",
     summary: "Revisa los campos marcados.",
     toLogin: "¿Ya tienes cuenta? Entra",
+    privacy: "Consulta cómo tratamos tus datos en la política de privacidad.",
+    pending: "Cuenta creada. Está pendiente de aprobación: cuando se apruebe podrás entrar.",
     errors: {
       timeout: "La petición ha tardado demasiado. Inténtalo de nuevo.",
       csrf: "No se ha podido enviar el formulario. Recarga la página e inténtalo de nuevo.",
@@ -84,6 +110,7 @@ export const es = {
     submit: "Entrar",
     submitting: "Entrando…",
     credentialsInvalid: "El email o la contraseña no son correctos.",
+    accountInactive: "Tu cuenta aún no está activada. Cuando se apruebe, podrás entrar.",
     toRegister: "¿No tienes cuenta? Regístrate",
   },
   panel: {
