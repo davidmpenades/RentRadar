@@ -31,7 +31,6 @@ export const es = {
   },
   session: {
     loggedOut: "Has salido",
-    registered: "Cuenta creada.",
     loggedIn: "Has entrado.",
     logoutFailed: "No se ha podido salir. Inténtalo de nuevo.",
     retry: "Reintentar",
@@ -52,6 +51,7 @@ export const es = {
     passwordHint: "Al menos {min} caracteres.",
     summary: "Revisa los campos marcados.",
     toLogin: "¿Ya tienes cuenta? Entra",
+    pending: "Cuenta creada. Está pendiente de aprobación: cuando se apruebe podrás entrar.",
     errors: {
       timeout: "La petición ha tardado demasiado. Inténtalo de nuevo.",
       csrf: "No se ha podido enviar el formulario. Recarga la página e inténtalo de nuevo.",
@@ -84,6 +84,7 @@ export const es = {
     submit: "Entrar",
     submitting: "Entrando…",
     credentialsInvalid: "El email o la contraseña no son correctos.",
+    accountInactive: "Tu cuenta aún no está activada: espera la aprobación del responsable.",
     toRegister: "¿No tienes cuenta? Regístrate",
   },
   panel: {

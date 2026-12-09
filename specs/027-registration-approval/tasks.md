@@ -40,7 +40,7 @@ Cada tarea termina con los tests de su capa en verde (backend: `pytest` y `ruff`
     - sin migraciones pendientes y sin cambios en `openapi.json`;
     - mutaciones 23 y 30 hechas;
     - la migración del panel en la base de datos de desarrollo la aplica el sistema una vez con `migrate`, autorizado por el responsable, fuera del commit.
-- [ ] **T5. Mensajes de «pendiente» y de cuenta inactiva en el cliente.** RF-2 (sin la línea de privacidad), RF-3
+- [x] **T5. Mensajes de «pendiente» y de cuenta inactiva en el cliente.** RF-2 (sin la línea de privacidad), RF-3
   - Commit: `feat(auth): show pending approval and inactive account messages`
   - Hecho cuando:
     - el cliente de sesión distingue «pendiente» y «cuenta inactiva» con esquemas estrictos y comprobación en compilación;

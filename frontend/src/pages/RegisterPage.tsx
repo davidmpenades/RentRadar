@@ -30,6 +30,7 @@ export function RegisterPage({ onLeave }: RegisterPageProps) {
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState(NO_ERRORS);
   const [submitting, setSubmitting] = useState(false);
+  const [pending, setPending] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   // Un objeto nuevo por petición, para que el mismo destino vuelva a enfocarse
   const [focusRequest, setFocusRequest] = useState<{ target: FocusTarget } | null>(null);
@@ -76,9 +77,10 @@ export function RegisterPage({ onLeave }: RegisterPageProps) {
     void (async () => {
       try {
         const outcome = await settleUnexpected(() => sessionClient.register({ email, password }), logError);
-        if (outcome.kind === "registered") {
+        if (outcome.kind === "pending") {
           if (passwordInput) passwordInput.value = "";
-          session.markAuthenticated("registered");
+          setPending(true);
+          setFocusRequest({ target: "status" });
           return;
         }
         const state = formStateAfter(outcome);
@@ -101,6 +103,7 @@ export function RegisterPage({ onLeave }: RegisterPageProps) {
       passwordMessages={errors.passwordMessages}
       general={errors.general}
       submitting={submitting}
+      pending={pending}
       passwordVisible={passwordVisible}
       onTogglePasswordVisible={() => setPasswordVisible((visible) => !visible)}
       onSubmit={handleSubmit}

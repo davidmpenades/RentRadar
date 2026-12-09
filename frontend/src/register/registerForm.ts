@@ -94,7 +94,7 @@ export function generalMessage(reason: Extract<SettledRegistration, { kind: "fai
   }
 }
 
-export function formStateAfter(outcome: Exclude<SettledRegistration, { kind: "registered" }>): FormState {
+export function formStateAfter(outcome: Exclude<SettledRegistration, { kind: "pending" }>): FormState {
   if (outcome.kind === "fieldErrors") {
     return stateFromFieldCodes(outcome.email, outcome.password, outcome.other.length > 0);
   }

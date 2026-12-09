@@ -266,7 +266,7 @@ describe("formStateAfter: el email se conserva y la contraseña solo se borra co
       { kind: "failed", reason: "network" },
     ];
     for (const outcome of outcomes) {
-      if (outcome.kind === "registered") continue;
+      if (outcome.kind === "pending") continue;
       expect(Object.keys(formStateAfter(outcome)).sort()).toEqual(
         ["clearPassword", "emailMessages", "focus", "general", "passwordMessages", "submitting"].sort(),
       );

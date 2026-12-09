@@ -5,6 +5,7 @@ import type { components } from "./schema.gen";
 import { runWithTimeout } from "./timeout";
 
 type Session = components["schemas"]["Session"];
+type RegistrationPending = components["schemas"]["RegistrationPending"];
 
 const SESSION_URL = "/api/v1/auth/session/";
 const REGISTER_URL = "/api/v1/auth/register/";
@@ -41,7 +42,7 @@ export type OtherError = (typeof OTHER_ERROR_CODES)[number] | "unknown";
 export type FailureReason = "csrf" | "request" | "network" | "server" | "invalid" | "timeout";
 
 export type RegisterOutcome =
-  | { kind: "registered" }
+  | { kind: "pending" }
   | { kind: "fieldErrors"; email: EmailError[]; password: PasswordError[]; other: OtherError[] }
   | { kind: "throttled"; retryAfterSeconds: number }
   | { kind: "failed"; reason: FailureReason };
@@ -51,6 +52,7 @@ export type LogoutOutcome = { kind: "loggedOut" } | { kind: "failed"; reason: Fa
 export type LoginOutcome =
   | { kind: "loggedIn" }
   | { kind: "credentialsInvalid" }
+  | { kind: "accountInactive" }
   | { kind: "throttled"; retryAfterSeconds: number }
   | { kind: "failed"; reason: FailureReason };
 
@@ -83,8 +85,10 @@ type SessionClientOptions<Handle> = {
 
 const sessionUserSchema = z.strictObject({ email: z.string().min(1) });
 const sessionSchema = z.strictObject({ user: sessionUserSchema.nullable() });
-// El éxito del registro y el de la entrada exigen la cuenta: un user nulo no es un éxito
-const registeredSchema = z.strictObject({ user: sessionUserSchema });
+// El éxito de la entrada exige la cuenta: un user nulo no es un éxito
+const loggedInSchema = z.strictObject({ user: sessionUserSchema });
+// El registro no abre sesión: su éxito solo dice que la cuenta espera aprobación
+const registrationPendingSchema = z.strictObject({ status: z.literal("pending_approval") });
 const apiErrorSchema = z.strictObject({
   code: z.string(),
   params: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional(),
@@ -93,6 +97,7 @@ const apiErrorSchema = z.strictObject({
 const fieldParamsSchema = z.record(z.string(), z.array(z.string()));
 // La entrada solo tiene un error de credenciales: cualquier otra forma es una respuesta inválida
 const credentialsInvalidParamsSchema = z.strictObject({ non_field: z.tuple([z.literal("credentials_invalid")]) });
+const accountInactiveParamsSchema = z.strictObject({ non_field: z.tuple([z.literal("account_inactive")]) });
 
 // Los errores propios llevan solo la causa: ni el cuerpo ni la dirección pedida
 class SessionTimeoutError extends Error {
@@ -110,6 +115,12 @@ class SessionNetworkError extends Error {
 // Comprueba en compilación que el esquema cabe en el tipo generado
 function parseSession(json: unknown): Session | null {
   const parsed = sessionSchema.safeParse(json);
+  return parsed.success ? parsed.data : null;
+}
+
+// Comprueba en compilación que el esquema cabe en el tipo generado
+function parseRegistrationPending(json: unknown): RegistrationPending | null {
+  const parsed = registrationPendingSchema.safeParse(json);
   return parsed.success ? parsed.data : null;
 }
 
@@ -167,8 +178,12 @@ function fieldErrorsFrom(params: unknown): RegisterOutcome {
   return { kind: "fieldErrors", email, password, other };
 }
 
-function isCredentialsInvalid(params: unknown): boolean {
-  return credentialsInvalidParamsSchema.safeParse(params).success;
+type LoginRejection = "credentialsInvalid" | "accountInactive" | null;
+
+function loginRejection(params: unknown): LoginRejection {
+  if (credentialsInvalidParamsSchema.safeParse(params).success) return "credentialsInvalid";
+  if (accountInactiveParamsSchema.safeParse(params).success) return "accountInactive";
+  return null;
 }
 
 // Solo el vencimiento y la red son fallos conocidos; cualquier otro error es del código y se propaga
@@ -179,9 +194,6 @@ function failureReason(error: unknown): "timeout" | "network" {
 }
 
 type Attempt<Outcome> = Outcome | { kind: "csrf" };
-type RegisterAttempt =
-  | Attempt<RegisterOutcome>
-  | { kind: "askWhoAmI"; failure: "invalid" | "timeout" | "network" };
 type LoginAttempt =
   | Attempt<LoginOutcome>
   | { kind: "askWhoAmI"; failure: "invalid" | "server" | "timeout" | "network" };
@@ -285,20 +297,14 @@ export function createSessionClient<Handle>(options: SessionClientOptions<Handle
     return { kind: "apiError", error };
   }
 
-  async function interpretRegister(response: Response): Promise<RegisterAttempt> {
+  async function interpretRegister(response: Response): Promise<Attempt<RegisterOutcome>> {
     const { status } = response;
     // El cuerpo de un error del servidor no se lee: nunca llega a la pantalla
     if (isServerError(status)) return { kind: "failed", reason: "server" };
     if (status === 201) {
-      try {
-        return registeredSchema.safeParse(await readJson(response)).success
-          ? { kind: "registered" }
-          : { kind: "askWhoAmI", failure: "invalid" };
-      } catch (error) {
-        // La cuenta pudo crearse aunque el cuerpo se cortase: se pregunta quién soy
-        if (error instanceof SessionNetworkError) return { kind: "askWhoAmI", failure: "network" };
-        throw error;
-      }
+      return parseRegistrationPending(await readJson(response))
+        ? { kind: "pending" }
+        : { kind: "failed", reason: "invalid" };
     }
     const read = await readClientError(response);
     if (read.kind !== "apiError") return read;
@@ -313,26 +319,20 @@ export function createSessionClient<Handle>(options: SessionClientOptions<Handle
     return { kind: "failed", reason: "request" };
   }
 
-  async function attemptRegister(credentials: { email: string; password: string }): Promise<RegisterAttempt> {
+  async function attemptRegister(credentials: { email: string; password: string }): Promise<Attempt<RegisterOutcome>> {
     try {
       return await postWithin(REGISTER_URL, interpretRegister, {
         email: credentials.email,
         password: credentials.password,
       });
     } catch (error) {
-      // El servidor pudo completar el registro: antes de dar el error se pregunta quién soy
-      return failureReason(error) === "timeout"
-        ? { kind: "askWhoAmI", failure: "timeout" }
-        : { kind: "failed", reason: "network" };
+      // No abre sesión: quién soy no diría si la cuenta se creó, así que el fallo se da tal cual
+      return { kind: "failed", reason: failureReason(error) };
     }
   }
 
-  async function register(credentials: { email: string; password: string }): Promise<RegisterOutcome> {
-    const attempt = await retryOnceOnCsrf(() => attemptRegister(credentials));
-    if (attempt.kind !== "askWhoAmI") return attempt;
-    return (await whoAmI()) === "authenticated"
-      ? { kind: "registered" }
-      : { kind: "failed", reason: attempt.failure };
+  function register(credentials: { email: string; password: string }): Promise<RegisterOutcome> {
+    return retryOnceOnCsrf(() => attemptRegister(credentials));
   }
 
   async function interpretLogin(response: Response): Promise<LoginAttempt> {
@@ -340,7 +340,7 @@ export function createSessionClient<Handle>(options: SessionClientOptions<Handle
     // El servidor pudo abrir la sesión antes de fallar: sin leer el cuerpo, se pregunta quién soy
     if (isServerError(status)) return { kind: "askWhoAmI", failure: "server" };
     if (status === 200) {
-      return registeredSchema.safeParse(await readJson(response)).success
+      return loggedInSchema.safeParse(await readJson(response)).success
         ? { kind: "loggedIn" }
         : { kind: "askWhoAmI", failure: "invalid" };
     }
@@ -354,7 +354,8 @@ export function createSessionClient<Handle>(options: SessionClientOptions<Handle
       return { kind: "throttled", retryAfterSeconds: seconds };
     }
     if (status === 400 && error.code === "invalid_fields") {
-      return isCredentialsInvalid(error.params) ? { kind: "credentialsInvalid" } : { kind: "failed", reason: "invalid" };
+      const rejection = loginRejection(error.params);
+      return rejection ? { kind: rejection } : { kind: "failed", reason: "invalid" };
     }
     return { kind: "failed", reason: "request" };
   }

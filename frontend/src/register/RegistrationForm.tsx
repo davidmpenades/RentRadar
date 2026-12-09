@@ -12,6 +12,8 @@ type RegistrationFormProps = {
   passwordMessages: readonly string[];
   general: string | null;
   submitting: boolean;
+  // Cuenta creada y en espera: el formulario se sustituye por el aviso
+  pending: boolean;
   passwordVisible: boolean;
   onTogglePasswordVisible: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -42,6 +44,7 @@ export function RegistrationForm({
   passwordMessages,
   general,
   submitting,
+  pending,
   passwordVisible,
   onTogglePasswordVisible,
   onSubmit,
@@ -53,6 +56,26 @@ export function RegistrationForm({
   const emailInvalid = emailMessages.length > 0;
   const passwordInvalid = passwordMessages.length > 0;
   const hint = es.register.passwordHint.replace("{min}", String(PASSWORD_MIN_LENGTH));
+
+  const toLogin = (
+    <a href="/login" className="mt-4 inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+      {es.register.toLogin}
+    </a>
+  );
+
+  if (pending) {
+    return (
+      <main className="h-full overflow-y-auto px-4 py-8 sm:py-16">
+        <div className="mx-auto w-full max-w-sm rounded-xl border border-ink/10 bg-white p-6">
+          <h1 className="text-3xl font-bold text-balance">{es.register.title}</h1>
+          <div ref={statusRef} role="status" tabIndex={-1} className="mt-6 font-semibold">
+            {es.register.pending}
+          </div>
+          {toLogin}
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="h-full overflow-y-auto px-4 py-8 sm:py-16">
@@ -132,9 +155,7 @@ export function RegistrationForm({
             {es.register.submit}
           </button>
         </form>
-        <a href="/login" className="mt-4 inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
-          {es.register.toLogin}
-        </a>
+        {toLogin}
       </div>
     </main>
   );

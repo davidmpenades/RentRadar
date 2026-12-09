@@ -19,6 +19,7 @@ const GENERAL_BY_REASON: [FailureReason | "unexpected", string][] = [
 
 const ALL_OUTCOMES: LoginFailure[] = [
   { kind: "credentialsInvalid" },
+  { kind: "accountInactive" },
   { kind: "throttled", retryAfterSeconds: 60 },
   ...GENERAL_BY_REASON.map(([reason]) => ({ kind: "failed" as const, reason })),
 ];
@@ -34,6 +35,19 @@ describe("formStateAfterLogin", () => {
       submitting: false,
     });
     expect(es.login.credentialsInvalid).toBe("El email o la contraseña no son correctos.");
+  });
+
+  it("cuenta inactiva: el aviso de espera, la contraseña borrada y el foco a la región de estado", () => {
+    expect(formStateAfterLogin({ kind: "accountInactive" })).toEqual({
+      emailMessages: [],
+      passwordMessages: [],
+      general: es.login.accountInactive,
+      clearPassword: true,
+      focus: "status",
+      submitting: false,
+    });
+    expect(es.login.accountInactive).toBe("Tu cuenta aún no está activada: espera la aprobación del responsable.");
+    expect(es.login.accountInactive).not.toBe(es.login.credentialsInvalid);
   });
 
   it.each([1, 60, 61, 900, 86400])("límite superado con %d s: el texto de espera y los dos campos conservados", (seconds) => {
@@ -58,8 +72,10 @@ describe("formStateAfterLogin", () => {
     });
   });
 
-  it.each(ALL_OUTCOMES)("con %o solo se borra la contraseña si las credenciales son incorrectas", (outcome) => {
-    expect(formStateAfterLogin(outcome).clearPassword).toBe(outcome.kind === "credentialsInvalid");
+  it.each(ALL_OUTCOMES)("con %o solo se borra la contraseña si la respuesta tocó las credenciales", (outcome) => {
+    expect(formStateAfterLogin(outcome).clearPassword).toBe(
+      outcome.kind === "credentialsInvalid" || outcome.kind === "accountInactive",
+    );
   });
 
   it.each(ALL_OUTCOMES)(

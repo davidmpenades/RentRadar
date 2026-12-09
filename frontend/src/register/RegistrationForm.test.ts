@@ -17,6 +17,7 @@ const BASE: Props = {
   passwordMessages: [],
   general: null,
   submitting: false,
+  pending: false,
   passwordVisible: false,
   onTogglePasswordVisible: noop,
   onSubmit: noop,
@@ -104,6 +105,28 @@ describe("RegistrationForm: estructura", () => {
     const region = tag(render(), /<div\b[^>]*\brole="status"[^>]*>/);
     expect(region).not.toBe("");
     expect(attr(region, "tabindex")).toBe("-1");
+  });
+});
+
+describe("RegistrationForm: cuenta pendiente", () => {
+  const html = render({ pending: true });
+
+  it("sin campos ni botón de envío: ni formulario, ni entradas, ni ojo", () => {
+    expect(html).not.toContain("<form");
+    expect(html).not.toContain("<input");
+    expect(html).not.toContain("<button");
+    expect(html).not.toContain(es.register.submit);
+  });
+
+  it("el texto va en la región de estado, enfocable por código", () => {
+    expect(textOf(statusOf(html))).toBe(es.register.pending);
+    expect(statusTagOf(html)).toContain('tabindex="-1"');
+    expect(es.register.pending).toBe("Cuenta creada. Está pendiente de aprobación: cuando se apruebe podrás entrar.");
+  });
+
+  it("conserva el título y el enlace a la entrada", () => {
+    expect(html).toContain(es.register.title);
+    expect(html).toContain('href="/login"');
   });
 });
 
