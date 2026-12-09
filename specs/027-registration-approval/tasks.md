@@ -30,7 +30,7 @@ Cada tarea termina con los tests de su capa en verde (backend: `pytest` y `ruff`
     - el aviso lleva el email nuevo y no la contraseña, sale una vez por cuenta y nunca al aprobar;
     - la espera es máxima; un fallo (backend que lanza o red bloqueada) da 201, cuenta creada y registro sin datos;
     - mutaciones 24, 25 y 29 hechas.
-- [ ] **T4. Panel de administración para aprobar cuentas.** RF-4
+- [x] **T4. Panel de administración para aprobar cuentas.** RF-4
   - Commit: `feat(admin): enable the admin panel to approve accounts`
   - Hecho cuando:
     - `admin`, `messages` y `staticfiles`, las plantillas, el middleware de mensajes y la dirección de los estáticos están activados y `manage.py check` no da errores;
