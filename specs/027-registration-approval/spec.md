@@ -70,7 +70,7 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
   - Con el par de IP y email bloqueado, se rechaza sin comprobar la contraseña, como hoy.
   - El texto vale para una cuenta pendiente y para una desactivada por el responsable (D-8). Borrador: «Tu cuenta aún no está activada: espera la aprobación del responsable.»
 - RF-4: CUANDO el responsable aprueba una cuenta pendiente en el panel de administración, EL SISTEMA permite entrar a esa cuenta desde ese momento. SI el responsable retira la aprobación, ENTONCES EL SISTEMA impide entrar a esa cuenta y su sesión abierta deja de valer.
-  - Solo el personal con permiso abre el panel: un visitante o un usuario sin ese permiso recibe el acceso denegado.
+  - Solo el personal con permiso abre el panel: un visitante o una cuenta que no es personal es enviado a la entrada del panel y no ve nada de él, y el personal sin permiso de cambio recibe el acceso denegado (403).
   - El panel se sirve desde una dirección que no es la de por defecto, activado en los tres entornos y sin exigir variables nuevas en el entorno actual del stack.
   - El administrador de usuarios identifica por email, muestra qué cuentas están pendientes y ofrece la acción «Aprobar», que se puede aplicar a varias cuentas a la vez.
 
@@ -109,10 +109,10 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
 - RF-11: MIENTRAS el ancho de la ventana es de 900 px o más, EL SISTEMA muestra la rejilla de 8 fotos de la página de inicio detrás de la caja del formulario de la entrada y del registro, y la caja conserva su posición y su tamaño; por debajo de 900 px no muestra fotos, como hoy.
   - Sin explicación de la demostración ni otros textos nuevos en la entrada y el registro: solo las fotos.
   - La caja sigue blanca y opaca, y ningún texto va directamente sobre una foto.
-  - A 1280 × 800 la caja de la entrada mide 384 × 438 y la del registro 384 × 466, ambas en (448, 120), como antes de las fotos (medidas de «Hechos de partida»).
+  - A 1280 × 800 la caja de la entrada mide 384 × 438 en (448, 120), como antes de las fotos; la del registro empieza en (448, 120), mide 384 de ancho y su alto es el de antes (466) más el de la línea de privacidad de RF-2 (medidas de «Hechos de partida»).
   - Por debajo de 900 px el navegador no pide ninguna de las fotos (024, RF-12).
   - Los colores, tipografías y botones son los ya existentes.
-  - A 375 × 667, 667 × 375 y 1280 × 800 la caja del formulario se ve entera, sin desplazamiento horizontal, y el formulario conserva sus controles de 44 px, su foco y sus etiquetas.
+  - A 375 × 667 y 1280 × 800 la caja del formulario se ve entera sin desplazar; a 667 × 375 se ve entera desplazando solo en vertical (no cabe, medida del informe de maqueta); sin desplazamiento horizontal en ninguno. El formulario conserva sus controles de 44 px, su foco y sus etiquetas.
   - Las fotos siguen sin abrir conexiones con terceros y, si una no carga, queda el fondo sólido sin icono roto.
 - RF-12: EL SISTEMA enlaza entre la entrada, el registro, la página de inicio y las páginas legales sin recargar la página y con una sola pieza de navegación compartida, usada por la barra, la página de inicio, el pie, los enlaces entre los dos formularios y el enlace a la privacidad del registro.
   - Saldan la deuda de la 015: «¿No tienes cuenta? Regístrate» y «¿Ya tienes cuenta? Entra» dejan de recargar.
@@ -123,10 +123,10 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
 ### Seguridad y permisos
 | Recurso | Visitante | Usuario aprobado | Persona pendiente | Responsable |
 |---|---|---|---|---|
-| Registrarse | puede | puede (sustituye su sesión, como hoy) | no tiene sesión | puede |
+| Registrarse | puede | puede (su sesión no cambia) | no tiene sesión | puede |
 | Entrar | puede (cuenta aprobada) | puede | rechazado con aviso de espera solo con la contraseña correcta | puede |
 | Aprobar o retirar | no | no | no | sí, en el panel |
-| Panel de administración | acceso denegado | acceso denegado | acceso denegado | sí |
+| Panel de administración | sin acceso (a la entrada del panel) | sin acceso (a la entrada del panel) | sin acceso (a la entrada del panel) | sí |
 | `/legal` y `/privacy` | puede | puede | puede | puede |
 
 - La respuesta a una contraseña incorrecta no revela si el email existe ni si está inactivo (RF-3), con una prueba de mecanismo.
@@ -153,6 +153,9 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
 - Dos registros simultáneos con el mismo email: uno crea la cuenta pendiente y el otro recibe `email_taken`; el aviso se prepara una sola vez.
 - Entrada de una cuenta inactiva con el par bloqueado por intentos: se rechaza sin comprobar la contraseña (RF-3).
 - Retirar la aprobación a una cuenta con sesión abierta: la sesión deja de valer en la siguiente petición (RF-4).
+- Personal sin permiso de cambio que intenta la acción «Aprobar»: acceso denegado y ninguna cuenta cambia (RF-4).
+- Un anónimo o una cuenta que no es personal pide el panel: es enviado a su entrada, sin ver nada de él (RF-4).
+- La dirección por defecto del panel no existe: da la página no encontrada (RF-4).
 - Responsable que aprueba y retira a la vez desde dos pestañas: gana la última escritura.
 - Servidor SMTP caído o con tiempo agotado: RF-6.
 - Remitente sin dominio verificado: el servidor de Resend solo entrega a la cuenta de Resend; el fallo con otros destinatarios entra en RF-6.
@@ -184,6 +187,7 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
 - **Cuentas sin verificar:** sin verificación del email (013), cualquiera puede registrar un email ajeno; cada registro genera un aviso al responsable. El límite de registros por hora y dirección de la 009 es la única barrera.
 - **Sin cola:** el aviso sale dentro de la petición, con un tiempo máximo.
 - **Última escritura (panel):** si se aprueba y retira a la vez, gana la última.
+- **Panel en el navegador:** su paso (aprobar, retirar) no se recorre en el navegador en esta spec; lo cubren los tests de RF-4.
 - **Implementación (D-10):** necesitará que el responsable autorice órdenes en el contenedor: la migración del panel (la aplicación del administrador trae la suya) y los tests.
 
 ## Decisiones
@@ -208,7 +212,8 @@ Respuestas del responsable a la clarificación, con la numeración del informe d
 - Los tests de pytest, vitest, `npm run build` y `npx eslint` de los ficheros tocados, en verde; `ruff` del backend en verde.
 - Cada RF con su test automático o, si es de interfaz, su verificación en navegador registrada en `validation.md`.
 - Verificación con Chrome DevTools a 375 × 667, 667 × 375 y 1280 × 800 (y a 899 y 900 px en la entrada y el registro), con capturas, un recorrido solo con teclado y la consola sin errores: registro con cuenta pendiente, entrada de una pendiente, entrada de una aprobada, la página de inicio con «Crea una cuenta», `/legal`, `/privacy` y el pie. El contraste solo se mide si la spec trae colores nuevos o algo sobre el mapa.
-- Una petición real de punta a punta con la cuenta de personal que cree el responsable: registrarse, comprobar que no entra, aprobar en el panel, entrar, retirar la aprobación y comprobar que no entra. El aviso se comprueba en la salida del backend (consola); no se envía ningún correo real.
+- Una petición real de punta a punta desde el navegador, con cuentas de prueba creadas solo desde el formulario de registro: registrarse, comprobar que no entra y que la entrada con su contraseña correcta dice que espera aprobación y con una incorrecta da la respuesta de siempre. El aviso se comprueba en la salida del backend (consola); no se envía ningún correo real.
+- Aprobar, entrar y retirar la aprobación se comprueban con tests del panel y de la entrada (cliente de pruebas), no en el navegador: abrir el panel en el navegador queda como límite.
 - Cambios que se aprueban con el responsable antes de tocarlos: la respuesta del registro y de la entrada (contrato y tipos generados), la activación del panel (aplicaciones, plantillas, middleware y ficheros estáticos), la migración de la aplicación del administrador, las órdenes en el contenedor y los usos de la base de datos de desarrollo, que solo se tocan con orden expresa.
 - La entrada, el registro, el pie y las páginas legales verificados a los anchos de «Verificación», con el texto de las páginas legales marcado como «pendiente del responsable» donde falte.
 - Un test que lea la anotación de las fotos y compruebe que la sección de créditos las incluye todas.
@@ -221,6 +226,14 @@ Cada una se hace sobre una copia fuera del repositorio, con la huella del test i
 - 15: `/privacy` no lleva la sección de créditos; mutación: pintarla en las dos páginas.
 - 16: el autor de una foto con marcado se escapa; mutación: interpretarlo como marcado.
 - Nuevas (numeración definitiva en el plan): el registro no abre sesión; una contraseña incorrecta de una cuenta inactiva da la misma respuesta que un email desconocido; el aviso de espera solo sale con la contraseña correcta; un registro con campos extra no da permisos ni aprueba; solo el personal abre el panel; la cuenta se crea aunque el aviso falle; el aviso no lleva la contraseña.
+
+## Cambios posteriores a la aprobación
+Corrigen incoherencias halladas al redactar el plan; no añaden funcionalidad.
+- Tabla de permisos: quien ya tiene sesión y se registra no cambia su sesión (RF-1); decía que la sustituía.
+- RF-11: el alto de la caja del registro es el de antes más el de la línea de privacidad de RF-2; la posición y el ancho no cambian.
+- RF-4: precisa qué es «acceso denegado» en el panel (entrada del panel para el anónimo y quien no es personal; 403 para el personal sin permiso) y añade tres casos límite.
+- RF-11: a 375 × 667 y 1280 × 800 la caja se ve entera sin desplazar y a 667 × 375 se ve entera desplazando solo en vertical (no cabe); sin desplazamiento horizontal en ninguno.
+- Criterios de finalización: aprobar y retirar se comprueban con tests, no en el navegador (límite registrado).
 
 ## Dudas abiertas
 - [NECESITA ACLARACIÓN] Identidad y contacto del titular, canal para ejercer derechos y texto del aviso legal y de `/privacy`: pendiente del responsable (RF-7, RF-8).
