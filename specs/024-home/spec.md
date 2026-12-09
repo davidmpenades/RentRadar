@@ -384,7 +384,7 @@ Borrador para aprobar con la maqueta. El responsable los aprueba o los edita ant
 - Descripción de la página estática (RF-9): «Demostración de RentRadar: busca un municipio de España y mira en el mapa bienes de ejemplo en alquiler entre particulares y profesionales.»
 
 ## Dudas abiertas
-- [NECESITA ACLARACIÓN] Fotos sustitutas del collage (RF-12): autor, página, licencia y categoría de cada una, aprobadas antes de la tarea que las incorpora.
+- Ninguna: las fotos del collage, con su autor, página, licencia y categoría, están aprobadas e incorporadas.
 
 La maqueta y los textos de D-9 están aprobados. El destino del enlace de contacto está fijado. El texto del aviso legal y de la privacidad ya no lo aporta el responsable en esta spec: pasa a la 027 (D-23).
 
