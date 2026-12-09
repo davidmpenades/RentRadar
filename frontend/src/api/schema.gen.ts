@@ -116,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/assets/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOwnAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/assets/": {
         parameters: {
             query?: never;
@@ -184,6 +200,22 @@ export interface components {
         MunicipalitySuggestionList: {
             readonly results: components["schemas"]["MunicipalitySuggestion"][];
             readonly attribution: string;
+        };
+        OwnAsset: {
+            /** Format: uuid */
+            readonly public_id: string;
+            readonly title: string;
+            readonly category_slug: string;
+            readonly category_name: string;
+            /** Format: decimal */
+            readonly price: string;
+            readonly currency: string;
+            readonly price_unit: string;
+            readonly status: string;
+        };
+        OwnAssetList: {
+            readonly results: components["schemas"]["OwnAsset"][];
+            readonly incomplete: boolean;
         };
         Photo: {
             /** Format: uuid */
@@ -727,6 +759,49 @@ export interface operations {
                 };
             };
             405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listOwnAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAssetList"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

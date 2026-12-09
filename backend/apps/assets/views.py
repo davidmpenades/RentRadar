@@ -1,27 +1,41 @@
 from django.utils.cache import patch_cache_control, patch_vary_headers
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.assets.filters import parse_public_query
-from apps.assets.selectors import visible_assets_in_zone
-from apps.assets.serializers import PublicAssetListSerializer, PublicAssetSerializer
+from apps.assets.selectors import assets_owned_by, visible_assets_in_zone
+from apps.assets.serializers import (
+    OwnAssetListSerializer,
+    OwnAssetSerializer,
+    PublicAssetListSerializer,
+    PublicAssetSerializer,
+)
 from apps.assets.zone import ZoneError
 from apps.core.api import ApiError
+from apps.core.csrf import CsrfEnforcedMixin, SessionAfterCsrfAuthentication
 from apps.core.middleware import mark_response_cookieless
 from apps.core.serializers import ApiErrorSerializer
 
 PUBLIC_LIST_LIMIT = 200
 PUBLIC_LIST_MAX_AGE = 60
+# El mismo tope que la lista pública: un solo número para las dos listas
+OWN_LIST_LIMIT = PUBLIC_LIST_LIMIT
 
 
 class PublicListThrottle(AnonRateThrottle):
     # La tasa va en la clase: THROTTLE_RATES se lee al importar y no se puede cambiar
     rate = "60/min"
     scope = "public_assets"
+
+
+class OwnAssetListThrottle(UserRateThrottle):
+    # La tasa va en la clase: THROTTLE_RATES se lee al importar y no se puede cambiar
+    rate = "60/min"
+    scope = "own_assets"
 
 
 def _bound_parameter(name, description):
@@ -105,3 +119,41 @@ class PublicAssetListView(APIView):
         # También los errores: Session y CSRF les añadirían cookies que nadie necesita
         response = super().finalize_response(request, response, *args, **kwargs)
         return mark_response_cookieless(response)
+
+
+# El mixin no exige token porque solo hay métodos seguros, pero la guarda del
+# URLconf lo pide con esta autenticación
+class OwnAssetListView(CsrfEnforcedMixin, APIView):
+    csrf_before_authentication = True
+    # Con esta clase el anónimo recibe 401 y no 403, y la sesión no se toca
+    authentication_classes = [SessionAfterCsrfAuthentication]
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [OwnAssetListThrottle]
+    http_method_names = ["get", "head"]
+
+    @extend_schema(
+        operation_id="listOwnAssets",
+        tags=["assets"],
+        # La misma cookie de sesión que el resto; la clase propia no tiene esquema
+        auth=[{"cookieAuth": []}],
+        responses={
+            200: OwnAssetListSerializer,
+            401: ApiErrorSerializer,
+            405: ApiErrorSerializer,
+            429: ApiErrorSerializer,
+        },
+    )
+    def get(self, request):
+        # El propietario sale siempre de la sesión, nunca de la petición
+        rows, incomplete = assets_owned_by(
+            owner_id=request.user.pk, limit=OWN_LIST_LIMIT
+        )
+        response = Response(
+            {
+                "results": OwnAssetSerializer(rows, many=True).data,
+                "incomplete": incomplete,
+            }
+        )
+        patch_cache_control(response, no_store=True)
+        patch_vary_headers(response, ("Cookie",))
+        return response

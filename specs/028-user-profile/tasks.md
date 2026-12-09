@@ -16,7 +16,7 @@ Reglas para todas las tareas:
     - 201 bienes dan 200 y «hay más»;
     - pytest y ruff en verde;
     - mutaciones M1, M2 y M5 hechas.
-- [ ] **T2. API de la lista de la cuenta y contrato publicado.** RF-3, RF-4, RF-5, RF-6, RF-7, RF-8, RF-9
+- [x] **T2. API de la lista de la cuenta y contrato publicado.** RF-3, RF-4, RF-5, RF-6, RF-7, RF-8, RF-9
   - Commit: `feat(assets): list the session account's assets in the API`
   - Hecho cuando:
     - `GET|HEAD /api/v1/me/assets/` responde 200 con `no-store` y `Vary: Cookie`;
