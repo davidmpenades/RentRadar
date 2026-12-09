@@ -1,5 +1,5 @@
 # Spec 027 — Registro con aprobación, páginas legales y entrada con el aspecto de la página de inicio
-Estado: aprobada
+Estado: implementada
 Depende de: spec 009 (registro, sesión y salida: cambian RF-1, RF-4, RF-10 y RF-13), spec 015 (entrada), spec 024 (página de inicio, pie y D-23, que traslada aquí las páginas legales y los créditos de las fotos; esta spec modifica sus D-2, D-5 y D-9), spec 016 (sistema visual).
 Relacionada con: spec 011 (despliegue: dominio, DNS, SPF, DKIM, exposición del panel de administración y prueba real del correo), spec 013 (correo y restablecer contraseña), spec 014 (cuenta, borrado y revisión legal).
 
