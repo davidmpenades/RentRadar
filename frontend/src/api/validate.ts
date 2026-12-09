@@ -4,7 +4,7 @@ import type { components } from "./schema.gen";
 
 type PublicAssetList = components["schemas"]["PublicAssetList"];
 
-const MAX_ASSETS = 200;
+export const MAX_ASSETS = 200;
 
 // Los máximos de texto son más holgados que los del servidor para no rechazar la lista si el backend sube un límite
 export const publicAssetSchema = z.strictObject({

@@ -37,7 +37,7 @@ Reglas para todas las tareas:
     - vitest, build y eslint en verde;
     - mutación M10 hecha;
     - navegador: entrar y salir funcionan como antes, con la consola sin errores.
-- [ ] **T4. Cliente de la lista de la cuenta.** RF-3, RF-7, RF-8, RF-9
+- [x] **T4. Cliente de la lista de la cuenta.** RF-3, RF-7, RF-8, RF-9
   - Commit: `feat(api): add the client of the account's asset list`
   - Hecho cuando:
     - el cliente pide la ruta del contrato con las cookies del mismo origen y sin cuerpo;
