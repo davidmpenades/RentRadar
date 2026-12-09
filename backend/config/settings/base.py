@@ -23,6 +23,9 @@ INSTALLED_APPS = [
 
 AUTH_USER_MODEL = "users.User"
 
+# La entrada necesita ver las cuentas inactivas con su contraseña; las sesiones, no
+AUTHENTICATION_BACKENDS = ["apps.users.backends.EmailPasswordBackend"]
+
 MIDDLEWARE = [
     # El primero actúa el último al volver la respuesta, tras Session y CSRF
     "apps.core.middleware.CleanMarkedResponseMiddleware",

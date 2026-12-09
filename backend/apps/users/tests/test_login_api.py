@@ -63,6 +63,10 @@ CREDENTIALS_REJECTED = {
     "code": "invalid_fields",
     "params": {"non_field": ["credentials_invalid"]},
 }
+INACTIVE_REJECTED = {
+    "code": "invalid_fields",
+    "params": {"non_field": ["account_inactive"]},
+}
 WRONG_PASSWORD_BODY = {"email": EMAIL, "password": WRONG_PASSWORD}
 NULL_CHARACTER = chr(0)
 IP_LIMIT = 20
@@ -286,7 +290,10 @@ WRONG_CREDENTIALS = {
     "empty-password": ({}, {"email": EMAIL, "password": ""}),
     "password-129-code-points": ({}, {"email": EMAIL, "password": "a" * 129}),
     "password-lone-surrogate": ({}, {"email": EMAIL, "password": f"vela{SURROGATE}"}),
-    "inactive-account": ({"is_active": False}, CREDENTIALS),
+    "inactive-account-wrong-password": (
+        {"is_active": False},
+        {"email": EMAIL, "password": WRONG_PASSWORD},
+    ),
     "unusable-password": ({"password": None}, CREDENTIALS),
 }
 
@@ -322,6 +329,49 @@ def test_every_wrong_credential_gets_the_same_answer(prepare, cause):
     assert response.status_code == 400
     assert response.json() == CREDENTIALS_REJECTED
     assert comparable(response) == comparable(reference)
+
+
+# --- Cuenta inactiva ----------------------------------------------------------
+
+
+def test_an_inactive_account_with_its_password_is_told_it_is_inactive(csrf_client):
+    account(is_active=False)
+    before = stored_sessions()
+
+    with untouchable_session_store():
+        response = send(csrf_client)
+
+    assert response.status_code == 400
+    assert response.json() == INACTIVE_REJECTED
+    assert_no_store(response)
+    assert SESSION_COOKIE not in response.cookies
+    assert CSRF_COOKIE not in response.cookies
+    assert stored_sessions() == before
+
+
+def test_six_correct_attempts_of_a_pending_account_are_never_throttled(csrf_client):
+    account(is_active=False)
+
+    for _ in range(PAIR_LIMIT + 1):
+        assert send(csrf_client).json() == INACTIVE_REJECTED
+
+
+def test_a_wrong_password_of_an_inactive_account_counts_as_a_failure(csrf_client):
+    account(is_active=False)
+
+    fail(csrf_client)
+
+    assert assert_throttled(send(csrf_client)) == PAIR_WAIT
+
+
+def test_with_the_pair_blocked_an_inactive_account_gets_the_throttle(
+    csrf_client, monkeypatch
+):
+    account(is_active=False)
+    fail(csrf_client)
+    forbid_credential_checks(monkeypatch)
+
+    assert assert_throttled(send(csrf_client)) == PAIR_WAIT
 
 
 # --- Sesión -------------------------------------------------------------------

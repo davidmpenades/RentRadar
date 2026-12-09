@@ -181,7 +181,6 @@ def unusable_password():
     [
         unknown_email,
         wrong_password,
-        inactive_with_its_password,
         inactive_with_a_wrong_password,
         unusable_password,
     ],
@@ -197,6 +196,27 @@ def test_each_kind_of_wrong_credentials_computes_exactly_one_hash(prepare):
 
     assert user is None
     assert encode.call_count == 1
+
+
+def test_an_inactive_account_with_its_password_is_returned_with_one_hash():
+    inactive = account(is_active=False)
+
+    with counted_hashes() as encode:
+        user = check(EMAIL, PASSWORD)
+
+    assert user == inactive
+    assert encode.call_count == 1
+
+
+def test_an_inactive_account_with_a_wrong_password_looks_like_an_unknown_email():
+    account(is_active=False)
+
+    with CaptureQueriesContext(connection) as unknown:
+        check("luis@correo.es", PASSWORD)
+    with CaptureQueriesContext(connection) as inactive:
+        check(EMAIL, WRONG_PASSWORD)
+
+    assert len(inactive) == len(unknown) == 1
 
 
 def test_a_wrong_password_of_128_code_points_computes_one_hash():

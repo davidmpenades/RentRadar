@@ -19,7 +19,7 @@ from apps.core.csrf import CsrfEnforcedMixin
 from apps.core.errors import DomainValidationError
 from apps.core.request_body import read_json_object, read_text_fields
 from apps.core.serializers import ApiErrorSerializer
-from apps.users.login import CREDENTIALS_INVALID, check_credentials
+from apps.users.login import ACCOUNT_INACTIVE, CREDENTIALS_INVALID, check_credentials
 from apps.users.serializers import (
     LoginErrorSerializer,
     LoginRequestSerializer,
@@ -171,11 +171,16 @@ class LoginView(CsrfEnforcedMixin, APIView):
         if wait is not None:
             raise Throttled(wait)
         user = check_credentials(http_request, **fields)
-        # Todas las causas dan la misma respuesta y ninguna toca la sesión
+        # Todas las causas dan la misma respuesta (salvo la cuenta inactiva con su
+        # contraseña, más abajo) y ninguna toca la sesión
         if user is None:
             # Solo un fallo de credenciales cuenta; un acierto no reinicia el contador
             failures.record_failure(pair_key)
             raise ApiError("invalid_fields", {"non_field": [CREDENTIALS_INVALID]})
+
+        # Solo con la contraseña correcta: no abre sesión ni cuenta como fallo
+        if not user.is_active:
+            raise ApiError("invalid_fields", {"non_field": [ACCOUNT_INACTIVE]})
 
         _open_session(http_request, user)
         response = Response(SessionSerializer({"user": user}).data)

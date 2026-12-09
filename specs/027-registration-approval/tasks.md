@@ -12,7 +12,7 @@ Cada tarea termina con los tests de su capa en verde (backend: `pytest` y `ruff`
     - `openapi.json` y los tipos del frontend están regenerados, con desfase 0;
     - pytest, ruff, vitest, build y eslint en verde;
     - mutaciones 19, 22 y 28 hechas.
-- [ ] **T2. Entrada de cuentas inactivas.** RF-3, RF-4 (la sesión que deja de valer)
+- [x] **T2. Entrada de cuentas inactivas.** RF-3, RF-4 (la sesión que deja de valer)
   - Commit: `feat(users): tell inactive accounts apart only with the right password`
   - Hecho cuando:
     - el backend de autenticación propio está en `AUTHENTICATION_BACKENDS`;
