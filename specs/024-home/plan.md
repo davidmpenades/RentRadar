@@ -269,6 +269,7 @@ Se queda fuera de esta spec y no se implementa aquí:
 | 10 | `HomePage.test.ts`: un solo formulario, sin anidar | `HomePage.tsx`: envolver el campo de texto en otro `form` | «un solo formulario» |
 | 13 | `photos.test.ts`: sin ficheros de más | Copia temporal de una foto con otro nombre en la carpeta | «sin ficheros de más» |
 | 17 | `route.test.ts`: `/legal` y `/privacy` dan 404 | `route.ts`: que `/legal` resuelva a `home` | «legal y privacy dan 404» |
+| 18 | `HomePage.test.ts`: el pie no tiene enlaces | `SiteFooter.tsx`: añadir un `<a>` | «no tiene enlaces ni nada enfocable» |
 
 Mutaciones 11, 12, 14, 15 y 16 (texto escapado de las páginas legales, pie fuera de `main` en `LegalPage`, entradas de los créditos, `privacy` sin créditos y autor escapado): trasladadas a la 027 (D-23) con `LegalPage.tsx`, `PhotoCredits.tsx` y su test.
 

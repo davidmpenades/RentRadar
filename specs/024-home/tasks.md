@@ -99,12 +99,12 @@ Cada tarea termina con `npx vitest run`, `npm run build` y `npx eslint` de los f
     - el enlace mide 44 px y se alcanza con Tab;
     - el correo de demostración no aparece en el código servido ni en el repositorio del frontend.
 
-- [ ] **T10. Pie de la página de inicio.** RF-1, RF-10
+- [x] **T10. Pie de la página de inicio.** RF-1, RF-10
   - Commit: `feat(home): add the footer with the municipality credit`
   - Hecho cuando:
     - `SiteFooter` pinta la cita «Obra derivada de NGMEP CC-BY 4.0 ign.es» como texto, sin enlaces, y la página de inicio lo pone después de `main`, fuera de él;
     - `HomePage.test.ts` cubre la cita literal sin «Continua», la ausencia de enlaces y que el `footer` queda fuera de `main`;
-    - `route.test.ts` cubre `/legal`, `/privacy`, `/legal/`, `/privacy/` y `/LEGAL` como página no encontrada; la mutación 17 lo pone en rojo;
+    - `route.test.ts` cubre `/legal`, `/privacy`, `/legal/`, `/privacy/` y `/LEGAL` como página no encontrada; la mutación 17 lo pone en rojo, y la 18 pone en rojo la ausencia de enlaces del pie;
     - en el navegador, a 375 × 667 y 1280 × 800:
       - el pie se ve entero al final de la página;
       - es la región de información, fuera de la región principal, y no tiene nada enfocable;

@@ -16,6 +16,9 @@ export const es = {
       contact: "Pídela por LinkedIn",
     },
   },
+  footer: {
+    credit: "Obra derivada de NGMEP CC-BY 4.0 ign.es",
+  },
   notFound: {
     title: "Página no encontrada",
     goToMap: "Ir al mapa",

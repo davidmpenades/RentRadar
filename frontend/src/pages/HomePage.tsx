@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 
 import { isPlainLeftClick } from "../app/navigation";
+import { SiteFooter } from "../app/SiteFooter";
 import { es } from "../i18n/es";
 import { CONTACT_URL } from "../landing/contact";
 import { homePlaceBridge, placeWarningAfter, searchSubmission, type HomeSearch } from "../landing/homeSearch";
@@ -117,6 +118,7 @@ export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters()
           </a>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

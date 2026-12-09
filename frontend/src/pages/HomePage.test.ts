@@ -59,7 +59,7 @@ describe("HomePage", () => {
     const html = () => page();
     const explanation = () => {
       const text = html();
-      return text.slice(text.indexOf(es.home.demo.title) - 40);
+      return text.slice(text.indexOf(es.home.demo.title) - 40, text.indexOf("<footer"));
     };
     const contactLink = () =>
       (html().match(/<a\b[^>]*>[^<]*<\/a>/g) ?? []).find((tag) => tag.includes(es.home.demo.contact)) ?? "";
@@ -99,6 +99,26 @@ describe("HomePage", () => {
       const text = explanation().replace(/<[^>]*>/g, " ");
       expect(text).not.toMatch(/@|contraseña|registr/i);
       expect(text).not.toMatch(/\b[A-ZÁÉÍÓÚÑ]{4,}\b/);
+    });
+  });
+
+  describe("el pie", () => {
+    const footer = () => page().match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? "";
+
+    it("lleva la cita de los municipios, literal", () => {
+      expect(es.footer.credit).toBe("Obra derivada de NGMEP CC-BY 4.0 ign.es");
+      expect(footer().replace(/<[^>]*>/g, "")).toBe(es.footer.credit);
+    });
+
+    it("es un solo pie, hermano de la región principal y después de ella", () => {
+      const html = page();
+      expect(html.match(/<footer\b/g)).toHaveLength(1);
+      expect(html.indexOf("</main>")).toBeGreaterThan(-1);
+      expect(html.indexOf("<footer")).toBeGreaterThan(html.indexOf("</main>"));
+    });
+
+    it("no tiene enlaces ni nada enfocable", () => {
+      expect(footer()).not.toMatch(/<(a|button|input|select|textarea)\b|tabindex/);
     });
   });
 
