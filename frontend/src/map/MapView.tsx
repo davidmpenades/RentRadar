@@ -31,8 +31,9 @@ const styleUrl = validateStyleUrl(
 const EMPTY_CIRCLES: CircleCollection = { type: "FeatureCollection", features: [] };
 const CENTERING_DURATION_MS = 200;
 
-// Cada petición lleva un número nuevo: así la misma vista pedida dos veces se atiende dos veces
-export type CenterRequest = { id: number; center: [number, number]; zoom: number };
+// Cada petición lleva un número nuevo: así la misma vista pedida dos veces se atiende dos veces.
+// Sin animación cuando el visitante aún no ha visto la vista anterior
+export type CenterRequest = { id: number; center: [number, number]; zoom: number; instant?: boolean };
 
 type MapViewProps = {
   circles: CircleCollection;
@@ -172,7 +173,11 @@ export function MapView({
     // Se da por atendida aunque no haya mapa: no debe moverlo más tarde, cuando nadie lo espera
     handledCenterId.current = centerRequest.id;
     // Sin essential: con movimiento reducido MapLibre pone la duración a cero
-    loadedMap?.easeTo({ center: centerRequest.center, zoom: centerRequest.zoom, duration: CENTERING_DURATION_MS });
+    loadedMap?.easeTo({
+      center: centerRequest.center,
+      zoom: centerRequest.zoom,
+      duration: centerRequest.instant ? 0 : CENTERING_DURATION_MS,
+    });
   }, [loadedMap, centerRequest]);
 
   useEffect(() => {

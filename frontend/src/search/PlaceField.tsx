@@ -1,18 +1,28 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 
 import { es } from "../i18n/es";
-import { listBox } from "../map/listBox";
-import { placeStatus, placeStatusText, type PlaceSearchState } from "./placeSearch";
+import { listBelowField, listBox } from "../map/listBox";
+import { Indicator } from "../ui/Indicator";
+import { placeEnterTarget, placeStatus, placeStatusText, type PlaceSearchState } from "./placeSearch";
 import type { PlaceUserEvent } from "./usePlaceSuggestions";
+
+type Placement = "mapZone" | "belowField";
 
 type PlaceFieldProps = {
   state: PlaceSearchState;
-  // La disposición que cambia el CSS a 900 px: de ella depende dónde cabe la lista
-  layout: "narrow" | "wide";
+  // La disposición que cambia el CSS a 900 px: de ella depende dónde cabe la lista sobre el mapa
+  layout?: "narrow" | "wide";
+  // Sobre el mapa, la lista esquiva sus controles; sin mapa, va justo debajo del campo
+  placement?: Placement;
+  // Un aviso junto al campo; cada intento lleva un número nuevo para que se vuelva a anunciar
+  warning?: { message: string; attempt: number };
+  // Para que quien lo usa pueda devolverle el foco
+  inputRef?: RefObject<HTMLInputElement | null>;
   dispatch: (event: PlaceUserEvent) => void;
 };
 
 const LISTBOX_ID = "place-listbox";
+const WARNING_ID = "place-warning";
 const optionId = (index: number) => `place-option-${index}`;
 
 const rectOf = (selector: string) => document.querySelector(selector)?.getBoundingClientRect() ?? null;
@@ -22,10 +32,12 @@ function useListBox(
   listRef: RefObject<HTMLDivElement | null>,
   optionsRef: RefObject<HTMLUListElement | null>,
   fieldRef: RefObject<HTMLDivElement | null>,
+  placement: Placement,
   layout: "narrow" | "wide",
   signature: string,
 ) {
   useLayoutEffect(() => {
+    if (placement !== "mapZone") return;
     const list = listRef.current;
     const zoneElement = document.querySelector("[data-map-zone]");
     if (!list || !zoneElement) return;
@@ -62,7 +74,54 @@ function useListBox(
       window.removeEventListener("resize", place);
     };
     // La firma cambia cuando cambia lo que la lista pinta y, con ello, la altura de su cabecera y su pie
-  }, [listRef, optionsRef, fieldRef, layout, signature]);
+  }, [listRef, optionsRef, fieldRef, placement, layout, signature]);
+}
+
+// Sin mapa la lista es fija y debe seguir al campo: se recoloca con cualquier desplazamiento, también el de un contenedor
+function useListBelowField(
+  listRef: RefObject<HTMLDivElement | null>,
+  optionsRef: RefObject<HTMLUListElement | null>,
+  fieldRef: RefObject<HTMLDivElement | null>,
+  placement: Placement,
+  signature: string,
+) {
+  useLayoutEffect(() => {
+    if (placement !== "belowField") return;
+    const list = listRef.current;
+    if (!list) return;
+
+    const place = () => {
+      const field = fieldRef.current;
+      if (!field) return;
+      const chromeHeight = [...list.querySelectorAll("[data-place-chrome]")].reduce(
+        (total, element) => total + element.getBoundingClientRect().height,
+        0,
+      );
+      const viewport = window.visualViewport;
+      const box = listBelowField({
+        field: field.getBoundingClientRect(),
+        viewportBottom: viewport ? viewport.offsetTop + viewport.height : window.innerHeight,
+        chromeHeight,
+      });
+      list.style.top = `${box.top}px`;
+      list.style.left = `${box.left}px`;
+      list.style.width = `${box.right - box.left}px`;
+      list.style.maxHeight = `${box.maxHeight}px`;
+      if (optionsRef.current) optionsRef.current.style.maxHeight = `${box.optionsMaxHeight}px`;
+    };
+
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    window.visualViewport?.addEventListener("resize", place);
+    window.visualViewport?.addEventListener("scroll", place);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+      window.visualViewport?.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("scroll", place);
+    };
+  }, [listRef, optionsRef, fieldRef, placement, signature]);
 }
 
 function PinIcon() {
@@ -102,8 +161,16 @@ function ClearIcon() {
   );
 }
 
-export function PlaceField({ state, layout, dispatch }: PlaceFieldProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+export function PlaceField({
+  state,
+  layout = "narrow",
+  placement = "mapZone",
+  warning,
+  inputRef: externalInputRef,
+  dispatch,
+}: PlaceFieldProps) {
+  const ownInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalInputRef ?? ownInputRef;
   const fieldRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const optionsRef = useRef<HTMLUListElement>(null);
@@ -116,7 +183,9 @@ export function PlaceField({ state, layout, dispatch }: PlaceFieldProps) {
   const showCitation = state.open && state.phase === "results" && state.results.length > 0;
   const activeId = hasOptions && state.activeIndex !== null ? optionId(state.activeIndex) : undefined;
 
-  useListBox(listRef, optionsRef, fieldRef, layout, `${state.open}|${state.phase}|${state.results.length}`);
+  const signature = `${state.open}|${state.phase}|${state.results.length}`;
+  useListBox(listRef, optionsRef, fieldRef, placement, layout, signature);
+  useListBelowField(listRef, optionsRef, fieldRef, placement, signature);
 
   // Con muchas opciones, la activa se mantiene a la vista dentro de la zona que se desplaza
   useEffect(() => {
@@ -130,6 +199,8 @@ export function PlaceField({ state, layout, dispatch }: PlaceFieldProps) {
     } else if (event.key === "Enter") {
       // Con un IME, Intro confirma la composición y no elige nada
       if (event.nativeEvent.isComposing) return;
+      // Sin lista, Intro es del formulario que contenga el campo
+      if (placeEnterTarget(state) === "form") return;
       event.preventDefault();
       dispatch({ type: "enter" });
     } else if (event.key === "Escape" && state.open) {
@@ -165,6 +236,8 @@ export function PlaceField({ state, layout, dispatch }: PlaceFieldProps) {
           aria-expanded={hasOptions}
           aria-controls={hasOptions ? LISTBOX_ID : undefined}
           aria-activedescendant={activeId}
+          aria-invalid={warning ? true : undefined}
+          aria-describedby={warning ? WARNING_ID : undefined}
           value={state.text}
           onChange={(event) => dispatch({ type: "edited", raw: event.target.value })}
           onKeyDown={handleKeyDown}
@@ -186,6 +259,17 @@ export function PlaceField({ state, layout, dispatch }: PlaceFieldProps) {
           </button>
         )}
       </div>
+      {warning && (
+        <p
+          key={warning.attempt}
+          id={WARNING_ID}
+          role="alert"
+          className="mt-2 flex items-start gap-1.5 text-sm font-semibold text-danger"
+        >
+          <Indicator className="mt-px size-[18px]" />
+          {warning.message}
+        </p>
+      )}
       <div role="status" className="sr-only">
         {statusText}
       </div>

@@ -15,9 +15,9 @@ export type WebpRejection =
 
 export type WebpCheck = { ok: true } | { ok: false; code: WebpRejection };
 
-type Chunk = { id: string; payload: number; size: number };
+export type Chunk = { id: string; payload: number; size: number };
 type Size = { width: number; height: number };
-type ImageHeader = Size & { alphaIndicator: boolean };
+export type ImageHeader = Size & { alphaIndicator: boolean };
 
 const MAX_BYTES = 16_384;
 const IMAGE_SIZE = 144;
@@ -44,7 +44,7 @@ function fourCC(view: DataView, offset: number): string {
 }
 
 // Los tamaños se operan como números sin signo: 0xFFFFFFFF nunca puede volverse negativo
-function readChunks(view: DataView): Chunk[] | null {
+export function readChunks(view: DataView): Chunk[] | null {
   const chunks: Chunk[] = [];
   let position = RIFF_HEADER_BYTES;
   while (position < view.byteLength) {
@@ -96,7 +96,7 @@ function readLosslessHeader(view: DataView, { payload, size }: Chunk): ImageHead
   };
 }
 
-const readImageHeader = (view: DataView, image: Chunk) =>
+export const readImageHeader = (view: DataView, image: Chunk) =>
   image.id === "VP8L" ? readLosslessHeader(view, image) : readLossyHeader(view, image);
 
 function readUint24(view: DataView, offset: number): number {

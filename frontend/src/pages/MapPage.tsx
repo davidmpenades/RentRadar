@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { fetchPublicAssets } from "../api/publicAssets";
+import type { SearchHandoff } from "../app/searchHandoff";
 import { es } from "../i18n/es";
 import { circlesToFeatureCollection } from "../map/circles";
 import { loadAssetsForView } from "../map/loadAssets";
@@ -11,6 +12,7 @@ import type { VisibleBounds } from "../map/requestBox";
 import { createRequestScheduler, REQUEST_DELAY_MS } from "../map/scheduler";
 import { atInitialView, type Viewport } from "../map/viewport";
 import { ResultsPanel } from "../panel/ResultsPanel";
+import { arrivalFilters, arrivalPlaceState, parseArrival } from "../search/arrival";
 import { FilterBar } from "../search/FilterBar";
 import { PlaceField } from "../search/PlaceField";
 import {
@@ -24,7 +26,7 @@ import {
   type FilterState,
 } from "../search/filters";
 import type { PlaceSuggestion } from "../search/placeSearch";
-import { usePlaceSuggestions } from "../search/usePlaceSuggestions";
+import { usePlaceSuggestions, type PlaceUserEvent } from "../search/usePlaceSuggestions";
 import {
   coversMapControls,
   foldReducer,
@@ -33,6 +35,7 @@ import {
   shouldResetFolds,
   type FoldState,
 } from "../state/foldState";
+import { arrivalOnPlaceEvent, arrivalOnReady } from "../state/arrivalStart";
 import { barView } from "../state/foldView";
 import { INITIAL_REQUEST, requestCircles, startLoading, viewState, type RequestState } from "../state/viewState";
 import { FoldButton } from "../ui/FoldButton";
@@ -52,7 +55,20 @@ function readCovers(zone: HTMLElement): boolean {
   );
 }
 
-export function MapPage() {
+type MapPageProps = {
+  handoff: SearchHandoff;
+};
+
+export function MapPage({ handoff }: MapPageProps) {
+  // Se lee sin borrar (React puede ejecutar el inicializador dos veces) y se consume al montarse
+  const [arrival] = useState(() => {
+    const pending = handoff.peek();
+    return { id: pending?.id ?? null, ...parseArrival(pending?.search) };
+  });
+  const arrivalId = arrival.id;
+  useEffect(() => {
+    if (arrivalId !== null) handoff.consume(arrivalId);
+  }, [handoff, arrivalId]);
   const [request, setRequest] = useState<RequestState>(INITIAL_REQUEST);
   const [styleFailed, setStyleFailed] = useState(false);
   // Si el foco estaba en un círculo cuando falló el estilo: «Reintentar» lo recibe al montarse
@@ -60,13 +76,13 @@ export function MapPage() {
   const styleWasFailed = useRef(false);
   const [atInitial, setAtInitial] = useState(true);
   const [resetSignal, setResetSignal] = useState(0);
-  const [filters, setFilters] = useState<FilterState>(clearFilters);
+  const [filters, setFilters] = useState<FilterState>(() => arrivalFilters(arrival));
   const [fold, dispatchFold] = useReducer(foldReducer, INITIAL_FOLD);
   // Los filtros de la petición lanzada: el panel los usa para decir «con estos filtros» solo de lo pedido con ellos
   const [requestedFilters, setRequestedFilters] = useState<AppliedFilters>(NO_FILTERS);
   const boundsRef = useRef<VisibleBounds | null>(null);
   // Lo que lee run: el estado llega tarde a una petición lanzada en el mismo evento
-  const filtersRef = useRef<AppliedFilters>(NO_FILTERS);
+  const filtersRef = useRef<AppliedFilters>(appliedFilters(arrivalFilters(arrival)));
   const schedulerRef = useRef<ReturnType<typeof createRequestScheduler<number>> | null>(null);
   const zoneRef = useRef<HTMLDivElement>(null);
   // Verdadero desde que el mapa terminó de cargar, con su estilo; falso mientras el estilo falla
@@ -79,6 +95,9 @@ export function MapPage() {
   const requestRef = useRef(request);
   const lastKeyRef = useRef<string | null>(null);
   const centeringRef = useRef(false);
+  // El lugar de la llegada espera a que el mapa cargue; editar o borrar el campo lo descarta
+  const pendingPlaceRef = useRef<PlaceSuggestion | null>(arrival.place);
+  const centerOnRef = useRef<(suggestion: PlaceSuggestion, instant: boolean) => void>(() => {});
 
   const view = viewState({
     styleFailed,
@@ -90,8 +109,8 @@ export function MapPage() {
   const layout = useWideLayout();
   const isMapReady = useCallback(() => mapReadyRef.current, []);
   // La zona libre se mide al elegir: depende de qué hay desplegado y de dónde están el zoom y la atribución en ese momento
-  const handleCenter = useCallback(
-    (suggestion: PlaceSuggestion) => {
+  const centerOn = useCallback(
+    (suggestion: PlaceSuggestion, instant: boolean) => {
       const zone = zoneRef.current;
       if (!zone) return;
       const rectOf = (selector: string) => zone.querySelector(selector)?.getBoundingClientRect() ?? null;
@@ -106,14 +125,26 @@ export function MapPage() {
       const target = centering(suggestion, free, { width: map.width, height: map.height });
       centeringRef.current = true;
       centerCountRef.current += 1;
-      setCenterRequest({ id: centerCountRef.current, ...target });
+      setCenterRequest({ id: centerCountRef.current, ...target, instant });
     },
     [layout],
   );
-  const { state: placeState, dispatch: placeDispatch } = usePlaceSuggestions({ isMapReady, onCenter: handleCenter });
+  const handleCenter = useCallback((suggestion: PlaceSuggestion) => centerOn(suggestion, false), [centerOn]);
+  const { state: placeState, dispatch: placeDispatch } = usePlaceSuggestions(
+    { isMapReady, onCenter: handleCenter },
+    arrivalPlaceState(arrival),
+  );
+  const dispatchPlace = useCallback(
+    (event: PlaceUserEvent) => {
+      pendingPlaceRef.current = arrivalOnPlaceEvent(pendingPlaceRef.current, event);
+      placeDispatch(event);
+    },
+    [placeDispatch],
+  );
   useLayoutEffect(() => {
     foldRef.current = fold;
     requestRef.current = request;
+    centerOnRef.current = centerOn;
   });
 
   // Antes de pintar, para que a 667 × 375 el panel no se vea desplegado ni un instante; después, con cada cambio de tamaño de la zona (ventana o barra)
@@ -178,7 +209,10 @@ export function MapPage() {
     mapReadyRef.current = true;
     boundsRef.current = viewport.bounds;
     setAtInitial(atInitialView(viewport));
-    schedulerRef.current?.runNow();
+    const start = arrivalOnReady(pendingPlaceRef.current);
+    pendingPlaceRef.current = start.pending;
+    if (start.action.kind === "center") centerOnRef.current(start.action.place, true);
+    else schedulerRef.current?.runNow();
   }, []);
 
   const handleMoveStart = useCallback(() => {
@@ -253,7 +287,7 @@ export function MapPage() {
           onClearText={() => changeFilters(setText(filters, ""), "now")}
           onClearAll={() => changeFilters(clearFilters(), "now")}
         >
-          <PlaceField state={placeState} layout={layout} dispatch={placeDispatch} />
+          <PlaceField state={placeState} layout={layout} dispatch={dispatchPlace} />
         </FilterBar>
       )}
       <div ref={zoneRef} data-map-zone className="relative min-h-0 flex-1">

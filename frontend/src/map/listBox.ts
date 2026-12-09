@@ -52,3 +52,18 @@ export function listBox(input: ListBoxInput): ListBox {
   const optionsMaxHeight = Math.max(0, Math.min(MAX_VISIBLE_OPTIONS * OPTION_HEIGHT_PX, maxHeight - chromeHeight));
   return { top, left, right, maxHeight, optionsMaxHeight };
 }
+
+export type ListBelowFieldInput = {
+  field: Rect;
+  // Borde de abajo de la parte visible de la pantalla: con el teclado del móvil, el del visor
+  viewportBottom: number;
+  chromeHeight: number;
+};
+
+// Sin mapa: justo debajo del campo, con su ancho, y hasta 8 px del borde de abajo
+export function listBelowField({ field, viewportBottom, chromeHeight }: ListBelowFieldInput): ListBox {
+  const top = field.bottom + FIELD_GAP_PX;
+  const maxHeight = Math.max(0, viewportBottom - EDGE_MARGIN_PX - top);
+  const optionsMaxHeight = Math.max(0, Math.min(MAX_VISIBLE_OPTIONS * OPTION_HEIGHT_PX, maxHeight - chromeHeight));
+  return { top, left: field.left, right: field.right, maxHeight, optionsMaxHeight };
+}

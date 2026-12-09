@@ -10,6 +10,10 @@ function tagsOf(name: string): Record<string, string>[] {
 
 const links = (rel: string) => tagsOf("link").filter((attributes) => attributes.rel === rel);
 const metas = (name: string) => tagsOf("meta").filter((attributes) => attributes.name === name);
+const properties = (property: string) => tagsOf("meta").filter((attributes) => attributes.property === property);
+
+const DESCRIPTION =
+  "Demostración de RentRadar: busca un municipio de España y mira en el mapa bienes de ejemplo en alquiler entre particulares y profesionales.";
 
 describe("index.html", () => {
   it("declara el icono del sitio: el SVG de public/, una sola vez", () => {
@@ -28,7 +32,36 @@ describe("index.html", () => {
     expect(metas("color-scheme")).toEqual([{ name: "color-scheme", content: "light" }]);
   });
 
-  it("se preconecta al servidor de teselas con crossorigin, porque MapLibre pide en modo CORS", () => {
-    expect(links("preconnect")).toEqual([{ rel: "preconnect", href: "https://tiles.openfreemap.org", crossorigin: "" }]);
+  it("declara la descripción de la página, de 70 a 160 caracteres", () => {
+    expect(metas("description")).toEqual([{ name: "description", content: DESCRIPTION }]);
+    const length = [...DESCRIPTION].length;
+    expect(length).toBeGreaterThanOrEqual(70);
+    expect(length).toBeLessThanOrEqual(160);
+  });
+
+  it("declara las cinco etiquetas Open Graph y ninguna más", () => {
+    const declared = tagsOf("meta")
+      .filter((attributes) => attributes.property?.startsWith("og:"))
+      .map(({ property, content }) => [property, content]);
+    expect(declared).toEqual([
+      ["og:title", "RentRadar"],
+      ["og:description", DESCRIPTION],
+      ["og:type", "website"],
+      ["og:locale", "es_ES"],
+      ["og:site_name", "RentRadar"],
+    ]);
+    expect(properties("og:title")[0]?.content).toBe(/<title>([^<]*)<\/title>/.exec(html)?.[1]);
+  });
+
+  it("no declara ninguna preconexión", () => {
+    expect(links("preconnect")).toEqual([]);
+  });
+
+  it("sin recursos de terceros: ningún enlace, script ni imagen apunta fuera del origen", () => {
+    const external = ["link", "script", "img", "source", "iframe", "meta"]
+      .flatMap(tagsOf)
+      .flatMap((attributes) => [attributes.href, attributes.src])
+      .filter((url) => url !== undefined && /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(url) && !url.startsWith("data:"));
+    expect(external).toEqual([]);
   });
 });

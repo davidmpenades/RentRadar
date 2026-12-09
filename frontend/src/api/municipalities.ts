@@ -19,7 +19,7 @@ const MAX_SUGGESTIONS = 8;
 const MAX_RETRY_AFTER_SECONDS = 86_400;
 
 // Los máximos de texto son más holgados que los del servidor para no rechazar la lista si el backend sube un límite
-const suggestionSchema = z.strictObject({
+export const suggestionSchema = z.strictObject({
   ine_code: z.string().min(1).max(16),
   name: z.string().min(1).max(200),
   province: z.string().min(1).max(100),

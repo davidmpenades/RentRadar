@@ -5,6 +5,7 @@ import { sessionClient } from "./api/session";
 import { AppShell } from "./app/AppShell";
 import { createNavigator } from "./app/navigation";
 import { resolveRoute, type Route } from "./app/route";
+import { createSearchHandoff } from "./app/searchHandoff";
 import { SessionProvider } from "./session/SessionProvider";
 import "./styles/index.css";
 
@@ -26,12 +27,13 @@ const appNavigator = createNavigator({
   getPathname: () => window.location.pathname,
   addPopStateListener: (listener) => window.addEventListener("popstate", listener),
 });
+const searchHandoff = createSearchHandoff();
 const logError = (error: unknown) => console.error(error);
 
 createRoot(root).render(
   <StrictMode>
     <SessionProvider client={sessionClient} logError={logError}>
-      <AppShell navigator={appNavigator} />
+      <AppShell navigator={appNavigator} handoff={searchHandoff} />
     </SessionProvider>
   </StrictMode>,
 );

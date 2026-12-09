@@ -1,4 +1,24 @@
 export const es = {
+  home: {
+    title: "Busca bienes en alquiler",
+    whatTitle: "¿Qué buscas?",
+    whereTitle: "¿Dónde?",
+    search: "Buscar",
+    placeWarning: "Elige un municipio de la lista",
+    goToMap: "Ver el mapa",
+    demo: {
+      title: "Esto es una demostración",
+      intro:
+        "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes y las cuentas son de ejemplo: aquí no se alquila, no se paga ni se contacta con nadie.",
+      browse:
+        "Sin iniciar sesión puedes ver el mapa y los bienes de ejemplo: busca un municipio y mira los de esa zona. Cada bien aparece en una zona aproximada, no en su dirección exacta.",
+      question: "¿Quieres entrar con una cuenta de demostración?",
+      contact: "Pídela por LinkedIn",
+    },
+  },
+  footer: {
+    credit: "Obra derivada de NGMEP CC-BY 4.0 ign.es",
+  },
   notFound: {
     title: "Página no encontrada",
     goToMap: "Ir al mapa",
