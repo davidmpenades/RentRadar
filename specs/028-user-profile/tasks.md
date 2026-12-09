@@ -56,7 +56,7 @@ Reglas para todas las tareas:
     - vitest, build y eslint en verde;
     - mutación M11 hecha;
     - navegador a 375 × 667 y 1280 × 800: carga directa con y sin sesión, Atrás tras el rechazo, consola sin errores.
-- [ ] **T6. Estado puro del menú de la cuenta.** RF-1
+- [x] **T6. Estado puro del menú de la cuenta.** RF-1
   - Commit: `feat(app): add the account menu state`
   - Hecho cuando:
     - la función pura cubre abrir y cerrar, Escape abierto y cerrado, clic dentro y fuera, foco que sale hacia fuera, hacia dentro o hacia ninguna parte, opción activada y cambio de ancho;
