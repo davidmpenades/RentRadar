@@ -1,31 +1,35 @@
 # Spec 027 — Registro con aprobación, páginas legales y entrada con el aspecto de la página de inicio
 Estado: borrador
-Depende de: spec 009 (registro, sesión y salida: cambian RF-1, RF-4, RF-10 y RF-13), spec 015 (entrada), spec 024 (página de inicio, pie y D-23, que traslada aquí las páginas legales y los créditos de las fotos), spec 016 (sistema visual).
-Relacionada con: spec 011 (despliegue: dominio, DNS, SPF, DKIM y exposición del panel de administración), spec 013 (correo y restablecer contraseña), spec 014 (cuenta, borrado y revisión legal).
+Depende de: spec 009 (registro, sesión y salida: cambian RF-1, RF-4, RF-10 y RF-13), spec 015 (entrada), spec 024 (página de inicio, pie y D-23, que traslada aquí las páginas legales y los créditos de las fotos; esta spec modifica sus D-2, D-5 y D-9), spec 016 (sistema visual).
+Relacionada con: spec 011 (despliegue: dominio, DNS, SPF, DKIM, exposición del panel de administración y prueba real del correo), spec 013 (correo y restablecer contraseña), spec 014 (cuenta, borrado y revisión legal).
 
 ## Contexto y objetivo
 RentRadar se publica primero como demostración y hoy solo entra quien recibe una cuenta de ejemplo que se pide por LinkedIn. El responsable quiere abrir el registro a cualquiera sin perder el control de quién entra: quien se registra queda pendiente y solo entra cuando el responsable lo aprueba. Para que el responsable se entere, hace falta un aviso por correo. Y antes de abrir el registro tiene que existir lo que la 024 dejó fuera (D-23): aviso legal, privacidad y créditos de las fotos, con sus enlaces en el pie.
 
 Esta spec cubre cuatro cosas, decididas por el responsable:
 1. Registro abierto con aprobación manual en el panel de administración de Django.
-2. Aviso por correo con Resend.
+2. Aviso por correo, preparado para Resend (en esta spec no se envía ningún correo real).
 3. `/legal` y `/privacy`, la sección «Créditos de las fotos» generada de la anotación de las fotos (por cortesía) y los enlaces del pie.
-4. La entrada y el registro con el mismo aspecto que la página de inicio (alcance exacto por decidir).
+4. La entrada y el registro con el mismo aspecto que la página de inicio (alcance exacto abierto, D-1) y la página de inicio que ofrece crear una cuenta en lugar de pedirla por LinkedIn.
 
-**Privacidad:** el email de quien se registra pasa a ser un dato que sale de la API propia hacia un tercero (el servicio de correo) cuando el aviso lo incluye; la política de privacidad tiene que decirlo (RF-9). El texto legal y el de privacidad no los inventa esta spec: donde falta, queda «pendiente del responsable».
+**Privacidad:** el email de quien se registra sale de la API propia hacia un tercero (el servicio de correo) cuando el aviso lo incluye; la política de privacidad lo dice (RF-8). El texto legal y el de privacidad no los inventa esta spec: donde falta, queda «pendiente del responsable». **El registro no se abre al público hasta que el responsable rellene la identidad y el contacto del titular** (condición para la 011).
 
-### Hechos de partida (leídos del repositorio el 09-12-2026)
-- **El panel de administración de Django no está activado.** La aplicación del administrador, la de mensajes y la de ficheros estáticos no están instaladas; no hay configuración de plantillas ni el middleware de mensajes, y no hay ninguna dirección del panel. Activarlo es parte de esta spec. El usuario no tiene nombre de usuario (se identifica por email), así que la configuración por defecto del administrador de usuarios no sirve tal cual. `docs/security.md` pide que el panel «no esté expuesto a internet» (decisión de despliegue en la 011).
+### Hechos de partida (leídos del repositorio el 09-12-2026; las medidas, tomadas en el navegador el mismo día sin sesión)
+- **El panel de administración de Django no está activado.** La aplicación del administrador, la de mensajes y la de ficheros estáticos no están instaladas; no hay configuración de plantillas ni el middleware de mensajes, y no hay ninguna dirección del panel. Activarlo es parte de esta spec. El usuario no tiene nombre de usuario (se identifica por email), así que el administrador de usuarios por defecto no sirve tal cual. `docs/security.md` pide que el panel «no esté expuesto a internet» (decisión de despliegue de la 011).
 - **Hoy el registro abre sesión** (009, RF-1, RF-4, RF-10 y RF-13): la respuesta es 201 con la sesión abierta y el cliente lleva al mapa con la barra en «Salir». Esta spec cambia ese contrato.
-- **La entrada no distingue la causa del fallo.** Con email desconocido, contraseña errónea o cuenta desactivada, la respuesta es la misma y se calcula un solo hash (015; `docs/architecture.md`). Una sesión ya abierta de una cuenta que se desactiva deja de autenticar.
+- **La entrada no distingue la causa del fallo.** Con email desconocido, contraseña errónea o cuenta desactivada, la respuesta es la misma y se calcula un solo hash (015; `docs/architecture.md`). Una sesión abierta de una cuenta que se desactiva deja de autenticar.
 - **Alta de cuentas.** Todas las altas pasan por un servicio; la demostración y las cuentas de prueba se crean por otra vía que no es el registro y deben seguir entrando.
-- **No hay configuración de correo.** Ni servidor, ni remitente, ni destinatario, ni avisos de error al responsable.
-- **Resend.** Sin dominio verificado, solo entrega al correo de la cuenta de Resend (remitente de pruebas). Para escribir a otras personas hace falta verificar el dominio (la 011 prevé SPF, DKIM y DMARC de `rentradar.es`). Se puede enviar con el servidor SMTP de Resend usando el soporte de correo que Django ya trae, o con su biblioteca de Python, que sería una dependencia nueva (constitución, principio 1).
+- **No hay configuración de correo.** Ni servidor, ni remitente, ni destinatario.
+- **Resend.** Sin dominio verificado, solo entrega al correo de la cuenta de Resend. Para escribir a otras personas hace falta verificar el dominio (la 011 prevé SPF, DKIM y DMARC de `rentradar.es`). Se puede enviar por su servidor SMTP con el soporte de correo que Django ya trae, sin dependencias nuevas.
 - **Pie.** Solo está en la página de inicio, con la línea «Obra derivada de NGMEP CC-BY 4.0 ign.es» y sin enlaces. `/legal` y `/privacy` dan hoy la página no encontrada.
 - **Anotación de las fotos.** Ocho fotos del collage, con autor, página y licencia cada una: seis de Unsplash y dos de Pexels.
 - **Navegación sin recarga.** La barra y la página de inicio tienen cada una su copia; los enlaces «¿No tienes cuenta? Regístrate» y «¿Ya tienes cuenta? Entra» de los formularios recargan la página (deuda de la 015). Los enlaces del pie serían el tercer uso (024, D-P14).
-- **Entrada y registro hoy.** Una caja blanca de ancho máximo 24 rem centrada sobre fondo liso, sin collage ni explicación. Las medidas en el navegador están en el informe de clarificación.
-- **La página de inicio habla de cuentas de ejemplo** y ofrece «Pídela por LinkedIn» (024, D-2, D-5 y D-9); con el registro abierto, ese texto y esa decisión entran en conflicto.
+- **Página de inicio.** Su tercer párrafo pregunta «¿Quieres entrar con una cuenta de demostración?» y ofrece «Pídela por LinkedIn», con el destino en una constante del frontend que solo usa ese botón (024, D-2, D-5 y D-9).
+- **Entrada y registro hoy.** Una caja blanca de 384 px de ancho como máximo (24 rem) centrada sobre fondo liso, sin collage ni explicación. Medidas sin sesión (rectángulo de la caja; el contenido de la zona no desborda salvo donde se indica):
+  - 375 × 667: la caja de la entrada mide 343 × 438 en (16, 88) y la del registro 343 × 466 en (16, 88); la zona de contenido mide 375 × 611 desde y = 56 y no se desplaza.
+  - 667 × 375: la caja de la entrada mide 384 × 438 y la del registro 384 × 466, ambas en (134, 120); la zona mide 667 × 319 y se desplaza (contenido de 566 y 594 px).
+  - 1280 × 800: la caja de la entrada mide 384 × 438 y la del registro 384 × 466, ambas en (448, 120); la zona mide 1280 × 744 y no se desplaza.
+- **Página de inicio, collage.** A 375 × 667 el collage es una franja de 360 × 120 en (0, 56) (el ancho de 360 es el del contenido con la barra de desplazamiento de 15 px), seguida de la caja del formulario de 360 × 448; la página mide 1060 px de alto en una zona de 611. A 667 × 375 el collage mide 652 × 120 y la página 940 px de alto en una zona de 319. A 1280 × 800 el collage es la rejilla de 1265 × 570 en (0, 56), con la caja del formulario de 640 × 474 en (312,5, 104); la página mide 974 px de alto en una zona de 744.
 
 ## Usuarios
 - **Visitante** (sin sesión): puede registrarse, intentar entrar y leer las páginas legales.
@@ -40,12 +44,13 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
 - HU-4. Como responsable, quiero un correo cuando alguien se registra para enterarme sin mirar el panel.
 - HU-5. Como visitante, quiero leer el aviso legal, la privacidad y los créditos de las fotos para saber quién está detrás y qué se hace con mis datos.
 - HU-6. Como visitante, quiero que la entrada y el registro se vean como la página de inicio para sentir que es la misma aplicación.
+- HU-7. Como visitante de la página de inicio, quiero poder crear una cuenta desde ella para no tener que pedirla por otro canal.
 
 ## Definiciones
-- **Cuenta pendiente**: cuenta creada por el registro y aún no aprobada. No puede abrir sesión.
+- **Cuenta pendiente**: cuenta creada por el registro y aún no aprobada. No puede abrir sesión. Se representa como una cuenta inactiva (D-8): el sistema no distingue «pendiente» de «desactivada por el responsable».
 - **Aprobar**: acción del responsable en el panel que permite entrar a una cuenta. Retirar la aprobación hace lo contrario.
 - **Panel de administración**: el administrador de Django, solo para el personal con permiso.
-- **Aviso**: el correo que el sistema envía por Resend.
+- **Aviso**: el correo que el sistema prepara para el responsable al crearse una cuenta pendiente.
 
 ## Requisitos funcionales
 
@@ -57,43 +62,51 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
   - Cambia el contrato publicado de la API: se hace con aprobación del responsable y se regenera el contrato y los tipos del cliente.
 - RF-2: CUANDO el registro devuelve que la cuenta espera aprobación, EL SISTEMA lo dice en la pantalla de registro, en castellano y anunciado, sin llevar al mapa, con la barra en «Entrar» y «Registrarse», y sin dejar el formulario listo para reenviar.
   - Borrador del texto, a aprobar con la maqueta: «Cuenta creada. Está pendiente de aprobación: cuando se apruebe podrás entrar.»
-- RF-3: SI alguien intenta entrar con una cuenta pendiente y su contraseña correcta, ENTONCES EL SISTEMA no abre sesión y le dice que su cuenta espera aprobación; con una contraseña incorrecta o un email desconocido, la respuesta es idéntica a la de hoy.
-  - La respuesta de la contraseña incorrecta de una cuenta pendiente es indistinguible de la de un email que no existe: mismo código, mismo cuerpo, mismo tiempo de espera y un solo cálculo de hash.
+- RF-3: SI alguien intenta entrar con una cuenta inactiva y su contraseña correcta, ENTONCES EL SISTEMA no abre sesión y le dice que su cuenta espera aprobación; con una contraseña incorrecta o un email desconocido, la respuesta es idéntica a la de hoy.
+  - La respuesta a una contraseña incorrecta de una cuenta inactiva es indistinguible de la de un email que no existe: mismo código, mismo cuerpo, mismo tiempo de espera y un solo cálculo de hash.
   - El aviso de espera no cuenta como fallo para el límite de intentos, pero la comprobación de la contraseña sí respeta el límite existente (009 y 015).
   - Con el par de IP y email bloqueado, se rechaza sin comprobar la contraseña, como hoy.
+  - El texto vale para una cuenta pendiente y para una desactivada por el responsable (D-8). Borrador: «Tu cuenta aún no está activada: espera la aprobación del responsable.»
 - RF-4: CUANDO el responsable aprueba una cuenta pendiente en el panel de administración, EL SISTEMA permite entrar a esa cuenta desde ese momento. SI el responsable retira la aprobación, ENTONCES EL SISTEMA impide entrar a esa cuenta y su sesión abierta deja de valer.
-  - Solo el personal con permiso abre el panel: un visitante o un usuario sin ese permiso no ve ni siquiera su existencia como página de datos (se le niega el acceso).
-  - El panel muestra qué cuentas están pendientes y permite aprobarlas de una en una y en lote.
+  - Solo el personal con permiso abre el panel: un visitante o un usuario sin ese permiso recibe el acceso denegado.
+  - El panel se sirve desde una dirección que no es la de por defecto, activado en los tres entornos y sin exigir variables nuevas en el entorno actual del stack.
+  - El administrador de usuarios identifica por email, muestra qué cuentas están pendientes y ofrece la acción «Aprobar», que se puede aplicar a varias cuentas a la vez.
 
 ### Aviso por correo
-- RF-5: CUANDO se crea una cuenta pendiente, EL SISTEMA envía un aviso por correo con Resend al responsable.
-  - A quién avisa, en qué momentos más y qué datos lleva el aviso se deciden en la clarificación; mientras tanto, el borrador solo contempla el aviso al responsable cuando alguien se registra, con el email de la cuenta nueva y sin la contraseña.
+- RF-5: CUANDO se crea una cuenta pendiente, EL SISTEMA prepara un aviso por correo solo para el responsable, con el email de la cuenta nueva y sin la contraseña.
+  - Por defecto el correo sale por el backend de consola de Django. Solo si están definidas las variables de entorno del servidor SMTP de Resend, sale por él. Sin dependencias nuevas.
+  - En esta spec no se envía ningún correo real ni se añaden variables al entorno del stack; la prueba real con Resend pasa a la 011 y queda como límite. La clave de Resend nunca está en el repositorio.
   - El envío tiene un tiempo máximo y no retrasa la respuesta del registro más de ese tiempo.
-  - Los datos de acceso a Resend y la dirección de destino viajan solo en variables de entorno.
-- RF-6: SI el aviso no se puede enviar (Resend caído, claves inválidas, tiempo agotado, dominio sin verificar), ENTONCES EL SISTEMA crea igualmente la cuenta pendiente, responde al registro como si el aviso hubiera salido y deja constancia del fallo sin el email ni la contraseña.
+  - Al responsable es al único que se avisa, y solo al crearse la cuenta; no se avisa a la persona ni al aprobarla.
+- RF-6: SI el aviso no se puede enviar (servidor SMTP caído, clave inválida, tiempo agotado, dominio sin verificar), ENTONCES EL SISTEMA crea igualmente la cuenta pendiente, responde al registro como si el aviso hubiera salido y deja constancia del fallo sin el email ni la contraseña.
 
 ### Páginas legales
 - RF-7: CUANDO un visitante abre `/legal`, EL SISTEMA muestra el aviso legal y, debajo, la sección «Créditos de las fotos», generada de la anotación de las fotos del collage.
-  - El texto del aviso legal lo aporta el responsable: hasta entonces, un marcador «pendiente del responsable» y ningún texto inventado.
+  - La identidad y el contacto del titular y el texto del aviso legal están «pendiente del responsable»: ningún texto inventado.
   - Cada entrada de la anotación aparece una vez, con el autor como enlace a la página de la foto y la licencia entre paréntesis. El texto de presentación, por cortesía y sin decir que sea obligatorio (024, D-22): «Las fotos del fondo de la página de inicio son de estas personas. Se citan por cortesía.»
   - Lo que viene de la anotación y del texto se pinta como texto, nunca como marcado.
   - Una foto nueva solo exige añadir su entrada a la anotación: la sección no se edita a mano.
 - RF-8: CUANDO un visitante abre `/privacy`, EL SISTEMA muestra la política de privacidad, sin la sección de créditos de las fotos.
-  - El texto lo aporta el responsable: hasta entonces, «pendiente del responsable». Lo que esta spec fija es qué terceros nombra (decisión de la clarificación): el servicio de teselas al abrir el mapa, LinkedIn al pulsar el enlace de contacto, los sitios de las fotos al pulsar un crédito y, si el aviso lleva el email, Resend.
-  - Quién figura como titular y cómo se contacta para ejercer derechos (RGPD, art. 17 incluido) lo aporta el responsable; la presentación de esos datos se decide en la clarificación.
+  - La identidad y el contacto del titular, el canal para ejercer derechos y el resto del texto están «pendiente del responsable». Esta spec no cita artículos de ninguna norma.
+  - Nombra los terceros que reciben algún dato, cada uno con su momento: el servidor de teselas del mapa, al abrir el mapa; Unsplash y Pexels, al pulsar el crédito de una foto; y el servicio de correo (Resend), por el aviso que lleva el email de quien se registra. LinkedIn no figura: la página de inicio deja de enlazarlo (RF-10).
 - RF-9: EL SISTEMA muestra en el pie de la página de inicio, además de la línea de créditos de los municipios, los enlaces «Aviso legal» y «Privacidad», que llevan a `/legal` y `/privacy` sin recargar la página.
   - Los enlaces se alcanzan con teclado, miden al menos 44 px de alto y tienen foco visible.
   - El pie sigue fuera de la región principal y es la región de información de la página.
-  - Dónde más aparece el pie (las páginas legales, la entrada y el registro) se decide en la clarificación.
+  - Dónde más aparece el pie (las páginas legales, la entrada y el registro) se decide al aprobar la maqueta.
 
-### Entrada y registro
-- RF-10: EL SISTEMA muestra la entrada y el registro con el mismo aspecto que la página de inicio.
-  - El alcance exacto (solo el collage tras la caja del formulario, o también la explicación de la demostración) se decide en la clarificación.
-  - Los colores, tipografías y botones son los ya existentes; no hay colores nuevos salvo que la clarificación lo cambie.
-  - A 375 × 667 y 1280 × 800 la caja del formulario se ve entera, sin desplazamiento horizontal, y el formulario conserva sus controles de 44 px, su foco y sus etiquetas.
+### Página de inicio, entrada y registro
+- RF-10: EL SISTEMA ofrece en la página de inicio, en el lugar del botón «Pídela por LinkedIn», un botón «Crea una cuenta» que lleva a `/register` sin recargar la página.
+  - Desaparecen el enlace a LinkedIn y la constante del destino de contacto, que queda sin uso.
+  - Se reescribe el texto de «cuentas de ejemplo» de la explicación: los bienes siguen siendo de ejemplo, pero las cuentas ya no se piden por otro canal. El texto definitivo se aprueba con la maqueta; la 024 cambia en sus D-2, D-5 y D-9.
+  - La página sigue sin colores nuevos y sin conexiones con terceros.
+- RF-11: EL SISTEMA muestra la entrada y el registro con el mismo aspecto que la página de inicio.
+  - El alcance exacto (solo el collage tras la caja del formulario, o también la explicación de la demostración) está abierto (D-1) hasta ver la maqueta.
+  - Los colores, tipografías y botones son los ya existentes.
+  - A 375 × 667, 667 × 375 y 1280 × 800 la caja del formulario se ve entera, sin desplazamiento horizontal, y el formulario conserva sus controles de 44 px, su foco y sus etiquetas.
   - Las fotos siguen sin abrir conexiones con terceros y, si una no carga, queda el fondo sólido sin icono roto.
-- RF-11: EL SISTEMA enlaza entre la entrada, el registro y la página de inicio sin recargar la página y con una sola pieza de navegación compartida.
-  - Alcance dudoso: depende de la decisión sobre la navegación compartida (024, D-P14) y sobre el «Registrarse» de la barra frente al «Pídela por LinkedIn» de la página de inicio.
+- RF-12: EL SISTEMA enlaza entre la entrada, el registro, la página de inicio y las páginas legales sin recargar la página y con una sola pieza de navegación compartida, usada por la barra, la página de inicio, el pie y los enlaces entre los dos formularios.
+  - Saldan la deuda de la 015: «¿No tienes cuenta? Regístrate» y «¿Ya tienes cuenta? Entra» dejan de recargar.
+  - Un clic con modificador (otra pestaña) o un botón que no sea el principal sigue el comportamiento normal del navegador.
 
 ## Requisitos no funcionales
 
@@ -106,15 +119,15 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
 | Panel de administración | acceso denegado | acceso denegado | acceso denegado | sí |
 | `/legal` y `/privacy` | puede | puede | puede | puede |
 
-- La respuesta a una contraseña incorrecta no revela si el email existe ni si está pendiente (RF-3), con una prueba de mecanismo.
-- El panel exige una cuenta con permiso y pasa por CSRF y sesión como el resto. No se expone a internet en producción (011); esta spec no lo despliega.
+- La respuesta a una contraseña incorrecta no revela si el email existe ni si está inactivo (RF-3), con una prueba de mecanismo.
+- El panel exige una cuenta con permiso y pasa por CSRF y sesión como el resto. Una dirección distinta de la de por defecto no es una protección, solo reduce el ruido; cómo se expone y se protege en producción lo decide la 011.
 - El backend valida toda entrada como hoy (constitución, principio 6); el frontend valida la forma de toda respuesta antes de usarla, incluida la nueva respuesta del registro y de la entrada.
-- Los secretos de Resend van solo en variables de entorno; nada de claves en el repositorio.
+- Los secretos del servicio de correo van solo en variables de entorno; ninguna clave en el repositorio.
 
 ### Privacidad
 - El aviso lleva el mínimo de datos (RF-5) y ningún dato se envía al servicio de correo salvo lo que el aviso dice.
 - El registro del fallo del aviso no incluye email ni contraseña (RF-6).
-- `/privacy` nombra todos los terceros que reciben datos del visitante (RF-8).
+- `/privacy` nombra todos los terceros que reciben datos (RF-8).
 - Ninguna página nueva guarda nada en el navegador ni abre conexiones con terceros al cargarse.
 
 ### Accesibilidad y móvil
@@ -122,40 +135,69 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
 - Las páginas legales tienen un título de nivel 1, secciones con títulos y una región principal.
 
 ### Rendimiento
-- El envío del aviso no bloquea el registro más allá del tiempo máximo (RF-5). Una cola de trabajos queda fuera de alcance (MEMORY.md: 010, 013).
+- El envío del aviso no bloquea el registro más allá del tiempo máximo (RF-5). Una cola de trabajos queda fuera de alcance.
 
 ## Casos límite
 - Registro con el email de una cuenta pendiente: `email_taken`, como hoy (no distingue pendiente de aprobada; la enumeración por el registro ya existe y la acepta la 009).
 - Registro con una sesión de otra cuenta abierta: la sesión no cambia (RF-1), a diferencia de hoy.
-- Dos registros simultáneos con el mismo email: uno crea la cuenta pendiente y el otro recibe `email_taken`; el aviso sale una sola vez.
-- Entrada de una cuenta pendiente con el par bloqueado por intentos: se rechaza sin comprobar la contraseña (RF-3).
-- Aprobar una cuenta que ya tiene sesión abierta: no ocurre, porque no se abre; si se retira la aprobación a una cuenta con sesión, esa sesión deja de valer en la siguiente petición (RF-4).
+- Dos registros simultáneos con el mismo email: uno crea la cuenta pendiente y el otro recibe `email_taken`; el aviso se prepara una sola vez.
+- Entrada de una cuenta inactiva con el par bloqueado por intentos: se rechaza sin comprobar la contraseña (RF-3).
+- Retirar la aprobación a una cuenta con sesión abierta: la sesión deja de valer en la siguiente petición (RF-4).
 - Responsable que aprueba y retira a la vez desde dos pestañas: gana la última escritura.
-- Resend responde con un error del servicio o tarda más del tiempo máximo: RF-6.
-- Remitente sin dominio verificado: Resend solo entrega a la cuenta de Resend; el fallo con otros destinatarios entra en RF-6.
+- Servidor SMTP caído o con tiempo agotado: RF-6.
+- Remitente sin dominio verificado: el servidor de Resend solo entrega a la cuenta de Resend; el fallo con otros destinatarios entra en RF-6.
 - Una foto con autor que contiene marcado (`<b>`): se pinta como texto (RF-7).
-- `/legal/`, `/privacy/` y `/LEGAL`: siguen el comportamiento de rutas de la 024 (la forma con barra final se normaliza; las variantes en mayúsculas dan la página no encontrada).
+- `/legal/` y `/privacy/`: siguen el comportamiento de rutas de la 024 (la forma con barra final se normaliza); `/LEGAL`, `/Privacy` y similares dan la página no encontrada.
 - Abrir la entrada o el registro con la sesión ya iniciada: lleva al mapa como hoy.
-- Una persona pendiente que recarga la pantalla de registro tras verlo: vuelve el formulario vacío; no se recuerda nada.
+- Recargar la pantalla de registro tras ver «pendiente de aprobación»: vuelve el formulario vacío; no se recuerda nada.
+- Una cuenta desactivada por el responsable que intenta entrar con su contraseña: recibe el mismo aviso de espera (D-8).
 
 ## Fuera de alcance
 - Verificación del email, restablecer contraseña y el aviso de nuevo inicio de sesión (013).
-- Aviso a la persona aprobada y avisos transaccionales a terceros, salvo que la clarificación los meta.
+- Aviso a la persona al aprobarse o al registrarse (D-5), y cualquier correo a terceros.
+- Envío real de correos y la prueba con Resend: pasan a la 011 (D-4).
 - Borrado de cuenta, descarga de datos y revisión legal (014); el texto legal y el de privacidad definitivos.
-- Dominio, DNS, SPF, DKIM, DMARC y la exposición del panel de administración en producción (011).
+- Dominio, DNS, SPF, DKIM, DMARC, la exposición y protección del panel de administración en producción y quién sirve sus ficheros estáticos (011).
 - Cola de trabajos o reintentos de correo.
 - Doble factor del personal.
 - Cuentas de profesionales, planes de pago y cualquier publicación de bienes por parte de una persona pendiente.
 - Cambios en `credits.json` y en las fotos del collage.
 - Cambios de colores o de tipografía; el mapa y la barra de filtros no cambian.
 
+## Límites conocidos
+- **Exposición del panel (D-10):** activado en los tres entornos en una dirección no habitual; cómo se expone y se protege en producción lo decide la 011. Hasta entonces, el panel de un despliegue sin proxy restringido sería alcanzable.
+- **Correo real (D-4):** en esta spec solo hay backend de consola; el envío por Resend, con el dominio verificado, se prueba en la 011. Hasta entonces la ruta SMTP está cubierta solo por tests con un servidor simulado y no se ha ejercido con el servicio real.
+- **Texto legal y titular (D-3):** pendiente del responsable. El registro no se abre al público sin ellos.
+- **Pendiente y desactivada (D-8):** la entrada no distingue las dos.
+- **Cuentas sin verificar:** sin verificación del email (013), cualquiera puede registrar un email ajeno; cada registro genera un aviso al responsable. El límite de registros por hora y dirección de la 009 es la única barrera.
+- **Sin cola:** el aviso sale dentro de la petición, con un tiempo máximo.
+- **Última escritura (panel):** si se aprueba y retira a la vez, gana la última.
+- **Implementación (D-10):** necesitará que el responsable autorice órdenes en el contenedor: la migración del panel (la aplicación del administrador trae la suya) y los tests.
+
+## Decisiones
+Respuestas del responsable a la clarificación, con la numeración del informe de clarificación.
+
+| Id | Duda | Decisión | Dónde queda |
+|---|---|---|---|
+| D-1 | Qué es «el mismo aspecto» en entrada y registro | **Abierta** hasta ver la maqueta. Opciones: solo el collage tras la caja; collage y explicación de la demostración; la página de inicio entera | RF-11 |
+| D-2 | «Registrarse» de la barra frente a «Pídela por LinkedIn» | El botón del tercer párrafo de la página de inicio lleva a `/register` («Crea una cuenta»); desaparecen LinkedIn y la constante de contacto; se reescribe el texto de «cuentas de ejemplo» | RF-10 |
+| D-3 | Titular en `/privacy` | Identidad y contacto del titular: «pendiente del responsable». El registro no se abre al público hasta rellenarlos (condición para la 011). Sin citar artículos | RF-7, RF-8 |
+| D-4 | Correo en desarrollo y cómo se envía | Backend de consola por defecto; SMTP de Django hacia Resend solo si están las variables. Sin dependencias nuevas. En la 027 no se envía ningún correo real ni se añaden variables al entorno del stack; la prueba real pasa a la 011 y queda como límite. Clave nunca en el repositorio | RF-5, RF-6 |
+| D-5 | A quién avisa y cuándo | Solo al responsable, al crearse una cuenta pendiente | RF-5 |
+| D-6 | Terceros en `/privacy` | Teselas al abrir el mapa; Unsplash y Pexels al pulsar un crédito; Resend por el aviso. LinkedIn no (D-2) | RF-8 |
+| D-7 | Una sola copia de la navegación sin recarga | Extraerla ahora (el pie es el tercer uso) y usarla en la barra, la página de inicio, el pie y los enlaces entre formularios | RF-12 |
+| D-8 | Qué es «pendiente» | Una cuenta inactiva de Django, sin migración propia; no se distingue de una desactivada por el responsable | RF-3, RF-4 |
+| D-9 | Aviso de cuenta pendiente al entrar | Solo con la contraseña correcta; con otra, respuesta idéntica a la de hoy | RF-3 |
+| D-10 | Cómo y dónde se activa el panel | Activado en los tres entornos, en una dirección que no es la de por defecto, sin exigir variables nuevas en el entorno actual del stack. Administrador de usuarios por email con la acción «Aprobar». Exposición y protección en producción: 011 (límite). La implementación necesitará órdenes en el contenedor autorizadas por el responsable | RF-4 |
+
 ## Criterios de finalización
 - Los tests de pytest, vitest, `npm run build` y `npx eslint` de los ficheros tocados, en verde; `ruff` del backend en verde.
 - Cada RF con su test automático o, si es de interfaz, su verificación en navegador registrada en `validation.md`.
-- Verificación con Chrome DevTools a 375 × 667, 667 × 375 y 1280 × 800, con capturas, un recorrido solo con teclado y la consola sin errores: registro con cuenta pendiente, entrada de una pendiente, entrada de una aprobada, `/legal`, `/privacy` y el pie. El contraste solo se mide si la spec trae colores nuevos o algo sobre el mapa.
-- Una petición real de punta a punta: registrarse, comprobar que no entra, aprobar en el panel con la cuenta del responsable, entrar, retirar la aprobación y comprobar que no entra. El aviso se comprueba con el backend de correo que decida la clarificación; el envío por Resend, con el correo de la cuenta de Resend, antes de dar la spec por cerrada.
-- Cambios de contrato y de configuración, aprobados por el responsable antes de tocarlos: la respuesta del registro y de la entrada (contrato y tipos generados), la activación del panel, las variables de entorno nuevas en la plantilla de variables y, si procede, una migración. La BD de desarrollo solo se toca con orden expresa.
-- El pie, las páginas legales y la entrada y el registro verificados a los anchos de «Verificación», con el texto de las páginas legales marcado como «pendiente del responsable» donde falte.
+- Verificación con Chrome DevTools a 375 × 667, 667 × 375 y 1280 × 800, con capturas, un recorrido solo con teclado y la consola sin errores: registro con cuenta pendiente, entrada de una pendiente, entrada de una aprobada, la página de inicio con «Crea una cuenta», `/legal`, `/privacy` y el pie. El contraste solo se mide si la spec trae colores nuevos o algo sobre el mapa.
+- Una petición real de punta a punta con la cuenta de personal que cree el responsable: registrarse, comprobar que no entra, aprobar en el panel, entrar, retirar la aprobación y comprobar que no entra. El aviso se comprueba en la salida del backend (consola); no se envía ningún correo real.
+- Cambios que se aprueban con el responsable antes de tocarlos: la respuesta del registro y de la entrada (contrato y tipos generados), la activación del panel (aplicaciones, plantillas, middleware y ficheros estáticos), la migración de la aplicación del administrador, las órdenes en el contenedor y los usos de la base de datos de desarrollo, que solo se tocan con orden expresa.
+- La entrada, el registro, el pie y las páginas legales verificados a los anchos de «Verificación», con el texto de las páginas legales marcado como «pendiente del responsable» donde falte.
+- Un test que lea la anotación de las fotos y compruebe que la sección de créditos las incluye todas.
 
 ### Pruebas de mecanismo
 Cada una se hace sobre una copia fuera del repositorio, con la huella del test igual en el repositorio y en la copia, la del fichero mutado restaurada y la suite completa después. Las cinco primeras vienen de la 024 (D-23) y conservan su número:
@@ -164,18 +206,10 @@ Cada una se hace sobre una copia fuera del repositorio, con la huella del test i
 - 14: cada entrada de la anotación de las fotos aparece en la sección de créditos; mutación: omitir la primera.
 - 15: `/privacy` no lleva la sección de créditos; mutación: pintarla en las dos páginas.
 - 16: el autor de una foto con marcado se escapa; mutación: interpretarlo como marcado.
-- Nuevas (numeración definitiva en el plan): el registro no abre sesión; una contraseña incorrecta de una cuenta pendiente da la misma respuesta que un email desconocido; el aviso de espera solo sale con la contraseña correcta; un registro con campos extra no da permisos ni aprueba; solo el personal abre el panel; la cuenta se crea aunque el aviso falle.
+- Nuevas (numeración definitiva en el plan): el registro no abre sesión; una contraseña incorrecta de una cuenta inactiva da la misma respuesta que un email desconocido; el aviso de espera solo sale con la contraseña correcta; un registro con campos extra no da permisos ni aprueba; solo el personal abre el panel; la cuenta se crea aunque el aviso falle; el aviso no lleva la contraseña.
 
 ## Dudas abiertas
-- [NECESITA ACLARACIÓN] Qué es «el mismo aspecto» en la entrada y el registro: solo el collage tras el formulario o también la explicación de la demostración (RF-10).
-- [NECESITA ACLARACIÓN] «Registrarse» de la barra frente a «Pídela por LinkedIn» de la página de inicio, y el texto de la explicación de la demostración con el registro abierto (RF-11; contradice 024, D-5 y D-9).
-- [NECESITA ACLARACIÓN] Cómo figura el titular en `/privacy` (nombre, empresa o autónomo, dirección de contacto) (RF-8).
-- [NECESITA ACLARACIÓN] Correo en desarrollo: backend de consola o Resend real (RF-5, RF-6).
-- [NECESITA ACLARACIÓN] A quién avisa el correo y en qué momentos: al responsable al registrarse, a la persona al aprobarse, a las dos cosas (RF-5).
-- [NECESITA ACLARACIÓN] Qué terceros nombra `/privacy` (RF-8).
-- [NECESITA ACLARACIÓN] Una sola copia de la navegación sin recarga: extraerla ahora (tercer uso) o no, y si los enlaces «Regístrate» y «Entra» pasan a usarla (RF-9, RF-11).
-- [NECESITA ACLARACIÓN] Cómo se representa «pendiente»: el estado de activa de Django o un estado propio; y qué ve el responsable en el panel (RF-4).
-- [NECESITA ACLARACIÓN] Qué dice la entrada de una cuenta pendiente con la contraseña correcta y si eso se acepta como fuga controlada (RF-3).
-- [NECESITA ACLARACIÓN] Cómo se envía por Resend: soporte SMTP de Django (sin dependencia nueva) o biblioteca de Python (dependencia nueva, requiere aprobación) (RF-5).
-- [NECESITA ACLARACIÓN] Dónde se sirve el panel y quién llega a él en la demostración desplegada (011) y qué cuenta de personal se crea en desarrollo (RF-4).
-- [NECESITA ACLARACIÓN] Texto del aviso legal y de `/privacy`, titular y canal para ejercer derechos: pendiente del responsable (RF-7, RF-8).
+- [NECESITA ACLARACIÓN] D-1: qué es «el mismo aspecto» en la entrada y el registro: solo el collage tras el formulario o también la explicación de la demostración (RF-11). Se decide con la maqueta.
+- [NECESITA ACLARACIÓN] Identidad y contacto del titular, canal para ejercer derechos y texto del aviso legal y de `/privacy`: pendiente del responsable (RF-7, RF-8).
+- [NECESITA ACLARACIÓN] Texto definitivo de la explicación de la página de inicio sin «cuentas de ejemplo» (RF-10), con la maqueta.
+- [NECESITA ACLARACIÓN] Dónde más aparece el pie (RF-9), con la maqueta.
