@@ -1,11 +1,9 @@
 import json
 import logging
-import re
 from unittest import mock
 
 import pytest
 from django.conf import settings as django_settings
-from django.contrib.auth import SESSION_KEY
 from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.sessions.models import Session
 from django.core.cache import cache
@@ -19,7 +17,6 @@ from apps.core.tests.helpers import (
     post_with_raw_cookie,
     session_queries_with,
 )
-from apps.users import views
 from apps.users.models import User
 from apps.users.tests.helpers import (
     assert_no_store,
@@ -39,6 +36,7 @@ JSON = "application/json"
 EMAIL = "ana@correo.es"
 PASSWORD = "vela roja en el puerto"
 CREDENTIALS = {"email": EMAIL, "password": PASSWORD}
+PENDING = {"status": "pending_approval"}
 TOKEN = "a1B2c3D4" * 4
 OTHER_TOKEN = "z9Y8x7W6" * 4
 SESSION_COOKIE = django_settings.SESSION_COOKIE_NAME
@@ -96,15 +94,10 @@ SESSIONS = pytest.mark.parametrize(
 )
 
 
-def session_of(response):
-    key = response.cookies[SESSION_COOKIE].value
-    return key, Session.objects.get(session_key=key).get_decoded()
-
-
 # --- Alta correcta ------------------------------------------------------------
 
 
-def test_a_valid_registration_answers_201_with_only_the_normalized_email(
+def test_a_valid_registration_creates_a_pending_account_and_answers_201(
     csrf_client,
 ):
     response = register(
@@ -112,47 +105,12 @@ def test_a_valid_registration_answers_201_with_only_the_normalized_email(
     )
 
     assert response.status_code == 201
-    assert response.json() == {"user": {"email": EMAIL}}
+    assert response.json() == PENDING
     user = User.objects.get()
     assert user.email == EMAIL
     assert user.check_password(PASSWORD)
+    assert user.is_active is False
     assert_no_store(response)
-
-
-def test_the_session_cookie_is_http_only_lax_for_fourteen_days_on_the_root_path(
-    csrf_client,
-):
-    response = register(csrf_client)
-
-    cookie = response.cookies[SESSION_COOKIE]
-    assert cookie.value
-    assert cookie["httponly"] is True
-    assert cookie["samesite"] == "Lax"
-    assert cookie["max-age"] == FOURTEEN_DAYS
-    assert cookie["path"] == "/"
-
-
-def test_a_new_csrf_token_comes_in_a_cookie_the_page_can_read(csrf_client):
-    response = register(csrf_client)
-
-    cookie = response.cookies[CSRF_COOKIE]
-    assert cookie.value != TOKEN
-    assert re.fullmatch(r"[A-Za-z0-9]{32}", cookie.value)
-    assert not cookie["httponly"]
-
-
-def test_the_new_session_belongs_to_the_created_account(csrf_client):
-    response = register(csrf_client)
-
-    _, decoded = session_of(response)
-    assert decoded[SESSION_KEY] == str(User.objects.get(email=EMAIL).pk)
-    assert Session.objects.count() == 1
-
-
-def test_the_session_cookie_varies_the_answer(csrf_client):
-    response = register(csrf_client)
-
-    assert "Cookie" in response["Vary"]
 
 
 def test_privileged_fields_ids_and_unknown_fields_are_ignored(csrf_client):
@@ -174,12 +132,12 @@ def test_privileged_fields_ids_and_unknown_fields_are_ignored(csrf_client):
     response = register(csrf_client, body)
 
     assert response.status_code == 201
-    assert response.json() == {"user": {"email": EMAIL}}
+    assert response.json() == PENDING
     user = User.objects.get()
     assert user.pk != 999_999
     assert user.is_staff is False
     assert user.is_superuser is False
-    assert user.is_active is True
+    assert user.is_active is False
     assert not user.groups.exists()
     assert not user.user_permissions.exists()
 
@@ -193,67 +151,45 @@ def test_credentials_at_the_root_next_to_a_nested_unknown_key_are_registered(
     response = register(csrf_client, body)
 
     assert response.status_code == 201
-    assert response.json() == {"user": {"email": EMAIL}}
-
-
-def test_a_failure_opening_the_session_leaves_no_account(csrf_client, monkeypatch):
-    # La cuenta y la fila de la sesión nueva se crean en la misma transacción
-    class SessionCreateFailed(Exception):
-        pass
-
-    def failing_create(self):
-        raise SessionCreateFailed
-
-    monkeypatch.setattr(SessionStore, "create", failing_create)
-
-    with pytest.raises(SessionCreateFailed):
-        register(csrf_client)
-
-    assert User.objects.count() == 0
+    assert response.json() == PENDING
 
 
 # --- La sesión anterior se descarta siempre -----------------------------------
 
 
-def assert_replaced_by_a_session_of_the_new_account(response, old_key):
+# --- El registro no toca la sesión --------------------------------------------
+
+
+def staff_session(client):
+    staff = User.objects.create(
+        email="staff@correo.es", is_staff=True, is_superuser=True
+    )
+    client.force_login(staff)
+    return client.cookies[SESSION_COOKIE].value
+
+
+STATES = pytest.mark.parametrize(
+    "prepare",
+    [no_session, anonymous_session, logged_in_session, staff_session],
+    ids=["without-session", "anonymous-session", "logged-in-session", "staff-session"],
+)
+
+
+@STATES
+def test_a_successful_registration_leaves_the_session_untouched(csrf_client, prepare):
+    key = prepare(csrf_client)
+    before = stored_sessions()
+
+    with untouchable_session_store():
+        response = register(csrf_client)
+
     assert response.status_code == 201
-    new_key, decoded = session_of(response)
-    assert new_key != old_key
-    assert not Session.objects.filter(session_key=old_key).exists()
-    assert response.cookies[CSRF_COOKIE].value != TOKEN
-    assert decoded[SESSION_KEY] == str(User.objects.get(email=EMAIL).pk)
-    assert "basket" not in decoded
-
-
-def test_an_anonymous_session_with_data_is_discarded(csrf_client):
-    old_key = anonymous_session(csrf_client)
-
-    response = register(csrf_client)
-
-    assert_replaced_by_a_session_of_the_new_account(response, old_key)
-
-
-def test_a_session_of_another_account_is_discarded(csrf_client):
-    old_key = logged_in_session(csrf_client)
-
-    response = register(csrf_client)
-
-    assert_replaced_by_a_session_of_the_new_account(response, old_key)
-
-
-def test_a_session_of_the_same_account_is_discarded_too(csrf_client, monkeypatch):
-    # login() conserva la clave si la sesión ya es de esa cuenta: solo flush() la cambia
-    user = User.objects.create(email=EMAIL)
-    csrf_client.force_login(user)
-    session = csrf_client.session
-    session["basket"] = "kept-before"
-    session.save()
-    old_key = csrf_client.cookies[SESSION_COOKIE].value
-    monkeypatch.setattr(views, "register_user", lambda *, email, password: user)
-
-    response = register(csrf_client)
-
-    assert_replaced_by_a_session_of_the_new_account(response, old_key)
+    assert response.json() == PENDING
+    assert not response.cookies
+    assert "Cookie" not in response.headers.get("Vary", "")
+    assert stored_sessions() == before
+    if key is not None:
+        assert csrf_client.cookies[SESSION_COOKIE].value == key
 
 
 # --- Cookie de sesión mal formada ---------------------------------------------
@@ -270,9 +206,9 @@ def test_a_malformed_session_cookie_is_ignored_when_registering(value):
     )
 
     assert response.status_code == 201
-    new_key = response.cookies[SESSION_COOKIE].value
-    assert re.fullmatch(r"[a-z0-9]{32}", new_key)
-    assert Session.objects.get().session_key == new_key
+    assert response.json() == PENDING
+    assert_session_cookie_deleted(response)
+    assert not Session.objects.exists()
     assert User.objects.get().email == EMAIL
     assert session_queries_with(captured, value) == []
 
@@ -311,7 +247,7 @@ def test_without_a_token_a_malformed_session_cookie_is_removed(value):
     assert not Session.objects.exists()
 
 
-def test_a_well_formed_key_without_row_is_looked_up():
+def test_a_well_formed_key_without_row_is_never_looked_up():
     response, captured = post_with_raw_cookie(
         URL,
         json.dumps(CREDENTIALS),
@@ -321,7 +257,7 @@ def test_a_well_formed_key_without_row_is_looked_up():
     )
 
     assert response.status_code == 201
-    assert session_queries_with(captured, KEY_WITHOUT_ROW)
+    assert session_queries_with(captured, KEY_WITHOUT_ROW) == []
 
 
 # --- Rechazo por validación ---------------------------------------------------
@@ -707,7 +643,7 @@ def test_a_preflight_from_another_origin_gets_405_without_cross_origin_headers(
     assert not cross_origin_headers(response)
 
 
-def test_the_success_carries_only_the_new_email_even_after_a_staff_session(
+def test_the_success_carries_only_the_status_even_after_a_staff_session(
     csrf_client,
 ):
     staff = User.objects.create(
@@ -717,12 +653,9 @@ def test_the_success_carries_only_the_new_email_even_after_a_staff_session(
 
     response = register(csrf_client)
 
-    body = response.json()
-    assert list(body) == ["user"]
-    assert list(body["user"]) == ["email"]
-    assert body["user"]["email"] == EMAIL
+    assert response.json() == PENDING
     text = response.content.decode()
-    for hidden in ("id", "staff", "superuser", "last_login", "date_joined", "active"):
+    for hidden in (EMAIL, "staff", "superuser", "last_login", "date_joined"):
         assert hidden not in text
 
 

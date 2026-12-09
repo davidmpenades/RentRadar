@@ -75,10 +75,12 @@ def create_superuser(*, email, password):
 
 
 def register_user(*, email, password):
+    # Pendiente de aprobación: no entra hasta que el responsable la active
     return _create_account(
         email,
         password,
         is_admin=False,
+        is_active=False,
         password_errors=_registration_password_errors,
     )
 
@@ -139,7 +141,7 @@ def _validator_codes(password, user):
 
 
 def _create_account(
-    email, password, *, is_admin, password_errors=_basic_password_errors
+    email, password, *, is_admin, is_active=True, password_errors=_basic_password_errors
 ):
     errors = {}
     user = None
@@ -148,7 +150,12 @@ def _create_account(
         if contains_lone_surrogate(normalized):
             errors["email"] = [EMAIL_INVALID]
         else:
-            user = User(email=normalized, is_staff=is_admin, is_superuser=is_admin)
+            user = User(
+                email=normalized,
+                is_staff=is_admin,
+                is_superuser=is_admin,
+                is_active=is_active,
+            )
             errors.update(_validation_errors(user, exclude={"password"}))
     else:
         errors["email"] = [EMAIL_INVALID]

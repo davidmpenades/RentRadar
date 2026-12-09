@@ -3,7 +3,7 @@ Plan: specs/027-registration-approval/plan.md · Spec: specs/027-registration-ap
 
 Cada tarea termina con los tests de su capa en verde (backend: `pytest` y `ruff`; frontend: `npx vitest run`, `npm run build` y `npx eslint` de los ficheros tocados), un commit y `git log --oneline -3`. Cada test nuevo que pudiera pasar sin implementar se demuestra con su mutación (tabla del plan), sobre una copia fuera del repositorio. La casilla se marca en el commit de su tarea. Sin dependencias ni variables de entorno nuevas en el stack; ningún correo real; sin `makemigrations`. Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
 
-- [ ] **T1. Registro de cuentas pendientes sin sesión y contrato nuevo.** RF-1
+- [x] **T1. Registro de cuentas pendientes sin sesión y contrato nuevo.** RF-1
   - Commit: `feat(users): register accounts pending approval without a session`
   - Hecho cuando:
     - `register_user` crea cuentas inactivas y las otras vías, activas;

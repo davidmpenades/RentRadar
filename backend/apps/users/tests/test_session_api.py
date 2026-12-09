@@ -151,7 +151,7 @@ def test_a_valid_session_gets_its_email_and_keeps_its_cookie(csrf_client):
     assert csrf_client.cookies[SESSION_COOKIE].value == key
 
 
-def test_after_a_real_registration_the_session_answers_with_its_email(csrf_client):
+def test_after_a_real_registration_there_is_still_no_session(csrf_client):
     # El token sale de «quién soy», como en el navegador
     token = who_am_i(csrf_client).cookies[CSRF_COOKIE].value
     registered = csrf_client.post(
@@ -164,7 +164,7 @@ def test_after_a_real_registration_the_session_answers_with_its_email(csrf_clien
 
     response = who_am_i(csrf_client)
 
-    assert response.json() == {"user": {"email": EMAIL}}
+    assert response.json() == {"user": None}
 
 
 def test_a_deactivated_account_gets_a_null_user_and_keeps_its_session(csrf_client):

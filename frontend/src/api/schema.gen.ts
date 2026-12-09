@@ -236,6 +236,9 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        RegistrationPending: {
+            readonly status: components["schemas"]["StatusEnum"];
+        };
         RegistrationRequest: {
             email: string;
             password: string;
@@ -246,6 +249,11 @@ export interface components {
         SessionUser: {
             readonly email: string;
         };
+        /**
+         * @description * `pending_approval` - pending_approval
+         * @enum {string}
+         */
+        StatusEnum: "pending_approval";
     };
     responses: never;
     parameters: never;
@@ -651,12 +659,10 @@ export interface operations {
         responses: {
             201: {
                 headers: {
-                    /** @description Cookies sessionid (HttpOnly) y csrftoken nuevas. */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Session"];
+                    "application/json": components["schemas"]["RegistrationPending"];
                 };
             };
             400: {

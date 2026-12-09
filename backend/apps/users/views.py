@@ -24,6 +24,7 @@ from apps.users.serializers import (
     LoginErrorSerializer,
     LoginRequestSerializer,
     RegistrationErrorSerializer,
+    RegistrationPendingSerializer,
     RegistrationRequestSerializer,
     SessionSerializer,
 )
@@ -36,6 +37,7 @@ from apps.users.throttling import (
     login_pair_key,
 )
 
+PENDING_APPROVAL = "pending_approval"
 REGISTRATION_MAX_BYTES = 4096
 LOGIN_MAX_BYTES = 4096
 
@@ -65,9 +67,6 @@ def set_cookie_header(status_code, description):
     )
 
 
-REGISTRATION_COOKIES = set_cookie_header(
-    201, "Cookies sessionid (HttpOnly) y csrftoken nuevas."
-)
 SESSION_COOKIES = set_cookie_header(
     200, "Cookie csrftoken; borra sessionid si la sesión no es válida."
 )
@@ -85,21 +84,16 @@ def public_field_errors(message_dict):
     }
 
 
-def _register_and_open_session(http_request, *, email, password):
-    # La cuenta y su sesión nueva se crean juntas o no se crea ninguna
+def _register_pending_account(*, email, password):
     try:
-        with transaction.atomic():
-            user = register_user(email=email, password=password)
-            # Sin flush(), login() conservaría la clave o los datos de la anterior
-            http_request.session.flush()
-            login(http_request, user)
+        register_user(email=email, password=password)
     except DomainValidationError as exc:
-        return None, exc.message_dict
-    return user, None
+        return exc.message_dict
+    return None
 
 
 class RegisterView(CsrfEnforcedMixin, APIView):
-    # Sin autenticación: el registro sustituye la sesión, nunca la lee
+    # Sin autenticación: el registro no lee ni cambia la sesión
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [RegistrationThrottle]
@@ -108,10 +102,10 @@ class RegisterView(CsrfEnforcedMixin, APIView):
     @extend_schema(
         operation_id="registerAccount",
         tags=["auth"],
-        parameters=[CSRF_HEADER, REGISTRATION_COOKIES],
+        parameters=[CSRF_HEADER],
         request=RegistrationRequestSerializer,
         responses={
-            201: SessionSerializer,
+            201: RegistrationPendingSerializer,
             400: RegistrationErrorSerializer,
             403: ApiErrorSerializer,
             405: ApiErrorSerializer,
@@ -123,13 +117,14 @@ class RegisterView(CsrfEnforcedMixin, APIView):
         http_request = request._request
         data = read_json_object(http_request, max_bytes=REGISTRATION_MAX_BYTES)
         fields = read_text_fields(data, ("email", "password"))
-        user, errors = _register_and_open_session(http_request, **fields)
+        errors = _register_pending_account(**fields)
         # Se lanza fuera del except: el error de dominio no queda como contexto
         if errors:
             raise ApiError("invalid_fields", public_field_errors(errors))
 
         response = Response(
-            SessionSerializer({"user": user}).data, status=status.HTTP_201_CREATED
+            RegistrationPendingSerializer({"status": PENDING_APPROVAL}).data,
+            status=status.HTTP_201_CREATED,
         )
         patch_cache_control(response, no_store=True)
         return response
