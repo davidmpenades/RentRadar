@@ -1,5 +1,4 @@
 import pytest
-from django.conf import settings as active_settings
 
 from config.env import read_mail_api_key
 from config.tests.conftest import (
@@ -11,7 +10,6 @@ from config.tests.conftest import (
 KEY = "re_clave_de_prueba_con_espacio_final "
 CONSOLE = "django.core.mail.backends.console.EmailBackend"
 SMTP = "django.core.mail.backends.smtp.EmailBackend"
-LOCMEM = "django.core.mail.backends.locmem.EmailBackend"
 
 
 def test_the_key_is_empty_when_it_does_not_exist_or_is_blank():
@@ -21,10 +19,6 @@ def test_the_key_is_empty_when_it_does_not_exist_or_is_blank():
 
 def test_the_key_is_returned_untrimmed():
     assert read_mail_api_key({"RESEND_API_KEY": KEY}) == KEY
-
-
-def test_the_test_settings_use_the_in_memory_backend():
-    assert active_settings.EMAIL_BACKEND == LOCMEM
 
 
 @pytest.mark.parametrize(

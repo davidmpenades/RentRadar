@@ -1,5 +1,5 @@
 # Validación — 027-registration-approval
-Rama: `feature/027-registration-approval` (último commit al empezar la validación, `9e3c664`) · Entorno: backend y base de datos en Docker Compose (arriba, sin tocarlos), frontend en el host (Vite de desarrollo, puerto 5173) y Chrome DevTools MCP con `emulate` de viewport.
+Rama: `feature/027-registration-approval` (último commit al empezar la validación, `9e3c664`; tras la vuelta 1 de `/sdd-validate`, `d8e0956`) · Entorno: backend y base de datos en Docker Compose (arriba, sin tocarlos), frontend en el host (Vite de desarrollo, puerto 5173) y Chrome DevTools MCP con `emulate` de viewport.
 
 Fecha: 2026-12-09 · T1 a T9 hechas. Esta validación cierra la T10: cada RF contra su criterio y su «Prueba», a 375 × 667, 667 × 375, 899 × 800, 900 × 800 y 1280 × 800, con la consola abierta.
 
@@ -11,8 +11,8 @@ Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo proba
 | Vite de desarrollo | Puerto 5173, ya levantado. |
 | Stack de Docker Compose | `backend` y `db` arriba. No se ejecutó `up`, `build` ni `restart`. `exec` solo para pytest y para el único `migrate` que autorizó el responsable. Sin `makemigrations`. |
 | Base de datos de desarrollo | Ninguna orden la consultó. Las cuentas `t27-*` se crearon desde el formulario del navegador; el panel de administración no se abrió. |
-| Pruebas automáticas | Backend: `pytest` 4 616 pasadas y 58 omitidas; `ruff check` y `ruff format --check` limpios (248 ficheros). Frontend: `vitest` 59 ficheros y 2 005 pruebas; `eslint .` limpio; `npm run build` y `npm run api:check` correctos. La descripción de la API regenerada no difiere de `backend/openapi.json`. |
-| `git diff dev...HEAD` | 65 ficheros (20 añadidos, 44 modificados y 1 borrado), 2 772 inserciones y 560 borrados: `backend/apps/users`, `backend/apps/core`, `backend/config`, `backend/openapi.json`, `frontend/src` y `specs/027-registration-approval/`. |
+| Pruebas automáticas | Backend: `pytest` 4 615 pasadas y 58 omitidas; `ruff check` y `ruff format --check` limpios (248 ficheros). Frontend: `vitest` 59 ficheros y 2 005 pruebas; `eslint .` limpio; `npm run build` y `npm run api:check` correctos. La descripción de la API regenerada no difiere de `backend/openapi.json`. |
+| `git diff dev...HEAD` | 68 ficheros (21 añadidos, 46 modificados y 1 borrado), 2 956 inserciones y 581 borrados al cerrar la vuelta 1 (con los cambios de esa vuelta): `backend/apps/users`, `backend/apps/core`, `backend/config`, `backend/openapi.json`, `frontend/src` y `specs/027-registration-approval/`. |
 | Dependencias y variables | Ninguna dependencia nueva. `RESEND_API_KEY` solo se lee si existe y no está en `.env.example` ni en el Compose. |
 | Correo | Ningún correo real. Por defecto sale por el backend de consola de Django; bajo pytest, por `locmem` con la red bloqueada. |
 
@@ -31,7 +31,7 @@ Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo proba
 | RF-1 registro pendiente sin sesión | cumple | `test_register_api.py`, `test_registration_service.py` y navegador (201, sin cookies, la barra sigue en «Entrar» y «Registrarse»). Mutaciones 19, 22 y 28. |
 | RF-2 aviso en la pantalla de registro | cumple | `RegistrationForm.test.ts`, `registerForm.test.ts` y capturas a 375 y 1280 (`t5-register-pending-*`); la línea de privacidad, a cinco anchos. |
 | RF-3 entrada de una cuenta inactiva | cumple | `test_backends.py`, `test_login_api.py`, `test_login_credentials.py` y navegador (aviso con la contraseña correcta, respuesta de siempre con una errónea). Mutaciones 20, 21, 26 y 27. |
-| RF-4 aprobar y retirar | **con límite** | `test_admin.py` y `test_csrf_guard.py` (acción en lote, `is_active`, sesión retirada, permisos, `/admin/` 404). El panel no se abrió en el navegador (límite 1). Mutaciones 23a, 23b, 26 y 30. |
+| RF-4 aprobar y retirar | **con límite** | `test_admin.py` y `test_csrf_guard.py` (acción en lote, `is_active`, sesión retirada, `/admin/` 404; el personal sin permisos recibe 403 en la lista y el que solo ve, la lista sin la acción: un POST forzado da 200 y no cambia ninguna cuenta). El panel no se abrió en el navegador (límite 1). Mutaciones 23a, 23b, 26 y 30. |
 | RF-5 aviso por correo | **con límite** | `test_notifications.py` (destinatarios, asunto, cuerpo sin contraseña, un solo envío). En el navegador solo se observó `registration_notice_skipped` porque la base de desarrollo no tiene superusuario activo (límite 2). Mutación 25. |
 | RF-6 fallo del aviso | cumple | `test_notifications.py` y `test_register_api.py`: 201 y cuenta creada con el envío roto, con la espera vencida y sin destinatarios; el registro de errores lleva solo la clase. Mutaciones 24 y 29. |
 | RF-7 `/legal` | cumple | `LegalPages.test.ts`, `route.test.ts` y navegador a 375, 667 × 375 y 1280. Mutaciones 11, 14 y 16. |
@@ -102,29 +102,36 @@ Cada mutación se hizo sobre una copia del repositorio fuera de él, con `backen
 
 | Id | Qué se rompe | Falla | Tarea |
 |---|---|---|---|
-| 11 | `LegalSections.tsx` pinta con `dangerouslySetInnerHTML` | «el texto legal se pinta como texto» | T7 |
-| 12 | `HomePage.tsx` mete el pie dentro de `<main>` | «es un solo pie, hermano de la región principal» | T8 |
-| 14 | `PhotoCredits.tsx` salta el primer crédito | «cada crédito aparece una vez» | T7 |
-| 15 | `PrivacyPage.tsx` pinta los créditos | «privacidad sin créditos» | T7 |
-| 16 | `PhotoCredits.tsx` pinta el autor como HTML | «el autor se pinta como texto» | T7 |
-| 19 | `views.py` abre sesión tras registrar | 8 pruebas: sesión sin tocar y sin `Set-Cookie` | T1 |
-| 20 | `backends.py` calcula un hash extra con la cuenta inactiva y contraseña errónea | «exactly one hash [inactive-wrong]» y «same queries» | T2 |
-| 21 | `backends.py` devuelve la cuenta inactiva sin comprobar la contraseña | «same answer [inactive-wrong-password]» | T2 |
-| 22 | `views.py` copia `is_active`, `is_staff` e `is_superuser` del cuerpo | «privileged fields are ignored and the account stays pending» (y el formato de ruff) | T1 |
-| 23a | `admin.site.has_permission` solo mira `is_active` | «a member without staff is sent to the login» | T4 |
-| 23b | `UserAdmin` concede cambio y vista a todos | «staff without permissions gets 403» | T4 |
-| 24 | el aviso se envía en la petición, sin límite de espera | «a failing notice still answers 201 and keeps the account» (y el formato de ruff) | T3 |
-| 25 | el aviso lleva la contraseña | «the notice carries the email and never the password» | T3 |
-| 26 | el backend admite cuentas inactivas en `get_user` | «a deactivated account gets a null user», «get_user returns only active accounts» y «revoking the approval ends the open session» | T2 |
-| 27 | la rama inactiva anota un fallo del par | «six correct attempts of a pending account are never throttled» | T2 |
-| 28 | `register_user` crea la cuenta activa | 3 pruebas: «register_user creates an inactive account» y las del registro | T1 |
-| 29 | el registro del fallo incluye la excepción entera | «the failure log has the class name and no email» (y el formato de ruff) | T3 |
-| 30 | una vista de función fuera del panel sin `CsrfEnforcedMixin` | «the admin is the only skipped resolver» | T4 |
-| 31 | `session.ts` acepta cualquier 201 como pendiente | «201 con otra forma es una respuesta inválida» | T5 |
-| 32 | `AppLink.tsx` intercepta también con modificador | «Ctrl, Meta, Mayúsculas, Alt y botón central siguen al navegador» | T6 |
-| 33 | `LoginForm.tsx` pinta la rejilla sin mirar `showPhotos` | «sin showPhotos no hay collage» | T9 |
+| 11 | `LegalSections.tsx` pinta con `dangerouslySetInnerHTML` | «un párrafo o un punto con marcado sale escapado, como texto» | T7 |
+| 12 | `HomePage.tsx` mete el pie dentro de `<main>` | «es un solo pie, hermano de la región principal y después de ella» | T8 |
+| 14 | `PhotoCredits.tsx` salta el primer crédito | «cada entrada de credits.json sale una vez, con el autor como enlace a su página» | T7 |
+| 15 | `PrivacyPage.tsx` pinta los créditos | «no lleva la sección de créditos de las fotos ni sus enlaces» | T7 |
+| 16 | `PhotoCredits.tsx` pinta el autor como HTML | «un autor con marcado sale escapado, como texto» | T7 |
+| 19 | `views.py` abre sesión tras registrar | `test_a_successful_registration_leaves_the_session_untouched` (4), `test_a_rejected_registration_leaves_the_session_untouched` (3) y `test_a_well_formed_key_without_row_is_never_looked_up` | T1 |
+| 20 | `backends.py` calcula un hash extra con la cuenta inactiva y contraseña errónea | `test_each_kind_of_wrong_credentials_computes_exactly_one_hash[inactive_with_a_wrong_password]` | T2 |
+| 21 | `backends.py` devuelve la cuenta inactiva sin comprobar la contraseña | `test_an_inactive_account_is_returned_only_with_its_password`, `test_every_wrong_credential_gets_the_same_answer` (4 casos de cuenta inactiva con contraseña errónea), `test_a_wrong_password_of_an_inactive_account_counts_as_a_failure`, `test_with_the_pair_blocked_an_inactive_account_gets_the_throttle`, `test_an_inactive_account_with_its_password_is_returned_with_one_hash` y `test_each_kind_of_wrong_credentials_computes_exactly_one_hash[inactive_with_a_wrong_password]` | T2 |
+| 22 | `views.py` copia `is_active`, `is_staff` e `is_superuser` del cuerpo | `test_privileged_fields_ids_and_unknown_fields_are_ignored` | T1 |
+| 23a | `admin.site.has_permission` solo mira `is_active` | `test_an_account_that_is_not_staff_is_sent_to_the_panel_login` | T4 |
+| 23b | `UserAdmin` concede cambio y vista a todos | `test_staff_without_permissions_sees_the_panel_but_not_the_accounts` y `test_without_the_change_permission_the_approve_action_does_nothing` | T4 |
+| 24 | el aviso se envía en la petición, sin límite de espera | `test_without_an_active_superuser_nothing_is_sent_and_the_log_has_no_email`, `test_a_failing_backend_still_creates_the_account_and_logs_only_the_class`, `test_the_real_smtp_backend_with_the_network_blocked_does_not_break_it` y `test_a_slow_server_does_not_hold_the_response_past_the_deadline` | T3 |
+| 25 | el aviso lleva la contraseña | `test_the_notice_names_the_new_account_and_never_carries_the_password` | T3 |
+| 26 | el backend admite cuentas inactivas en `get_user` | `test_get_user_returns_only_active_accounts` | T2 |
+| 27 | la rama inactiva anota un fallo del par | `test_six_correct_attempts_of_a_pending_account_are_never_throttled` | T2 |
+| 28 | `register_user` crea la cuenta activa | `test_a_valid_registration_creates_a_pending_account_and_answers_201`, `test_privileged_fields_ids_and_unknown_fields_are_ignored` y `test_registered_user_is_pending_until_the_staff_approves_it` | T1 |
+| 29 | el registro del fallo incluye la excepción entera | `test_a_failing_backend_still_creates_the_account_and_logs_only_the_class` | T3 |
+| 30 | una vista de función fuera del panel sin `CsrfEnforcedMixin` | `test_every_project_view_that_changes_state_has_the_explicit_csrf_check` | T4 |
+| 31 | `session.ts` acepta cualquier 201 como pendiente | «un 201 con %s es failed invalid, sin preguntar quién soy» (los casos de otra forma) | T5 |
+| 32 | `AppLink.tsx` intercepta también con modificador | «con %s lo deja al navegador: ni navega ni cancela el clic» (los casos con modificador y botón) | T6 |
+| 33 | `LoginForm.tsx` pinta la rejilla sin mirar `showPhotos` | «sin showPhotos no hay ningún elemento de collage ni tesela: no se pide ninguna foto» (entrada y registro) | T9 |
 
-Las mutaciones 22, 24 y 29 hacen fallar además la prueba del formato de ruff por su propia sintaxis; las pruebas buscadas también fallan.
+
+## Aceptado como riesgo
+- La cadena de clases del enlace subrayado se repite en la entrada y el registro, con variantes en los créditos y el pie.
+- `authenticatedResult` y `markAuthenticated` conservan un parámetro `how` con un solo valor posible.
+- `send_within` devuelve el hilo para que lo use un test, y `notify_pending_account` propaga ese valor sin que la vista lo use.
+- Hay comentarios de más de una línea en `backends.py` y en `views.py`.
+- El bloque de la clave de correo se repite en `development.py` y `production.py` (dos repeticiones, por debajo del umbral de tres).
+- El `href` de cada entrada de `credits.json` no se comprueba como `https`; el fichero es propio y versionado.
 
 ## Cuentas de prueba
 `t27-pendiente@example.com` y una segunda `t27-*@example.com` (su nombre consta en el informe de revisión del responsable): creadas desde el formulario de registro de la base de desarrollo, inactivas y sin aprobar. El responsable puede borrarlas desde el panel.

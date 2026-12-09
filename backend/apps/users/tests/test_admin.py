@@ -180,10 +180,15 @@ def test_without_the_change_permission_the_approve_action_does_nothing(pending):
     client = logged_in(staff_with("view_user"))
 
     page = client.get(LIST_URL)
-    approve(client, pending)
+    forced = client.post(
+        LIST_URL,
+        {"action": "approve", "_selected_action": [pending.pk], "index": 0},
+    )
 
     assert page.status_code == 200
     assert 'value="approve"' not in page.content.decode()
+    assert 'value="approve"' not in forced.content.decode()
+    assert forced.status_code == 200
     pending.refresh_from_db()
     assert pending.is_active is False
 
