@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 import { AppLink } from "../app/AppLink";
 import { SiteFooter } from "../app/SiteFooter";
 import { es } from "../i18n/es";
+import { PhotoCollage } from "../landing/PhotoCollage";
 import { homePlaceBridge, placeWarningAfter, searchSubmission, type HomeSearch } from "../landing/homeSearch";
 import { CategoryChips } from "../search/CategoryChips";
 import { clearFilters, setText, toggleCategory, type FilterState } from "../search/filters";
@@ -16,8 +17,6 @@ type HomePageProps = {
   onSearch: (search: HomeSearch) => void;
   initialFilters?: FilterState;
 };
-
-const TILES = [1, 2, 3, 4, 5, 6, 7, 8];
 
 export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters() }: HomePageProps) {
   const [filters, setFilters] = useState(initialFilters);
@@ -54,11 +53,7 @@ export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters()
     <div className="h-full overflow-y-auto">
       <main>
         <div className="relative min-[900px]:px-4 min-[900px]:py-12">
-          <div aria-hidden="true" className="home-collage">
-            {TILES.map((tile) => (
-              <div key={tile} className={`home-tile home-tile-${tile}`} />
-            ))}
-          </div>
+          <PhotoCollage />
           <div className="relative mx-auto flex flex-col min-[900px]:max-w-[40rem] gap-6 bg-white p-4 min-[900px]:rounded-surface min-[900px]:p-6 min-[900px]:shadow-glass">
             <h1 className="text-2xl font-bold text-balance">{es.home.title}</h1>
             <form role="search" onSubmit={handleSubmit} className="flex flex-col gap-3">

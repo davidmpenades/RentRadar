@@ -76,6 +76,7 @@ export const es = {
     passwordHint: "Al menos {min} caracteres.",
     summary: "Revisa los campos marcados.",
     toLogin: "¿Ya tienes cuenta? Entra",
+    privacy: "Consulta cómo tratamos tus datos en la política de privacidad.",
     pending: "Cuenta creada. Está pendiente de aprobación: cuando se apruebe podrás entrar.",
     errors: {
       timeout: "La petición ha tardado demasiado. Inténtalo de nuevo.",

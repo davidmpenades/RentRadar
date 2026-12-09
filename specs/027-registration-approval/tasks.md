@@ -74,7 +74,7 @@ Cada tarea termina con los tests de su capa en verde (backend: `pytest` y `ruff`
     - el pie tiene dos enlaces de 44 px fuera de la región principal, solo en la página de inicio;
     - navegador con teclado y foco;
     - mutación 12 hecha.
-- [ ] **T9. Fotos detrás de la entrada y el registro, y línea de privacidad.** RF-11, RF-2 (la línea)
+- [x] **T9. Fotos detrás de la entrada y el registro, y línea de privacidad.** RF-11, RF-2 (la línea)
   - Commit: `feat(auth): show the landing collage behind login and registration`
   - Hecho cuando:
     - el collage es un componente compartido y el marcado de la página de inicio no cambia;

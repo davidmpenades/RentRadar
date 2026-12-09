@@ -12,6 +12,7 @@ import {
 } from "../register/registerForm";
 import { useSession } from "../session/SessionProvider";
 import { settleUnexpected, shouldLeaveAuthForm } from "../session/sessionState";
+import { useWideLayout } from "../ui/useWideLayout";
 
 type LoginPageProps = {
   onLeave: () => void;
@@ -28,6 +29,7 @@ const logError = (error: unknown) => console.error(error);
 
 export function LoginPage({ onLeave, onNavigate }: LoginPageProps) {
   const session = useSession();
+  const showPhotos = useWideLayout() === "wide";
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState(NO_ERRORS);
   const [submitting, setSubmitting] = useState(false);
@@ -102,6 +104,7 @@ export function LoginPage({ onLeave, onNavigate }: LoginPageProps) {
       passwordMessages={errors.passwordMessages}
       general={errors.general}
       submitting={submitting}
+      showPhotos={showPhotos}
       passwordVisible={passwordVisible}
       onTogglePasswordVisible={() => setPasswordVisible((visible) => !visible)}
       onSubmit={handleSubmit}
