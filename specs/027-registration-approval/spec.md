@@ -68,7 +68,7 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
   - La respuesta a una contraseña incorrecta de una cuenta inactiva es indistinguible de la de un email que no existe: mismo código, mismo cuerpo, mismo tiempo de espera y un solo cálculo de hash.
   - El aviso de espera no cuenta como fallo para el límite de intentos, pero la comprobación de la contraseña sí respeta el límite existente (009 y 015).
   - Con el par de IP y email bloqueado, se rechaza sin comprobar la contraseña, como hoy.
-  - El texto vale para una cuenta pendiente y para una desactivada por el responsable (D-8). Borrador: «Tu cuenta aún no está activada: espera la aprobación del responsable.»
+  - El texto vale para una cuenta pendiente y para una desactivada por el responsable (D-8). Borrador: «Tu cuenta aún no está activada. Cuando se apruebe, podrás entrar.»
 - RF-4: CUANDO el responsable aprueba una cuenta pendiente en el panel de administración, EL SISTEMA permite entrar a esa cuenta desde ese momento. SI el responsable retira la aprobación, ENTONCES EL SISTEMA impide entrar a esa cuenta y su sesión abierta deja de valer.
   - Solo el personal con permiso abre el panel: un visitante o una cuenta que no es personal es enviado a la entrada del panel y no ve nada de él, el personal sin ningún permiso sobre usuarios recibe el acceso denegado (403) en la lista, y el personal con solo permiso de ver ve la lista sin la acción «Aprobar».
   - El panel se sirve desde una dirección que no es la de por defecto, activado en los tres entornos y sin exigir variables nuevas en el entorno actual del stack.
@@ -103,7 +103,7 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
   - Texto nuevo (borrador del asistente, que el responsable revisa al cerrar la spec):
     - primer párrafo: «RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes son de ejemplo: aquí no se alquila, no se paga ni se contacta con nadie.»;
     - el segundo párrafo no cambia;
-    - tercer párrafo: «¿Quieres entrar con una cuenta? Crea la tuya: se activa cuando la aprueba el responsable.»;
+    - tercer párrafo: «¿Quieres entrar con una cuenta? Crea la tuya: podrás entrar cuando se apruebe.»;
     - botón: «Crea una cuenta».
   - La página sigue sin colores nuevos y sin conexiones con terceros.
 - RF-11: MIENTRAS el ancho de la ventana es de 900 px o más, EL SISTEMA muestra la rejilla de 8 fotos de la página de inicio detrás de la caja del formulario de la entrada y del registro, y la caja conserva su posición y su tamaño; por debajo de 900 px no muestra fotos, como hoy.
@@ -233,6 +233,7 @@ Corrigen incoherencias halladas al redactar el plan; no añaden funcionalidad.
 - RF-11: el alto de la caja del registro es el de antes más el de la línea de privacidad de RF-2; la posición y el ancho no cambian.
 - RF-4: precisa qué es «acceso denegado» en el panel (entrada del panel para el anónimo y quien no es personal; 403 para el personal sin permiso) y añade tres casos límite.
 - RF-11: a 375 × 667 y 1280 × 800 la caja se ve entera sin desplazar y a 667 × 375 se ve entera desplazando solo en vertical (no cabe); sin desplazamiento horizontal en ninguno.
+- RF-3 y RF-10: redacción de los textos visibles, sin el término «responsable», que es del repositorio y no de la interfaz: el aviso de cuenta inactiva pasa a «Tu cuenta aún no está activada. Cuando se apruebe, podrás entrar.» y la pregunta de la página de inicio, a «¿Quieres entrar con una cuenta? Crea la tuya: podrás entrar cuando se apruebe.».
 - Criterios de finalización: aprobar y retirar se comprueban con tests, no en el navegador (límite registrado).
 - RF-4: el personal sin ningún permiso sobre usuarios recibe 403 en la lista; el personal con solo permiso de ver ve la lista sin la acción «Aprobar» y un POST forzado de la acción pinta la lista sin ejecutar nada (200), sin ofrecer la acción, y no cambia ninguna cuenta. Sustituye al «acceso denegado» genérico del personal sin permiso de cambio y corrige el cambio de `90464b1`, que decía 302 con mensaje y se basaba en una suposición no medida.
 

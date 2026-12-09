@@ -12,7 +12,7 @@ export const es = {
         "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes son de ejemplo: aquí no se alquila, no se paga ni se contacta con nadie.",
       browse:
         "Sin iniciar sesión puedes ver el mapa y los bienes de ejemplo: busca un municipio y mira los de esa zona. Cada bien aparece en una zona aproximada, no en su dirección exacta.",
-      question: "¿Quieres entrar con una cuenta? Crea la tuya: se activa cuando la aprueba el responsable.",
+      question: "¿Quieres entrar con una cuenta? Crea la tuya: podrás entrar cuando se apruebe.",
       createAccount: "Crea una cuenta",
     },
   },
@@ -110,7 +110,7 @@ export const es = {
     submit: "Entrar",
     submitting: "Entrando…",
     credentialsInvalid: "El email o la contraseña no son correctos.",
-    accountInactive: "Tu cuenta aún no está activada: espera la aprobación del responsable.",
+    accountInactive: "Tu cuenta aún no está activada. Cuando se apruebe, podrás entrar.",
     toRegister: "¿No tienes cuenta? Regístrate",
   },
   panel: {

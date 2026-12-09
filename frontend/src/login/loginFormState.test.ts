@@ -46,7 +46,7 @@ describe("formStateAfterLogin", () => {
       focus: "status",
       submitting: false,
     });
-    expect(es.login.accountInactive).toBe("Tu cuenta aún no está activada: espera la aprobación del responsable.");
+    expect(es.login.accountInactive).toBe("Tu cuenta aún no está activada. Cuando se apruebe, podrás entrar.");
     expect(es.login.accountInactive).not.toBe(es.login.credentialsInvalid);
   });
 
