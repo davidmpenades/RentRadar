@@ -1,5 +1,5 @@
 # Spec 024 — Página de inicio
-Estado: aprobada
+Estado: implementada
 Depende de: spec 026 (buscador de municipios: esta spec lo reutiliza y separa la colocación de su lista de las medidas del mapa), spec 008 (campo de texto y botones de categoría: esta spec los reutiliza y los separa de la barra de filtros del mapa), spec 006 (mapa público, vista inicial y peticiones de bienes), spec 020 (estado inicial del plegado), spec 009 y spec 015 (barra superior, sesión, entrada y registro), spec 016 (sistema visual, anillo de foco y movimiento) y spec 012 (cita de la fuente de los municipios).
 Relacionada con: spec 011 (despliegue como demostración con el registro cerrado), spec 014 (cuenta y legal) y spec 027 (registro con aprobación del responsable, aviso legal, privacidad y créditos de las fotos), que aún no existen.
 
