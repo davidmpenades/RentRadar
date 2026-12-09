@@ -1,5 +1,5 @@
 # Spec 027 — Registro con aprobación, páginas legales y entrada con el aspecto de la página de inicio
-Estado: borrador
+Estado: aprobada
 Depende de: spec 009 (registro, sesión y salida: cambian RF-1, RF-4, RF-10 y RF-13), spec 015 (entrada), spec 024 (página de inicio, pie y D-23, que traslada aquí las páginas legales y los créditos de las fotos; esta spec modifica sus D-2, D-5 y D-9), spec 016 (sistema visual).
 Relacionada con: spec 011 (despliegue: dominio, DNS, SPF, DKIM, exposición del panel de administración y prueba real del correo), spec 013 (correo y restablecer contraseña), spec 014 (cuenta, borrado y revisión legal).
 
@@ -10,7 +10,7 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
 1. Registro abierto con aprobación manual en el panel de administración de Django.
 2. Aviso por correo, preparado para Resend (en esta spec no se envía ningún correo real).
 3. `/legal` y `/privacy`, la sección «Créditos de las fotos» generada de la anotación de las fotos (por cortesía) y los enlaces del pie.
-4. La entrada y el registro con el mismo aspecto que la página de inicio (alcance exacto abierto, D-1) y la página de inicio que ofrece crear una cuenta en lugar de pedirla por LinkedIn.
+4. La entrada y el registro con el aspecto de la página de inicio desde 900 px de ancho (la rejilla de 8 fotos detrás de la caja, D-1), una línea bajo el botón de crear cuenta que enlaza a la privacidad y la página de inicio que ofrece crear una cuenta en lugar de pedirla por LinkedIn.
 
 **Privacidad:** el email de quien se registra sale de la API propia hacia un tercero (el servicio de correo) cuando el aviso lo incluye; la política de privacidad lo dice (RF-8). El texto legal y el de privacidad no los inventa esta spec: donde falta, queda «pendiente del responsable». **El registro no se abre al público hasta que el responsable rellene la identidad y el contacto del titular** (condición para la 011).
 
@@ -62,6 +62,8 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
   - Cambia el contrato publicado de la API: se hace con aprobación del responsable y se regenera el contrato y los tipos del cliente.
 - RF-2: CUANDO el registro devuelve que la cuenta espera aprobación, EL SISTEMA lo dice en la pantalla de registro, en castellano y anunciado, sin llevar al mapa, con la barra en «Entrar» y «Registrarse», y sin dejar el formulario listo para reenviar.
   - Borrador del texto, a aprobar con la maqueta: «Cuenta creada. Está pendiente de aprobación: cuando se apruebe podrás entrar.»
+  - Bajo el botón «Crear cuenta», el formulario lleva una línea con un enlace a `/privacy`, sin casilla de aceptación: crear la cuenta no exige marcar nada ni el enlace bloquea el envío. Borrador del texto: «Consulta cómo tratamos tus datos en la política de privacidad.»
+  - La línea se alcanza con teclado, el enlace mide al menos 44 px de alto y tiene foco visible; navega sin recarga (RF-12).
 - RF-3: SI alguien intenta entrar con una cuenta inactiva y su contraseña correcta, ENTONCES EL SISTEMA no abre sesión y le dice que su cuenta espera aprobación; con una contraseña incorrecta o un email desconocido, la respuesta es idéntica a la de hoy.
   - La respuesta a una contraseña incorrecta de una cuenta inactiva es indistinguible de la de un email que no existe: mismo código, mismo cuerpo, mismo tiempo de espera y un solo cálculo de hash.
   - El aviso de espera no cuenta como fallo para el límite de intentos, pero la comprobación de la contraseña sí respeta el límite existente (009 y 015).
@@ -99,12 +101,15 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
   - Desaparecen el enlace a LinkedIn y la constante del destino de contacto, que queda sin uso.
   - Se reescribe el texto de «cuentas de ejemplo» de la explicación: los bienes siguen siendo de ejemplo, pero las cuentas ya no se piden por otro canal. El texto definitivo se aprueba con la maqueta; la 024 cambia en sus D-2, D-5 y D-9.
   - La página sigue sin colores nuevos y sin conexiones con terceros.
-- RF-11: EL SISTEMA muestra la entrada y el registro con el mismo aspecto que la página de inicio.
-  - El alcance exacto (solo el collage tras la caja del formulario, o también la explicación de la demostración) está abierto (D-1) hasta ver la maqueta.
+- RF-11: MIENTRAS el ancho de la ventana es de 900 px o más, EL SISTEMA muestra la rejilla de 8 fotos de la página de inicio detrás de la caja del formulario de la entrada y del registro, y la caja conserva su posición y su tamaño; por debajo de 900 px no muestra fotos, como hoy.
+  - Sin explicación de la demostración ni otros textos nuevos en la entrada y el registro: solo las fotos.
+  - La caja sigue blanca y opaca, y ningún texto va directamente sobre una foto.
+  - A 1280 × 800 la caja de la entrada mide 384 × 438 y la del registro 384 × 466, ambas en (448, 120), como antes de las fotos (medidas de «Hechos de partida»).
+  - Por debajo de 900 px el navegador no pide ninguna de las fotos (024, RF-12).
   - Los colores, tipografías y botones son los ya existentes.
   - A 375 × 667, 667 × 375 y 1280 × 800 la caja del formulario se ve entera, sin desplazamiento horizontal, y el formulario conserva sus controles de 44 px, su foco y sus etiquetas.
   - Las fotos siguen sin abrir conexiones con terceros y, si una no carga, queda el fondo sólido sin icono roto.
-- RF-12: EL SISTEMA enlaza entre la entrada, el registro, la página de inicio y las páginas legales sin recargar la página y con una sola pieza de navegación compartida, usada por la barra, la página de inicio, el pie y los enlaces entre los dos formularios.
+- RF-12: EL SISTEMA enlaza entre la entrada, el registro, la página de inicio y las páginas legales sin recargar la página y con una sola pieza de navegación compartida, usada por la barra, la página de inicio, el pie, los enlaces entre los dos formularios y el enlace a la privacidad del registro.
   - Saldan la deuda de la 015: «¿No tienes cuenta? Regístrate» y «¿Ya tienes cuenta? Entra» dejan de recargar.
   - Un clic con modificador (otra pestaña) o un botón que no sea el principal sigue el comportamiento normal del navegador.
 
@@ -150,6 +155,8 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
 - `/legal/` y `/privacy/`: siguen el comportamiento de rutas de la 024 (la forma con barra final se normaliza); `/LEGAL`, `/Privacy` y similares dan la página no encontrada.
 - Abrir la entrada o el registro con la sesión ya iniciada: lleva al mapa como hoy.
 - Recargar la pantalla de registro tras ver «pendiente de aprobación»: vuelve el formulario vacío; no se recuerda nada.
+- Seguir el enlace de privacidad del registro: con un clic normal se navega sin recargar y el formulario vuelve vacío con Atrás (no se recuerda lo escrito); con un modificador se abre en otra pestaña y el formulario conserva lo escrito (RF-2, RF-12).
+- Anchos de 899 y 900 px en la entrada y el registro: a 899 no hay fotos y a 900 está la rejilla, con la caja del mismo tamaño y centrada en los dos (RF-11).
 - Una cuenta desactivada por el responsable que intenta entrar con su contraseña: recibe el mismo aviso de espera (D-8).
 
 ## Fuera de alcance
@@ -179,7 +186,7 @@ Respuestas del responsable a la clarificación, con la numeración del informe d
 
 | Id | Duda | Decisión | Dónde queda |
 |---|---|---|---|
-| D-1 | Qué es «el mismo aspecto» en entrada y registro | **Abierta** hasta ver la maqueta. Opciones: solo el collage tras la caja; collage y explicación de la demostración; la página de inicio entera | RF-11 |
+| D-1 | Qué es «el mismo aspecto» en entrada y registro | Opción B del responsable: desde 900 px, la rejilla de 8 fotos de la página de inicio detrás de la caja, que conserva posición y tamaño; por debajo de 900 px, sin fotos, como hoy. Además, una línea bajo «Crear cuenta» que enlaza a `/privacy`, sin casilla de aceptación | RF-2, RF-11 |
 | D-2 | «Registrarse» de la barra frente a «Pídela por LinkedIn» | El botón del tercer párrafo de la página de inicio lleva a `/register` («Crea una cuenta»); desaparecen LinkedIn y la constante de contacto; se reescribe el texto de «cuentas de ejemplo» | RF-10 |
 | D-3 | Titular en `/privacy` | Identidad y contacto del titular: «pendiente del responsable». El registro no se abre al público hasta rellenarlos (condición para la 011). Sin citar artículos | RF-7, RF-8 |
 | D-4 | Correo en desarrollo y cómo se envía | Backend de consola por defecto; SMTP de Django hacia Resend solo si están las variables. Sin dependencias nuevas. En la 027 no se envía ningún correo real ni se añaden variables al entorno del stack; la prueba real pasa a la 011 y queda como límite. Clave nunca en el repositorio | RF-5, RF-6 |
@@ -193,7 +200,7 @@ Respuestas del responsable a la clarificación, con la numeración del informe d
 ## Criterios de finalización
 - Los tests de pytest, vitest, `npm run build` y `npx eslint` de los ficheros tocados, en verde; `ruff` del backend en verde.
 - Cada RF con su test automático o, si es de interfaz, su verificación en navegador registrada en `validation.md`.
-- Verificación con Chrome DevTools a 375 × 667, 667 × 375 y 1280 × 800, con capturas, un recorrido solo con teclado y la consola sin errores: registro con cuenta pendiente, entrada de una pendiente, entrada de una aprobada, la página de inicio con «Crea una cuenta», `/legal`, `/privacy` y el pie. El contraste solo se mide si la spec trae colores nuevos o algo sobre el mapa.
+- Verificación con Chrome DevTools a 375 × 667, 667 × 375 y 1280 × 800 (y a 899 y 900 px en la entrada y el registro), con capturas, un recorrido solo con teclado y la consola sin errores: registro con cuenta pendiente, entrada de una pendiente, entrada de una aprobada, la página de inicio con «Crea una cuenta», `/legal`, `/privacy` y el pie. El contraste solo se mide si la spec trae colores nuevos o algo sobre el mapa.
 - Una petición real de punta a punta con la cuenta de personal que cree el responsable: registrarse, comprobar que no entra, aprobar en el panel, entrar, retirar la aprobación y comprobar que no entra. El aviso se comprueba en la salida del backend (consola); no se envía ningún correo real.
 - Cambios que se aprueban con el responsable antes de tocarlos: la respuesta del registro y de la entrada (contrato y tipos generados), la activación del panel (aplicaciones, plantillas, middleware y ficheros estáticos), la migración de la aplicación del administrador, las órdenes en el contenedor y los usos de la base de datos de desarrollo, que solo se tocan con orden expresa.
 - La entrada, el registro, el pie y las páginas legales verificados a los anchos de «Verificación», con el texto de las páginas legales marcado como «pendiente del responsable» donde falte.
@@ -209,7 +216,6 @@ Cada una se hace sobre una copia fuera del repositorio, con la huella del test i
 - Nuevas (numeración definitiva en el plan): el registro no abre sesión; una contraseña incorrecta de una cuenta inactiva da la misma respuesta que un email desconocido; el aviso de espera solo sale con la contraseña correcta; un registro con campos extra no da permisos ni aprueba; solo el personal abre el panel; la cuenta se crea aunque el aviso falle; el aviso no lleva la contraseña.
 
 ## Dudas abiertas
-- [NECESITA ACLARACIÓN] D-1: qué es «el mismo aspecto» en la entrada y el registro: solo el collage tras el formulario o también la explicación de la demostración (RF-11). Se decide con la maqueta.
 - [NECESITA ACLARACIÓN] Identidad y contacto del titular, canal para ejercer derechos y texto del aviso legal y de `/privacy`: pendiente del responsable (RF-7, RF-8).
 - [NECESITA ACLARACIÓN] Texto definitivo de la explicación de la página de inicio sin «cuentas de ejemplo» (RF-10), con la maqueta.
 - [NECESITA ACLARACIÓN] Dónde más aparece el pie (RF-9), con la maqueta.
