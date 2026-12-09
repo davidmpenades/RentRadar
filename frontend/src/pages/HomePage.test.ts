@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { es } from "../i18n/es";
-import { CONTACT_URL } from "../landing/contact";
 import { CATEGORY_CHIPS } from "../search/categories";
 import { PlaceField } from "../search/PlaceField";
 import { INITIAL_PLACE_STATE } from "../search/placeSearch";
@@ -61,18 +60,18 @@ describe("HomePage", () => {
       const text = html();
       return text.slice(text.indexOf(es.home.demo.title) - 40, text.indexOf("<footer"));
     };
-    const contactLink = () =>
-      (html().match(/<a\b[^>]*>[^<]*<\/a>/g) ?? []).find((tag) => tag.includes(es.home.demo.contact)) ?? "";
+    const createAccountLink = () =>
+      (html().match(/<a\b[^>]*>[^<]*<\/a>/g) ?? []).find((tag) => tag.includes(es.home.demo.createAccount)) ?? "";
 
     it("usa los textos aprobados, literales", () => {
       expect(es.home.demo).toEqual({
         title: "Esto es una demostración",
         intro:
-          "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes y las cuentas son de ejemplo: aquí no se alquila, no se paga ni se contacta con nadie.",
+          "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes son de ejemplo: aquí no se alquila, no se paga ni se contacta con nadie.",
         browse:
           "Sin iniciar sesión puedes ver el mapa y los bienes de ejemplo: busca un municipio y mira los de esa zona. Cada bien aparece en una zona aproximada, no en su dirección exacta.",
-        question: "¿Quieres entrar con una cuenta de demostración?",
-        contact: "Pídela por LinkedIn",
+        question: "¿Quieres entrar con una cuenta? Crea la tuya: se activa cuando la aprueba el responsable.",
+        createAccount: "Crea una cuenta",
       });
     });
 
@@ -85,14 +84,17 @@ describe("HomePage", () => {
       }
     });
 
-    it("enlaza a LinkedIn por https, sin enviar la dirección de origen ni precargar", () => {
-      const link = contactLink();
-      const { href, rel } = attributesOf(link);
-      expect(href).toBe(CONTACT_URL);
-      expect(new URL(href ?? "").protocol).toBe("https:");
-      expect(new URL(href ?? "").hostname).toMatch(/(^|\.)linkedin\.com$/);
-      expect(rel?.split(" ")).toContain("noreferrer");
+    it("«Crea una cuenta» es un enlace interno a /register, con el aspecto del botón secundario", () => {
+      const link = createAccountLink();
+      expect(attributesOf(link).href).toBe("/register");
+      expect(attributesOf(link).rel).toBeUndefined();
       expect(classesOf(link)).toEqual(expect.arrayContaining(["btn", "btn-secondary"]));
+    });
+
+    it("no ofrece ningún enlace externo ni cita LinkedIn", () => {
+      const external = (html().match(/<a\b[^>]*>/g) ?? []).filter((tag) => /\bhref="https?:/.test(tag));
+      expect(external).toEqual([]);
+      expect(html().toLowerCase()).not.toContain("linkedin");
     });
 
     it("sin credenciales, sin correo, sin hablar del registro y sin mayúsculas sostenidas", () => {
@@ -107,7 +109,7 @@ describe("HomePage", () => {
 
     it("lleva la cita de los municipios, literal", () => {
       expect(es.footer.credit).toBe("Obra derivada de NGMEP CC-BY 4.0 ign.es");
-      expect(footer().replace(/<[^>]*>/g, "")).toBe(es.footer.credit);
+      expect(footer()).toContain(`<p>${es.footer.credit}</p>`);
     });
 
     it("es un solo pie, hermano de la región principal y después de ella", () => {
@@ -117,8 +119,20 @@ describe("HomePage", () => {
       expect(html.indexOf("<footer")).toBeGreaterThan(html.indexOf("</main>"));
     });
 
-    it("no tiene enlaces ni nada enfocable", () => {
-      expect(footer()).not.toMatch(/<(a|button|input|select|textarea)\b|tabindex/);
+    it("lleva «Aviso legal» y «Privacidad» como enlaces internos de al menos 44 px, tras la cita", () => {
+      const links = footer().match(/<a\b[^>]*>[^<]*<\/a>/g) ?? [];
+      expect(links.map((link) => [attributesOf(link).href, link.replace(/<[^>]*>/g, "")])).toEqual([
+        ["/legal", "Aviso legal"],
+        ["/privacy", "Privacidad"],
+      ]);
+      for (const link of links) expect(classesOf(link)).toEqual(expect.arrayContaining(["inline-flex", "min-h-11"]));
+      expect(footer().indexOf(es.footer.credit)).toBeLessThan(footer().indexOf("<a"));
+      expect(es.footer.legal).toBe("Aviso legal");
+      expect(es.footer.privacy).toBe("Privacidad");
+    });
+
+    it("no tiene otra cosa enfocable que esos dos enlaces", () => {
+      expect(footer()).not.toMatch(/<(button|input|select|textarea)\b|tabindex/);
     });
   });
 

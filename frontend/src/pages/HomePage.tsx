@@ -3,7 +3,6 @@ import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 import { AppLink } from "../app/AppLink";
 import { SiteFooter } from "../app/SiteFooter";
 import { es } from "../i18n/es";
-import { CONTACT_URL } from "../landing/contact";
 import { homePlaceBridge, placeWarningAfter, searchSubmission, type HomeSearch } from "../landing/homeSearch";
 import { CategoryChips } from "../search/CategoryChips";
 import { clearFilters, setText, toggleCategory, type FilterState } from "../search/filters";
@@ -108,12 +107,12 @@ export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters()
           <p>{es.home.demo.intro}</p>
           <p>{es.home.demo.browse}</p>
           <p className="font-semibold">{es.home.demo.question}</p>
-          <a href={CONTACT_URL} rel="noreferrer" className="btn btn-secondary self-start">
-            {es.home.demo.contact}
-          </a>
+          <AppLink to="/register" onNavigate={onNavigate} className="btn btn-secondary self-start">
+            {es.home.demo.createAccount}
+          </AppLink>
         </div>
       </main>
-      <SiteFooter />
+      <SiteFooter onNavigate={onNavigate} />
     </div>
   );
 }

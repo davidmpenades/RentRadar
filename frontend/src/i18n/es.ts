@@ -9,15 +9,17 @@ export const es = {
     demo: {
       title: "Esto es una demostración",
       intro:
-        "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes y las cuentas son de ejemplo: aquí no se alquila, no se paga ni se contacta con nadie.",
+        "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes son de ejemplo: aquí no se alquila, no se paga ni se contacta con nadie.",
       browse:
         "Sin iniciar sesión puedes ver el mapa y los bienes de ejemplo: busca un municipio y mira los de esa zona. Cada bien aparece en una zona aproximada, no en su dirección exacta.",
-      question: "¿Quieres entrar con una cuenta de demostración?",
-      contact: "Pídela por LinkedIn",
+      question: "¿Quieres entrar con una cuenta? Crea la tuya: se activa cuando la aprueba el responsable.",
+      createAccount: "Crea una cuenta",
     },
   },
   footer: {
     credit: "Obra derivada de NGMEP CC-BY 4.0 ign.es",
+    legal: "Aviso legal",
+    privacy: "Privacidad",
   },
   notFound: {
     title: "Página no encontrada",

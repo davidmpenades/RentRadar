@@ -66,7 +66,7 @@ Cada tarea termina con los tests de su capa en verde (backend: `pytest` y `ruff`
     - los créditos generados de la anotación de las fotos salen solo en `/legal`, con el texto escapado;
     - navegador a tres anchos, sin pie ni conexiones con terceros al cargar;
     - mutaciones 11, 14, 15 y 16 hechas.
-- [ ] **T8. Página de inicio con «Crea una cuenta» y enlaces del pie.** RF-9, RF-10
+- [x] **T8. Página de inicio con «Crea una cuenta» y enlaces del pie.** RF-9, RF-10
   - Commit: `feat(landing): offer account creation and legal links in the footer`
   - Hecho cuando:
     - los textos de RF-10 son literales y «Crea una cuenta» lleva a `/register`;
