@@ -83,7 +83,7 @@ Cada tarea termina con los tests de su capa en verde (backend: `pytest` y `ruff`
     - medidas de la caja a 375 × 667, 667 × 375, 899 × 800, 900 × 800 y 1280 × 800 (la del registro, 466 más la línea);
     - red sin fotos por debajo de 900 px;
     - mutación 33 hecha.
-- [ ] **T10. Documentación y validación.** RF-1 a RF-12
+- [x] **T10. Documentación y validación.** RF-1 a RF-12
   - Commit: `docs(spec): validate spec 027 and update architecture and security`
   - Hecho cuando:
     - la arquitectura y la seguridad están actualizadas, con los hallazgos para la 011;
