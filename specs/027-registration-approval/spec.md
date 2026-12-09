@@ -94,12 +94,17 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
 - RF-9: EL SISTEMA muestra en el pie de la página de inicio, además de la línea de créditos de los municipios, los enlaces «Aviso legal» y «Privacidad», que llevan a `/legal` y `/privacy` sin recargar la página.
   - Los enlaces se alcanzan con teclado, miden al menos 44 px de alto y tienen foco visible.
   - El pie sigue fuera de la región principal y es la región de información de la página.
-  - Dónde más aparece el pie (las páginas legales, la entrada y el registro) se decide al aprobar la maqueta.
+  - El pie sale solo en la página de inicio: no aparece en `/legal`, `/privacy`, la entrada, el registro, el mapa ni la página no encontrada.
 
 ### Página de inicio, entrada y registro
 - RF-10: EL SISTEMA ofrece en la página de inicio, en el lugar del botón «Pídela por LinkedIn», un botón «Crea una cuenta» que lleva a `/register` sin recargar la página.
   - Desaparecen el enlace a LinkedIn y la constante del destino de contacto, que queda sin uso.
-  - Se reescribe el texto de «cuentas de ejemplo» de la explicación: los bienes siguen siendo de ejemplo, pero las cuentas ya no se piden por otro canal. El texto definitivo se aprueba con la maqueta; la 024 cambia en sus D-2, D-5 y D-9.
+  - Se reescribe el texto de «cuentas de ejemplo» de la explicación: los bienes siguen siendo de ejemplo, pero las cuentas ya no se piden por otro canal. La 024 cambia en sus D-2, D-5 y D-9.
+  - Texto nuevo (borrador del asistente, que el responsable revisa al cerrar la spec):
+    - primer párrafo: «RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes son de ejemplo: aquí no se alquila, no se paga ni se contacta con nadie.»;
+    - el segundo párrafo no cambia;
+    - tercer párrafo: «¿Quieres entrar con una cuenta? Crea la tuya: se activa cuando la aprueba el responsable.»;
+    - botón: «Crea una cuenta».
   - La página sigue sin colores nuevos y sin conexiones con terceros.
 - RF-11: MIENTRAS el ancho de la ventana es de 900 px o más, EL SISTEMA muestra la rejilla de 8 fotos de la página de inicio detrás de la caja del formulario de la entrada y del registro, y la caja conserva su posición y su tamaño; por debajo de 900 px no muestra fotos, como hoy.
   - Sin explicación de la demostración ni otros textos nuevos en la entrada y el registro: solo las fotos.
@@ -196,6 +201,8 @@ Respuestas del responsable a la clarificación, con la numeración del informe d
 | D-8 | Qué es «pendiente» | Una cuenta inactiva de Django, sin migración propia; no se distingue de una desactivada por el responsable | RF-3, RF-4 |
 | D-9 | Aviso de cuenta pendiente al entrar | Solo con la contraseña correcta; con otra, respuesta idéntica a la de hoy | RF-3 |
 | D-10 | Cómo y dónde se activa el panel | Activado en los tres entornos, en una dirección que no es la de por defecto, sin exigir variables nuevas en el entorno actual del stack. Administrador de usuarios por email con la acción «Aprobar». Exposición y protección en producción: 011 (límite). La implementación necesitará órdenes en el contenedor autorizadas por el responsable | RF-4 |
+| D-11 | Dónde sale el pie | Solo en la página de inicio | RF-9 |
+| D-12 | Texto nuevo de la página de inicio | Borrador del asistente en RF-10; el responsable lo revisa al cerrar la spec | RF-10 |
 
 ## Criterios de finalización
 - Los tests de pytest, vitest, `npm run build` y `npx eslint` de los ficheros tocados, en verde; `ruff` del backend en verde.
@@ -209,7 +216,7 @@ Respuestas del responsable a la clarificación, con la numeración del informe d
 ### Pruebas de mecanismo
 Cada una se hace sobre una copia fuera del repositorio, con la huella del test igual en el repositorio y en la copia, la del fichero mutado restaurada y la suite completa después. Las cinco primeras vienen de la 024 (D-23) y conservan su número:
 - 11: el texto de las páginas legales se pinta como texto y no se interpreta como marcado; mutación: interpretarlo como marcado.
-- 12: el pie va fuera de la región principal de la página; mutación: meterlo dentro.
+- 12: el pie de la página de inicio va fuera de la región principal; mutación: meterlo dentro.
 - 14: cada entrada de la anotación de las fotos aparece en la sección de créditos; mutación: omitir la primera.
 - 15: `/privacy` no lleva la sección de créditos; mutación: pintarla en las dos páginas.
 - 16: el autor de una foto con marcado se escapa; mutación: interpretarlo como marcado.
@@ -217,5 +224,4 @@ Cada una se hace sobre una copia fuera del repositorio, con la huella del test i
 
 ## Dudas abiertas
 - [NECESITA ACLARACIÓN] Identidad y contacto del titular, canal para ejercer derechos y texto del aviso legal y de `/privacy`: pendiente del responsable (RF-7, RF-8).
-- [NECESITA ACLARACIÓN] Texto definitivo de la explicación de la página de inicio sin «cuentas de ejemplo» (RF-10), con la maqueta.
-- [NECESITA ACLARACIÓN] Dónde más aparece el pie (RF-9), con la maqueta.
+- Cerradas: el pie sale solo en la página de inicio (RF-9) y el texto nuevo de la página de inicio (RF-10) es un borrador del asistente que revisa el responsable al cerrar la spec.
