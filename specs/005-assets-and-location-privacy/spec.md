@@ -108,13 +108,13 @@ Esta spec define los datos del bien, la función que calcula la ubicación aprox
   - La ubicación pública es la única que se muestra o se usa para buscar, filtrar, ordenar o calcular distancias, hasta la spec de profesionales.
   - La ubicación exacta solo la reciben el propietario del bien, que la ve y la edita en sus propios bienes, y el arrendatario con reserva confirmada. Nadie más la recibe (ni el anónimo ni otros usuarios), ni en detalle, ni en listados, ni en mensajes de error. La spec de profesionales podrá ampliar quién la recibe.
   - El acceso del arrendatario a la exacta caduca: la spec de reservas debe definir obligatoriamente hasta cuándo dura y quién lo revoca.
-  - Pendiente para la spec de reservas: el detalle de un bien `paused` da 404 a todos salvo al propietario, pero el arrendatario con reserva confirmada necesita la exacta; debe definir qué ocurre con su acceso si el propietario pausa el bien.
+  - Pendiente para la spec de reservas: el detalle público de un bien `paused` da 404 a todos, también al propietario, pero el arrendatario con reserva confirmada necesita la exacta; debe definir qué ocurre con su acceso si el propietario pausa el bien.
 - **Serialización (API)**: los bienes se serializan con una lista blanca de campos; nunca con todos los campos ni por exclusión.
 - **Autorización por objeto (API)**: 404 si el usuario no puede ver el bien; 403 si puede verlo pero no modificarlo (constitución, punto 5).
   - El propietario de un bien lo fija la API a partir de la sesión, nunca a partir de la entrada del cliente.
   - La escritura acepta una lista blanca de campos de entrada: categoría, título, descripción, precio, moneda, unidad de precio, ubicación exacta, radio de privacidad y estado.
   - La spec de API declara qué pueden hacer el anónimo, el usuario, el propietario y el staff en cada operación, y prueba que otro usuario o un anónimo no obtiene la ubicación exacta (404 o 403).
-- **Bienes pausados (búsqueda y API)**: un bien `paused` no aparece en búsquedas ni listados públicos, y su detalle da 404 a todos salvo a su propietario, igual que un bien inexistente.
+- **Bienes pausados (búsqueda y API)**: un bien `paused` no aparece en búsquedas ni listados públicos. Un bien en pausa da a todos, también a su propietario, la misma respuesta que uno inexistente; el propietario lo ve en su perfil.
 - **Mapa (búsqueda y frontend)**: la ubicación pública se dibuja como un círculo de radio igual al radio de privacidad alrededor de la ubicación pública, sin marcador central. Por RF-26 la exacta de un bien válido queda siempre dentro.
 - **Cambios de la pública (frontend)**: como el servicio solo deja cambiar la exacta o el radio con el bien pausado (RF-39), la interfaz lo explica al anunciante y, cuando cambia la ubicación pública de un bien que estuvo activo, le avisa de que quien vio el anuncio antes ya conoce la zona anterior.
 - **Escrituras de bienes (todas)**: cualquier funcionalidad que cree o modifique bienes usa el servicio de escritura de bienes. Ninguna escribe la ubicación exacta, el radio ni la pública por otra vía.
