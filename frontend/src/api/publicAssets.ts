@@ -56,7 +56,7 @@ async function readJson(response: Response): Promise<unknown> {
 }
 
 // Solo el TypeError de fetch es un fallo de red; el de cualquier otra parte es un error del código
-async function requestAssets(
+export async function requestAssets(
   fetch: FetcherOptions<unknown>["fetch"],
   url: string,
   init: FetchInit,

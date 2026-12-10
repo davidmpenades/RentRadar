@@ -45,7 +45,7 @@ Reglas para todas las tareas:
     - pytest y ruff en verde;
     - mutaciones M11 y M13 hechas;
     - punta a punta, ejecutado por la sesión principal con la aprobación expresa del responsable del 10-12-2026: `docker compose cp` de la carpeta de fotos al directorio temporal del contenedor y `docker compose exec backend python manage.py add_demo_photos <carpeta copiada>`; una foto de la piscina se ve por la ruta pública. Si el contenedor no puede leer la carpeta, se para.
-- [ ] **T4. Cliente de la ficha.** RF-3, RF-6, RF-13 — **privacidad**
+- [x] **T4. Cliente de la ficha.** RF-3, RF-6, RF-13 — **privacidad**
   - Commit: `feat(api): add the asset detail client`
   - Hecho cuando:
     - el cliente pide la ruta del contrato sin cookies, sin cabeceras y con plazo de 10 s;
