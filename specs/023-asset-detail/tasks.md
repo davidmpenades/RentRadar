@@ -108,7 +108,7 @@ Reglas para todas las tareas:
     - los círculos siguen sin foco;
     - vitest, build y eslint en verde;
     - navegador a tres anchos: círculo único, par compartido, solapes, mover y filtrar con selección, y el foco a la cabecera del panel al cerrar.
-- [ ] **T9. Créditos de las fotos de demostración.** RF-15
+- [x] **T9. Créditos de las fotos de demostración.** RF-15
   - Commit: `feat(legal): credit the demo asset photos`
   - Hecho cuando:
     - `/legal` acredita las seis fotos de Pexels con autor, licencia y enlace, después de las ocho de la portada, con su propia presentación;
