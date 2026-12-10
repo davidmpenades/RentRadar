@@ -6,7 +6,7 @@ Relacionada con: spec 007 (interacción entre mapa y lista), spec 021 (editor de
 ## Contexto y objetivo
 Hoy un bien solo se ve como una tarjeta de la lista (título, categoría, zona aproximada y precio) y como un círculo en el mapa. Nadie puede leer su descripción ni ver sus fotos: las fotos se guardan, pero ninguna ruta las devuelve. Esta spec entrega la ficha de un bien, de la base de datos a la pantalla.
 
-Alcance decidido por el responsable: «al pulsar un bien en el mapa o en la lista, una ficha con carrusel de fotos, descripción, precio, etc.». La ficha lleva solo lo que fija RF-3; el «etc.» no añade nada. Las fotos entran porque el carrusel no existe sin servirlas: es lo que la 010 y la 028 dejaron a esta spec, junto con la caché de las fotos de bienes pausados o borrados.
+Alcance decidido por el responsable: «al pulsar un bien en el mapa o en la lista, una ficha con carrusel de fotos, descripción, precio, etc.». La ficha lleva solo lo que fija RF-3; el «etc.» no añade nada. Después se aprobó ampliar la lista: la tarjeta de un bien con fotos enseña la miniatura de la primera (RF-1). Las fotos entran porque el carrusel no existe sin servirlas: es lo que la 010 y la 028 dejaron a esta spec, junto con la caché de las fotos de bienes pausados o borrados.
 
 **Privacidad:** la ficha enseña lo que la 005 declara público: título, descripción, precio, categoría, fotos y la zona aproximada. No enseña ni envía nunca la ubicación exacta, la ubicación pública, el propietario, el identificador interno ni el estado del bien. Las fotos son contenido que el propietario ha decidido publicar y pueden mostrar su entorno. La ficha y las fotos son anónimas: no leen la sesión ni ponen cookies.
 
@@ -22,6 +22,7 @@ Alcance decidido por el responsable: «al pulsar un bien en el mapa o en la list
 | D-7 sin fotos | Imagen de la categoría |
 | D-8 carrusel | Patrón de carrusel de las prácticas de autoría de ARIA, sin rotación automática; se detiene en los extremos; orden de subida; texto alternativo generado |
 | D-9 privacidad y créditos | La política de privacidad no cambia; las fotos de demostración se acreditan en /legal |
+| D-10 miniatura en la tarjeta | La tarjeta de la lista enseña la miniatura de la primera foto del bien en orden de subida; sin fotos o si falla, la imagen de la categoría; la lista pública añade el identificador de esa foto o nulo; el perfil no cambia (ampliación del 10-12-2026) |
 
 ### Hechos de partida (leídos del repositorio el 10-12-2026)
 - **El bien ya guarda todo lo que la ficha necesita**: título (3 a 100 caracteres), descripción (20 a 2000 caracteres, con saltos de línea y tabuladores permitidos), categoría, precio con unidad (hora, día, semana o mes), radio de privacidad y estado (activo o pausado). La lista pública no devuelve la descripción.
@@ -58,7 +59,10 @@ Alcance decidido por el responsable: «al pulsar un bien en el mapa o en la list
 ### Abrir la ficha
 - RF-1: CUANDO una persona pulsa un bien de la lista del panel, EL SISTEMA abre la ficha de ese bien.
   - Sirve ratón, tacto y teclado; la tarjeta pasa a ser un control con nombre accesible que incluye el título, de al menos 44 px de alto.
-  - El contenido de la tarjeta no cambia en esta spec.
+  - Un bien con fotos muestra en su tarjeta la miniatura de su primera foto en orden de subida; sin fotos, o si la imagen no se puede cargar, la imagen de la categoría de siempre. El resto del contenido de la tarjeta no cambia.
+  - La imagen de la tarjeta es decorativa (texto alternativo vacío, porque el título ya está en la tarjeta), de tamaño fijo para que la lista no salte y de carga diferida.
+  - La lista pública añade a cada bien el identificador de esa primera foto, o nulo si no tiene; solo nombra fotos de bienes que la lista ya devuelve y la respuesta sigue siendo la misma para cualquier persona. Esto amplía la lista de campos de la spec 006 (RF-2).
+  - El perfil no cambia.
 - RF-2: CUANDO una persona pulsa en el mapa un punto que está dentro de algún círculo, EL SISTEMA abre la ficha del bien si todos los círculos del punto pertenecen a un solo bien, y si no deja en el panel solo los bienes de esos círculos, lo despliega si estaba plegado y muestra un botón «Ver todos».
   - Un punto fuera de todo círculo no hace nada.
   - «Ver todos» (de al menos 44 px) devuelve el panel a la lista completa de la zona.
@@ -120,13 +124,13 @@ Alcance decidido por el responsable: «al pulsar un bien en el mapa o en la list
   | Escribir, subir o borrar desde esta spec | No existe | No existe | No existe |
 
   Cada fila lleva su test, y el de la visibilidad de las fotos se comprueba con una mutación.
-- **Contrato**: la ficha es una respuesta pública nueva, aprobada por el responsable el 10-12-2026, y se publica en el contrato versionado de la API.
+- **Contrato**: la ficha es una respuesta pública nueva, aprobada por el responsable el 10-12-2026, y se publica en el contrato versionado de la API. La lista pública gana un campo (el identificador de la primera foto, o nulo), aprobado el mismo día; se publica en el mismo commit que el esquema del cliente, para que la lista no quede rota entre commits.
 - **Caché**: la ficha es pública y se puede guardar 60 s; las fotos, públicas y 300 s, sin marcarlas inmutables. Un bien que se pausa o una foto que se borra puede seguir viéndose hasta cinco minutos en las cachés (excepción aceptada, decisión 9 de la 010). Los errores no se guardan.
 - **Desconfianza de la entrada** (constitución, punto 6): identificadores y tamaños validados por el servidor; el cliente valida la forma de la respuesta; el texto del propietario no se interpreta como marcado.
 - **Privacidad de las respuestas**: sin cookies ni dependencia de la sesión; las fotos no llevan metadatos (garantizado por la 010). La política de privacidad no cambia: las fotos salen del mismo origen y no hay ningún tercero nuevo.
 - **Accesibilidad y móvil** (constitución, punto 7): se diseña a 375 px; controles de 44 px, uso completo con teclado, foco visible y etiquetas accesibles. Se verifica a 375 × 667, 667 × 375 y 1280 × 800, sin errores en la consola.
 - **Dependencias** (constitución, punto 1): sin librería de carrusel ni de gestos nueva.
-- **Rendimiento**: la lista y el mapa no cargan ninguna foto por esta spec; solo se descargan las de la ficha abierta, y en móvil la foto que se pide es la más pequeña que cubre el ancho.
+- **Rendimiento**: el mapa no carga ninguna foto; la lista solo descarga, de forma diferida, la miniatura (400 × 300 px) de las tarjetas que se ven; de la ficha solo se descargan las fotos de la ficha abierta, y en móvil la foto que se pide es la más pequeña que cubre el ancho. La primera foto de cada bien sale en la misma consulta de la lista, sin una consulta por bien.
 
 ## Casos límite
 - El bien tiene 10 fotos (el máximo), 4, 2, una sola o ninguna (RF-4, RF-5).
@@ -135,6 +139,7 @@ Alcance decidido por el responsable: «al pulsar un bien en el mapa o en la list
 - El propietario pausa el bien después de que el visitante lo vio en la lista: al pulsarlo, «no encontrado» con salida al mapa (RF-8, RF-13).
 - El propietario borra una foto o pausa el bien con el carrusel abierto: las fotos que faltan fallan y se sustituyen por la imagen de la categoría (RF-5, RF-8).
 - La dirección de la ficha lleva un identificador que no es un UUID: la ficha dice «no disponible», con salida al mapa y sin hacer ninguna petición; nunca ofrece «Reintentar» (RF-13).
+- La miniatura de una tarjeta no carga (foto borrada o bien pausado desde que se pidió la lista): la tarjeta pasa a la imagen de la categoría, sin icono de imagen rota y sin cambiar de tamaño (RF-1).
 - Dos pulsaciones seguidas sobre dos bienes: gana la última y la petición de la primera se descarta (RF-1, RF-13).
 - Punto del mapa en dos círculos de bienes distintos, o en un círculo compartido por dos bienes: panel con ellos (RF-2). Punto en el círculo de un bien único que se solapa con el de otro: panel con los dos (RF-2).
 - Una selección activa y el mapa se mueve, o cambia un filtro: el panel conserva de la selección solo lo que sigue en la respuesta (RF-2).
@@ -147,7 +152,7 @@ Alcance decidido por el responsable: «al pulsar un bien en el mapa o en la list
 ## Fuera de alcance
 - Contactar al propietario, solicitar o reservar, calendario de disponibilidad, mensajes y pagos (007, 013).
 - Subir, recortar, ordenar o borrar fotos, y que el propietario escriba textos alternativos: el editor es de la 021.
-- La miniatura en la tarjeta de la lista y en cualquier otro sitio distinto de la ficha: las tarjetas siguen con la imagen de la categoría.
+- La miniatura en cualquier sitio distinto de la ficha y de la tarjeta de la lista: el perfil sigue como está.
 - La selección entre mapa y lista más allá de RF-2 (resaltado de círculos, selección desde la tarjeta, teclado sobre el mapa): 007.
 - La ficha de un bien pausado para su propietario: lo ve en su perfil, que no cambia.
 - Mostrar el mapa dentro de la ficha, la ubicación exacta o una distancia; la fecha de publicación y cualquier dato que no esté en RF-3.
@@ -159,6 +164,7 @@ Alcance decidido por el responsable: «al pulsar un bien en el mapa o en la list
 
 ## Criterios de finalización
 - Pulsando un bien de la lista, sin sesión, se abre su ficha con descripción, precio, categoría, zona aproximada y fotos, a 375 × 667, 667 × 375 y 1280 × 800, sin errores en la consola y sin desplazamiento horizontal.
+- En la lista, la tarjeta de la piscina y la de la barbacoa muestran su foto, y las demás la imagen de su categoría, a 375 × 667 y 1280 × 800.
 - Pulsando el círculo de un bien único en el mapa se abre la misma ficha; con varios, el panel muestra solo esos y «Ver todos» lo deshace.
 - Con el bien de piscina (4 fotos, una vertical) el carrusel pasa de foto con ratón, teclado y deslizando; con una sola foto (respuesta sustituida en el navegador) no hay botones; con un bien sin fotos se ve la imagen de la categoría; un bien pausado da «no encontrado»; sin red, el mensaje con «Reintentar». Recorrido con Tab pulsado de verdad.
 - Un bien pausado, uno inexistente y la foto de otro bien dan «no encontrado» a un anónimo, y el test de la visibilidad de las fotos se prueba con una mutación.

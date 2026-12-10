@@ -540,3 +540,25 @@ Comandos:
 - ruff: `docker compose run --rm --no-deps --entrypoint "" backend sh -c "ruff check . && ruff format --check ."`; para formatear, `docker compose run --rm --no-deps --entrypoint "" -u "$(id -u)" backend ruff format <ficheros>` (contenedor suelto, sin `exec`).
 - Frontend (en `frontend/`): `npx vitest run`, `npm run build`, `npx eslint <ficheros>`, `npm run api:gen` y `npm run api:check`.
 - El stack no se levanta, para ni reinicia sin preguntar.
+
+## Cambio del 10-12-2026: miniatura en la tarjeta de la lista (tarea T11)
+Ampliación aprobada de RF-1 (decisión D-10). Cambia el contrato de la lista pública y la tarjeta; el perfil no cambia.
+
+**Qué.**
+- `backend/apps/photos/selectors.py`: `first_photo_public_id(asset_ref)` devuelve la subconsulta de la primera foto (`created_at`, `id`, solo `public_id`) de un bien, con la misma condición `_VISIBLE` que el resto de selectores de fotos, que sigue siendo la única definición de visibilidad.
+- `backend/apps/assets/selectors.py`: `visible_assets_in_zone` anota `photo_id` con esa subconsulta, en la misma consulta de la lista (sin consulta por bien).
+- `backend/apps/assets/serializers.py`: `PublicAssetSerializer` añade `photo_id` (UUID o nulo, solo lectura).
+- `backend/openapi.json` y `frontend/src/api/schema.gen.ts`: regenerados; el diff solo añade el campo.
+- `frontend/src/api/validate.ts`: `publicAssetSchema` añade `photo_id: z.uuidv4().nullable()`; sigue siendo estricto.
+- `frontend/src/panel/AssetCard.tsx`: la imagen es la miniatura (`/api/v1/public/assets/<id>/photos/<foto>/thumb/`) si hay `photo_id` y la de la categoría si no hay o si falla; `alt=""`, tamaño fijo de 72 × 72 px, `loading="lazy"` y `decoding="async"`.
+
+**Por qué.** Una subconsulta en la misma consulta evita una consulta por bien (24 bienes por zona). Reutilizar `_VISIBLE` evita una segunda definición de visibilidad que pudiera divergir. Descartado: pedir las fotos de cada bien con otra petición (N+1 en red y en base de datos) y devolver todas las fotos en la lista (respuesta mayor y contrato más ancho).
+
+**Pruebas.**
+- pytest: el campo con la primera foto en orden de subida y nulo sin fotos; un bien con fotos de otro bien no se mezcla; el número de consultas de la lista es el mismo con 0 y con 24 bienes con fotos; la lista no nombra la foto de un bien que no devuelve; contrato (campo obligatorio, nulable, formato UUID).
+- vitest: esquema estricto con y sin `photo_id`, y rechazo de un `photo_id` que no es UUID; la tarjeta con foto (ruta de la miniatura, `alt` vacío, tamaño fijo, `loading="lazy"`), sin foto y con foto que falla.
+- Navegador: lista a 375 × 667 y 1280 × 800 con la piscina y la barbacoa con su foto y las demás con la imagen de su categoría.
+- Mutación: quitar `_VISIBLE` de la subconsulta (que salga la foto de un bien que no se ve).
+
+**Riesgo.** La lista cambia de forma entre el backend y el cliente: el esquema del cliente y el contrato van en el mismo commit que el campo.
+

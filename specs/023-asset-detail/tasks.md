@@ -126,3 +126,14 @@ Reglas para todas las tareas:
       - los selectores, las vistas y el comando nuevos;
       - una sección de la ficha pública: permisos, 404, límites, caché y campos;
       - la ruta `/map/assets/<id>`, la ficha, el carrusel y la selección por pulsación en el árbol del frontend.
+- [ ] **T11. Miniatura de la primera foto en la tarjeta de la lista.** RF-1 — **privacidad** (ampliación del 10-12-2026; con ella las tareas pasan de 10, aceptado)
+  - Commit: `feat(map): show the first photo thumbnail on the list card`
+  - Hecho cuando:
+    - la lista pública devuelve `photo_id` en cada bien (la primera foto en orden de subida, o nulo), en la misma consulta, sin consulta por bien (un test cuenta las consultas con 0 y con muchos bienes con fotos);
+    - la condición de visibilidad de las fotos de la subconsulta es la de `photos` (`_VISIBLE`);
+    - `openapi.json`, `schema.gen.ts` y el esquema de la lista del cliente cambian en el mismo commit, con el desfase y `npm run api:check` en 0;
+    - la tarjeta muestra la miniatura si hay `photo_id` y la imagen de la categoría si no hay o si falla, con `alt` vacío, tamaño fijo y `loading="lazy"`;
+    - pytest, ruff, vitest, build y eslint en verde;
+    - mutación hecha: quitar el filtro de visibilidad de la subconsulta;
+    - navegador a 375 × 667 y 1280 × 800: la tarjeta de la piscina y la de la barbacoa con su foto y las demás con la imagen de su categoría, sin errores en la consola ni saltos de la lista.
+
