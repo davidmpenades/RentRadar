@@ -25,6 +25,8 @@ export function ProfilePage({ onLeave }: { onLeave: () => void }) {
     const controller = new AbortController();
     fetchOwnAssets(controller.signal).then(
       (outcome) => {
+        // Un resultado de una petición ya cancelada no puede cerrar ni cambiar nada
+        if (controller.signal.aborted) return;
         const next = ownAssetsView(outcome);
         if (next.kind === "expired") expire();
         else setView(next);
