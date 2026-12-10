@@ -1,4 +1,32 @@
+from django.db.models import Q
+
+from apps.assets.models import AssetStatus
 from apps.photos.models import Photo
+
+# La única definición de qué fotos ve el público: las de un bien activo de un
+# propietario activo
+_VISIBLE = Q(asset__status=AssetStatus.ACTIVE, asset__owner__is_active=True)
+
+
+def photos_of_visible_asset(*, asset_public_id) -> list[dict]:
+    return list(
+        Photo.objects.filter(_VISIBLE, asset__public_id=asset_public_id)
+        .order_by("created_at", "id")
+        .values("public_id", "width", "height")
+    )
+
+
+def visible_photo_key(*, asset_public_id, photo_public_id) -> str | None:
+    # La foto debe ser de ese bien: con el id de otro bien no existe
+    return (
+        Photo.objects.filter(
+            _VISIBLE,
+            public_id=photo_public_id,
+            asset__public_id=asset_public_id,
+        )
+        .values_list("storage_key", flat=True)
+        .first()
+    )
 
 
 def photo_count(*, asset_id) -> int:

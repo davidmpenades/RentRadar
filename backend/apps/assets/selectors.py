@@ -37,6 +37,30 @@ OWN_FIELDS = (
 )
 
 
+# Lista blanca de la ficha pública: sin ubicaciones, propietario, estado ni ids
+DETAIL_FIELDS = (
+    "title",
+    "category__slug",
+    "category__name",
+    "description",
+    "price",
+    "currency",
+    "price_unit",
+    "privacy_radius",
+)
+
+
+def visible_asset_detail(*, public_id) -> dict | None:
+    # Pausado, de propietario desactivado e inexistente son lo mismo: None
+    return (
+        Asset.objects.filter(
+            public_id=public_id, status=AssetStatus.ACTIVE, owner__is_active=True
+        )
+        .values(*DETAIL_FIELDS)
+        .first()
+    )
+
+
 def assets_owned_by(*, owner_id: int, limit: int) -> tuple[list[dict], bool]:
     # Sin filtro de estado: la persona ve sus bienes pausados y activos
     queryset = (

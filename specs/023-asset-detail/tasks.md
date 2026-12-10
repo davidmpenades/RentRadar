@@ -8,7 +8,7 @@ Reglas para todas las tareas:
 - Sin migraciones, sin dependencias nuevas y sin cambiar la forma de ninguna respuesta existente. El stack no se levanta, para ni reinicia sin preguntar.
 - Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
 
-- [ ] **T1. Selectores de la ficha y de las fotos visibles.** RF-3, RF-4, RF-6, RF-7, RF-8 — **privacidad**
+- [x] **T1. Selectores de la ficha y de las fotos visibles.** RF-3, RF-4, RF-6, RF-7, RF-8 — **privacidad**
   - Commit: `feat(api): select the public detail and photos of an asset`
   - Hecho cuando:
     - `visible_asset_detail` devuelve los ocho campos de la lista blanca de un bien activo de propietario activo, y `None` si está pausado, si es de un propietario desactivado o si no existe;
