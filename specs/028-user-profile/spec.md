@@ -1,5 +1,5 @@
 # Spec 028 — Perfil de usuario con sus bienes
-Estado: aprobada
+Estado: implementada
 Depende de: spec 009 (sesión y salida), spec 015 (entrada), spec 016 (sistema visual y barra superior), spec 005 (propietario, estado y privacidad de la ubicación), spec 027 (cuentas aprobadas).
 Relacionada con: spec 010 (fotos de los bienes), spec 014 (cuenta, borrado y revisión legal; solo añadirá opciones al menú del avatar que esta spec adelanta), spec 021 (editor de recorte y subida de fotos), spec 023 (servir las fotos y ficha del bien), spec 011 (despliegue).
 
