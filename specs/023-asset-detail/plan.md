@@ -268,7 +268,8 @@ Escribe en la BD de desarrollo y en el volumen de fotos. Solo lo ejecuta la sesi
 
   El `AbortError` de quien llama sale tal cual.
 - `route.ts`:
-  - `/map/assets/<uuid canónico>` → `assetDetail`; con barra final → `redirectToAssetDetail`; cualquier otra cosa bajo `/map/` → `notFound`;
+  - `/map/assets/<segmento>` → `assetDetail` para cualquier segmento no vacío, sea UUID o no; con barra final → `redirectToAssetDetail`; cualquier otra cosa bajo `/map/` (también `/map/assets/` y más de un segmento) → `notFound`;
+  - `isAssetId(id)` es cierto solo para un UUID v4 canónico (minúsculas con guiones); la ficha de un id que no lo es dice «no disponible» sin hacer la petición y sin «Reintentar»;
   - `movesFocusToZone(prev, next)` es falso si las dos direcciones son del mapa (`map` o `assetDetail`).
 - `navigation.ts`:
   - `navigate(path, state = null)` pasa el estado a `pushState`;
@@ -392,7 +393,7 @@ Escribe en la BD de desarrollo y en el volumen de fotos. Solo lo ejecuta la sesi
 | D-P20 Lectura del JSON en el cliente | a) `readJsonOrUndefined` nuevo en `http.ts`, usado por el cliente nuevo; b) quinta copia de `readJson` | a | b: cinco copias | Las cuatro copias existentes siguen (deuda de MEMORY.md, cada una con su semántica) |
 | D-P21 Dónde se pinta la ficha | a) en `MapPage`, hermana de `<main inert>`; b) en `AppShell`; c) `<dialog>` modal | a | b: `AppShell` tendría que saber del panel para el foco. c: `showModal` vuelve inerte también la barra superior, que debe seguir activa | `MapPage` crece (ver `Blast radius`) |
 | D-P22 Ficheros de test | Uno por capa y endpoint, con la sesión aparte (como la lista) | — | Ficheros enormes | Siete ficheros de test nuevos en el backend |
-| D-P23 Ruta mal formada en el cliente | a) solo un UUID canónico resuelve; lo demás es `notFound`; b) pedirla y mostrar el error | a | b: una petición segura de dar 400 | — |
+| D-P23 Ruta mal formada en el cliente | a) la ruta resuelve a la ficha y esta dice «no disponible» sin pedir nada; b) la página «no encontrada» general; c) pedirla y mostrar el error | a | c: una petición segura de dar 400 y un «Reintentar» inútil | b: el visitante pierde el mapa de debajo |
 
 ## Blast radius
 **Backend.**

@@ -134,6 +134,7 @@ Alcance decidido por el responsable: «al pulsar un bien en el mapa o en la list
 - Descripción de 2000 caracteres con saltos de línea y una palabra de 100 caracteres sin espacios; título de 100 caracteres a 375 px (RF-2).
 - El propietario pausa el bien después de que el visitante lo vio en la lista: al pulsarlo, «no encontrado» con salida al mapa (RF-8, RF-13).
 - El propietario borra una foto o pausa el bien con el carrusel abierto: las fotos que faltan fallan y se sustituyen por la imagen de la categoría (RF-5, RF-8).
+- La dirección de la ficha lleva un identificador que no es un UUID: la ficha dice «no disponible», con salida al mapa y sin hacer ninguna petición; nunca ofrece «Reintentar» (RF-13).
 - Dos pulsaciones seguidas sobre dos bienes: gana la última y la petición de la primera se descarta (RF-1, RF-13).
 - Punto del mapa en dos círculos de bienes distintos, o en un círculo compartido por dos bienes: panel con ellos (RF-2). Punto en el círculo de un bien único que se solapa con el de otro: panel con los dos (RF-2).
 - Una selección activa y el mapa se mueve, o cambia un filtro: el panel conserva de la selección solo lo que sigue en la respuesta (RF-2).

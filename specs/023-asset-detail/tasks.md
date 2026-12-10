@@ -58,7 +58,8 @@ Reglas para todas las tareas:
 - [ ] **T5. Dirección de la ficha y reglas del historial y del foco.** RF-11, RF-12
   - Commit: `feat(app): add the asset detail address and its history rules`
   - Hecho cuando:
-    - `/map/assets/<uuid>` resuelve a la ficha; con barra final se normaliza sin entrada nueva; un id no canónico da «no encontrada»;
+    - `/map/assets/<segmento>` resuelve a la ficha, sea el segmento un UUID o no; con barra final se normaliza sin entrada nueva; `/map/assets/` y más de un segmento dan «no encontrada»;
+    - `isAssetId` distingue el UUID canónico de cualquier otro texto;
     - el navegador de la app guarda un estado al abrir desde el mapa y sabe volver atrás;
     - cerrar devuelve «atrás» solo con ese estado;
     - `AppShell` no lleva el foco a la zona entre el mapa y la ficha;
@@ -72,6 +73,7 @@ Reglas para todas las tareas:
     - muestra título, categoría, descripción como texto con sus saltos de línea, precio y zona aproximada;
     - sin fotos, la imagen de la categoría;
     - tiene estados de carga, «no disponible» con «Volver al mapa» y error con «Reintentar», anunciados;
+    - un id que no es UUID da «no disponible» sin hacer ninguna petición y sin «Reintentar»;
     - el foco entra al abrir y vuelve a la tarjeta o a la cabecera del panel al cerrar con el botón, Escape o Atrás;
     - vitest, build y eslint en verde;
     - mutación M12 hecha;
