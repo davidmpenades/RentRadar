@@ -79,11 +79,21 @@ Respuesta vacía simulada en el cliente (límite 1), a los tres anchos: el texto
 3. **Posición del logo y margen del botón sin medir al píxel (RF-1).** Del botón se midió su tamaño de 44 × 44. Las capturas de la barra a los tres anchos muestran el logo y el botón sin solaparse, pero no se midieron sus coordenadas ni su separación del borde.
 4. **Dos casos del menú sin probar o aceptados (RF-1).** Un clic con Ctrl en «Mi perfil» abre otra pestaña y no cierra el menú de la actual, porque `AppLink` no llama a `onNavigate` en ese caso; no se probó con un evento real. Si el foco sale del documento con Tab (`relatedTarget` nulo), el menú no se cierra: es una decisión consciente por el comportamiento de Safari y Firefox en Mac.
 5. **Navegadores no probados.** Solo Chrome, con DevTools. Safari y Firefox no se probaron.
+6. **Guarda de la petición cancelada sin test (RF-8).** `ProfilePage` ignora el resultado de la lista si su señal ya está abortada, para que un 401 obsoleto no cierre una sesión nueva. vitest corre sin DOM y la página no se puede montar ahí, así que no hay test ni mutación de esa línea; se comprobó con la suite, `eslint` y el build, y no se reprodujo en el navegador.
 
 ## Observaciones para revisar
-- **Foco tras salir desde el perfil.** Al activar «Salir» estando en `/profile`, el foco acaba en la zona de contenido de `/login` y no en «Entrar»: el efecto de cambio de página gana al de la petición de foco. Cumple RF-3 y no pierde el foco, pero el plan decía que tras una salida correcta el foco iría a «Entrar» como hasta ahora; es una decisión a revisar.
+- **Foco tras salir desde el perfil.** Al activar «Salir» estando en `/profile`, el foco acaba en la zona de contenido de `/login` y no en «Entrar»: el efecto de cambio de página gana al de la petición de foco. Cumple RF-3 y no pierde el foco, pero el plan decía que tras una salida correcta el foco iría a «Entrar» como hasta ahora; es una decisión del responsable: aceptado tal como está.
 - **El menú se abre sin mover el foco.** Es un menú de disclosure, como pide RF-1; con teclado hay que pulsar `Tab` para entrar en las opciones.
 - **Error de implementación hallado en el navegador.** Tras Escape el menú se reabría porque `onBlur` leía el estado `open` del render anterior; se corrigió con una referencia (`openRef`) en `useAccountMenu`. No hay test porque vitest corre sin DOM; lo cubre esta verificación.
+
+## Opcionales aceptados
+Señalados por los revisores y no aplicados por decisión del responsable:
+- `useId` para `aria-controls` del menú (solo hay una instancia).
+- Los mensajes de error de `profile.errors` repetidos de la lista pública (vocabulario de cada pantalla).
+- Los tests que comprueban clases CSS (`size-11`, `min-h-11`, `z-30`, `line-clamp-2`), que pedía el plan.
+- Un máximo de longitud para el email en `sessionUserSchema` (el CSS lo contiene).
+- El contador de la tasa por proceso (`LocMemCache`), igual que los demás límites.
+- Un test que compare el `enum` de `status` del cliente con `AssetStatus` (si el backend añade un estado, la lista se rechaza como inválida).
 
 ## Desvíos del plan
 - El componente del menú se llama `AccountDisclosure` y no `AccountMenu`: `AccountMenu.tsx` y `accountMenu.ts` solo se distinguen por mayúsculas y TypeScript lo rechaza (TS1149).
