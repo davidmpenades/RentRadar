@@ -116,7 +116,7 @@ Reglas para todas las tareas:
     - `photos.test.ts` y `/privacy` no cambian;
     - vitest, build y eslint en verde;
     - navegador a tres anchos y con Tab.
-- [ ] **T10. Validación y arquitectura.** RF-1 a RF-15
+- [x] **T10. Validación y arquitectura.** RF-1 a RF-15
   - Commit: `docs(spec): validate spec 023 and document the asset detail`
   - Hecho cuando:
     - `specs/023-asset-detail/validation.md` recorre los quince RF con su test o su verificación en navegador a 375 × 667, 667 × 375 y 1280 × 800;

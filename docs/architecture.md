@@ -29,6 +29,7 @@ backend/
     │   ├── request_body.py # read_json_object (cuerpo JSON acotado en bytes), read_text_fields y declared_length
     │   ├── negotiation.py # Negociación de contenido que siempre elige JSON y no importa rest_framework.views
     │   ├── middleware.py  # mark_response_cookieless y el middleware que limpia las cookies de las respuestas marcadas; RequestBodyLimitMiddleware, el tope del cuerpo de las vistas con limits_request_body
+    │   ├── throttling.py  # IpRateThrottle: la clave por dirección (cubo de ip_bucket) que comparten los límites públicos de la ficha y de las fotos
     │   ├── ip.py          # ip_bucket: el cubo de una IP para los límites (IPv6 por /64, IPv4 mapeada como IPv4), solo con la biblioteca estándar
     │   ├── session_store.py # SessionStore: el motor de sesión de BD con una clave mal formada como «sin sesión»
     │   ├── management/commands/wait_for_db.py
@@ -55,13 +56,13 @@ backend/
     │   ├── zone.py        # parse_zone (puro): valida los cuatro límites de la zona y devuelve Zone o ZoneError
     │   ├── filters.py     # parse_filters y parse_public_query (puros): validan category y q y los unen con la zona; devuelven PublicQuery o ZoneError
     │   ├── folding.py     # Tabla de plegado (mayúsculas y tildes) y fold_for_search, la misma que usa la columna title_folded
-    │   ├── selectors.py   # visible_assets_in_zone: bienes visibles de una zona, con filtros opcionales de categoría y de título, solo con campos públicos · assets_owned_by: los bienes de un propietario, con la lista blanca OWN_FIELDS
+    │   ├── selectors.py   # visible_assets_in_zone: bienes visibles de una zona, con filtros opcionales de categoría y de título, solo con campos públicos y el id de la primera foto en la misma consulta · visible_asset_detail: la ficha de un bien visible, con la lista blanca DETAIL_FIELDS · assets_owned_by: los bienes de un propietario, con la lista blanca OWN_FIELDS
     │   ├── models.py      # Asset: ubicación exacta y pública en campos separados, CHECK con nombre; title_folded (columna generada con el título plegado, solo para buscar)
     │   ├── services.py    # create_asset y update_asset: única vía de escritura de bienes
-    │   ├── serializers.py # Forma JSON de la lista pública (diez campos) y de la propia (ocho, OwnAssetSerializer) y esquemas de respuesta de la documentación
-    │   ├── views.py       # PublicAssetListView y PublicListThrottle: la lista pública, sin sesión, con límite y con los filtros category y q · OwnAssetListView y OwnAssetListThrottle: la lista de la cuenta con sesión
-    │   ├── urls.py        # Rutas public/assets/ y me/assets/, montadas bajo api/v1/ en config/urls.py
-    │   ├── demo.py        # Datos puros de los 25 bienes de demostración (no importa el modelo)
+    │   ├── serializers.py # Forma JSON de la lista pública (once campos), de la ficha (PublicAssetDetailSerializer, nueve) y de la propia (ocho, OwnAssetSerializer) y esquemas de respuesta de la documentación
+    │   ├── views.py       # PublicAssetListView y PublicListThrottle: la lista pública, sin sesión, con límite y con los filtros category y q · PublicAssetDetailView y PublicAssetDetailThrottle: la ficha pública · OwnAssetListView y OwnAssetListThrottle: la lista de la cuenta con sesión
+    │   ├── urls.py        # Rutas public/assets/, public/assets/<id>/ y me/assets/, montadas bajo api/v1/ en config/urls.py
+    │   ├── demo.py        # Datos puros de los 25 bienes de demostración y DEMO_PHOTOS, los ficheros de foto de los dos que las llevan (no importa el modelo)
     │   ├── management/commands/create_demo_assets.py  # Comando de demostración: solo en development y test, en una transacción
     │   └── migrations/    # 0001 depende de categories.0001, no de la semilla
     ├── photos/            # Fotos de los bienes: subida con recorte, vista previa y borrado, sin metadatos
@@ -70,13 +71,14 @@ backend/
     │   ├── imaging.py     # Pillow: identify (abre sin descodificar), render_photo (las dos versiones en WebP) y render_preview (JPEG)
     │   ├── upload.py      # Lector del multipart en memoria: SinglePhotoUploadHandler y read_photo_form
     │   ├── storage.py     # photo_storage (FileSystemStorage con 0600 y 0700) y los nombres de los dos ficheros
-    │   ├── services.py    # upload_photo, preview_photo, delete_photo, count_upload y DecodeSlots
-    │   ├── selectors.py   # photo_count y las consultas de claves del comando de limpieza
+    │   ├── services.py    # upload_photo, preview_photo, delete_photo, count_upload y DecodeSlots · render_whole_photo y add_photos_if_none, que usa el comando de demostración
+    │   ├── selectors.py   # Con _VISIBLE como única definición de lo visible: photos_of_visible_asset, visible_photo_key y first_photo_public_id (la subconsulta de la lista) · photo_count y las consultas de claves del comando de limpieza
     │   ├── cleanup.py     # Recorrido y borrado de huérfanos sobre el descriptor de la raíz, sin seguir enlaces
     │   ├── errors.py      # Errores de dominio, sin valores
     │   ├── serializers.py # Photo (id, width, height) y esquemas de la documentación
-    │   ├── views.py       # AssetPhotoListView (subir), AssetPhotoPreviewView y AssetPhotoView (borrar)
-    │   ├── urls.py        # assets/<id>/photos/, assets/<id>/photo-preview/ y assets/<id>/photos/<id>/, bajo api/v1/
+    │   ├── views.py       # AssetPhotoListView (subir), AssetPhotoPreviewView y AssetPhotoView (borrar) · PublicAssetPhotoView y PublicPhotoThrottle: la foto pública
+    │   ├── urls.py        # assets/<id>/photos/, assets/<id>/photo-preview/ y assets/<id>/photos/<id>/, bajo api/v1/, y public/assets/<id>/photos/<id>/<tamaño>/
+    │   ├── management/commands/add_demo_photos.py  # Fotos de demostración: solo en development y test, con la carpeta como argumento
     │   ├── management/commands/clean_orphan_photos.py  # Comando de limpieza: por defecto solo lista
     │   └── migrations/    # 0001 crea Photo y PhotoUploadWindow
     ├── places/            # Municipios de España y sus sugerencias de búsqueda
@@ -126,6 +128,18 @@ Los servicios no devuelven los errores de Django tal cual: los traducen a `Domai
 ## API pública
 La lista pública (`GET|HEAD /api/v1/public/assets/`) no autentica al visitante ni toca la sesión: `authentication_classes` está vacío y la respuesta no depende de cookies ni de cabeceras. El límite de peticiones (`PublicListThrottle`) se aplica antes de comprobar el método y de validar la zona y los filtros, y cuenta por `REMOTE_ADDR` (`NUM_PROXIES = 0`). `category` y `q` son opcionales: `parse_public_query` los valida junto con la zona dentro de `get`. Si fallan a la vez zona y filtros, `invalid_parameters` lleva los códigos de todos; `zone_inverted` y `zone_too_large` solo salen si los filtros son válidos. El selector los aplica en la misma consulta; la comparación del texto usa `title_folded`, una columna generada por `translate()` con la tabla de `folding.py`, y el texto buscado no se registra en logs ni se devuelve en los errores. Todas las respuestas de la vista, errores incluidos, llevan la marca de `mark_response_cookieless` y salen sin cookies. Los errores salen con `Cache-Control: no-store`, y solo el 200 es cacheable. El módulo de negociación no importa `rest_framework.views`: DRF resuelve esa clase al importar la vista. Aunque exista el middleware de autenticación, la vista sigue sin leer la sesión: un test cuenta sus consultas y exige que ninguna toque `django_session`, también con una cookie de sesión válida, caducada o mal formada. Con una cookie mal formada, también la de nulos, `SessionMiddleware` añade a la respuesta el borrado de la cookie y la marca lo quita.
 
+## Ficha pública y fotos servidas
+`GET|HEAD /api/v1/public/assets/<id>/` (`getPublicAssetDetail`, en `apps/assets`) y `GET|HEAD /api/v1/public/assets/<id>/photos/<id>/<tamaño>/` (`getPublicAssetPhoto`, en `apps/photos`) sirven la ficha de un bien y sus fotos. Ninguna escribe y las dos son anónimas.
+- **Permisos**: no hay respuesta «prohibido» y las cuentas no cambian lo que se ve. `authentication_classes` está vacío, así que nunca se lee la sesión (un test cuenta las consultas, también con una cookie válida, caducada o mal formada). Todas las respuestas, errores incluidos, llevan la marca de `mark_response_cookieless` y salen sin `Set-Cookie`, tampoco el que borraría una cookie mal formada.
+- **404 único**: un bien que no existe, está pausado o tiene al propietario desactivado, y una foto que no existe o es de otro bien, dan el mismo 404 a cualquier persona, también al propietario, que ve su bien pausado en el perfil. `visible_asset_detail` y `visible_photo_key` devuelven `None` y la vista no distingue los casos. `_VISIBLE`, en `photos/selectors.py`, es la única definición de «visible» para las fotos, y la subconsulta de la lista la reutiliza. La foto solo se busca junto con el bien al que pertenece.
+- **Entrada**: los identificadores del bien y de la foto solo se admiten en su forma canónica (`parse_public_id`) y el tamaño es `large` o `thumb` (`parse_photo_size`). Si no, 400 `invalid_parameters` sin consultar la BD.
+- **Campos de la ficha**: nueve, de la lista blanca `DETAIL_FIELDS` con `.values()`: `title`, `category_slug`, `category_name`, `description`, `price`, `currency`, `price_unit`, `privacy_radius` y `photos` (`public_id`, `width` y `height`, en orden de subida y como mucho diez). Sin coordenadas, sin propietario, sin identificador interno y sin estado.
+- **Fotos**: la vista lee el fichero de `photo_storage` y lo devuelve como `HttpResponse` con `image/webp`, no como `FileResponse`, para que ninguna cabecera lleve la clave interna ni un nombre de fichero. Son los bytes que se guardaron: un solo bloque `VP8 ` y ninguno de `EXIF`, `XMP` ni `ICCP`. La vista lleva `limits_request_body = True`.
+- **Límites**: `PublicAssetDetailThrottle` (60 por minuto) y `PublicPhotoThrottle` (600), por dirección y en ámbitos separados, con `IpRateThrottle`. Las fotos tienen más porque una ficha pide hasta diez, con una versión por foto gracias a `srcset`. Se aplican antes del 405 y de validar, y el 429 lleva los segundos que hay que esperar. Cuentan en `LocMemCache`, por proceso.
+- **Caché**: el 200 de la ficha sale con `public, max-age=60` y `Vary: Accept-Encoding`; el de la foto, con `public, max-age=300` y sin `immutable`. Los errores salen con `no-store`. Un bien pausado o una foto borrada pueden seguir viéndose en las cachés hasta cinco minutos.
+- **Lista pública**: gana `photo_id` en cada bien, el id público de su primera foto en orden de subida o `null`. Sale de una `Subquery` con `OuterRef` en la misma consulta de los bienes, sin consulta por bien, y solo nombra fotos visibles.
+- **Comando de demostración**: `manage.py add_demo_photos <carpeta>` da las fotos de `DEMO_PHOTOS` a «Piscina con zona de césped» y «Barbacoa de obra con mesa». Solo corre en `development` y `test` (lo comprueba lo primero, sin tocar la BD), valida carpeta, ficheros y formato antes de escribir, no cuenta en la ventana horaria de la cuenta de demostración y es idempotente: un bien con fotos no se toca. No corre en producción: la demostración desplegada solo tendrá fotos si el volcado incluye sus filas y el volumen `photos-data`.
+
 ## Lista de los bienes de la cuenta
 `GET|HEAD /api/v1/me/assets/` (`listOwnAssets`, en `apps/assets`) devuelve los bienes del propietario de la sesión, activos y pausados, para su página de perfil.
 - **Permisos**: solo con sesión. La autenticación es `SessionAfterCsrfAuthentication` con `CsrfEnforcedMixin` (`csrf_before_authentication`) e `IsAuthenticated`: el anónimo recibe 401 `not_authenticated` con `WWW-Authenticate: Session`, antes del 405 y sin tocar la sesión ni consultar los bienes; una cuenta desactivada con la sesión abierta recibe lo mismo. El mixin no exige token porque solo hay métodos seguros, pero la guarda de la configuración de URL pide esta pareja. El 401 distingue una sesión caducada de un `forbidden`.
@@ -165,7 +179,7 @@ Registro, entrada, «quién soy» y salida (`/api/v1/auth/register/`, `/login/`,
 - **Respuestas**: las de éxito llevan solo el email de la propia cuenta o `null` (la del registro, solo el estado `pending_approval`), y todas, errores incluidos, `Cache-Control: no-store`; la de «quién soy» declara además `Vary: Cookie`. Los errores usan el formato único (`code`, `params`, `retry_after`) con los códigos `invalid_fields`, `invalid_request`, `payload_too_large`, `csrf_failed` y `throttled` (429, con `retry_after` y la cabecera `Retry-After`), y nunca incluyen el valor recibido.
 
 ## Fotos de los bienes
-Tres operaciones, todas con sesión, CSRF y `Cache-Control: no-store`: `POST /api/v1/assets/<id>/photos/` (subir una foto con su rectángulo), `POST /api/v1/assets/<id>/photo-preview/` (vista previa JPEG de un HEIC, BMP o TIFF; no guarda nada) y `DELETE /api/v1/assets/<id>/photos/<id>/`. Solo el propietario del bien opera: otro usuario recibe 404 si no ve el bien y 403 si lo ve. No hay ruta pública de lectura de las fotos.
+Tres operaciones, todas con sesión, CSRF y `Cache-Control: no-store`: `POST /api/v1/assets/<id>/photos/` (subir una foto con su rectángulo), `POST /api/v1/assets/<id>/photo-preview/` (vista previa JPEG de un HEIC, BMP o TIFF; no guarda nada) y `DELETE /api/v1/assets/<id>/photos/<id>/`. Solo el propietario del bien opera: otro usuario recibe 404 si no ve el bien y 403 si lo ve. La lectura pública de las fotos está en «Ficha pública y fotos servidas».
 - **Orden de las comprobaciones** (subida): tope del cuerpo (413, también al anónimo y antes del CSRF) → CSRF (también al anónimo) → autenticación (401) → identificador del bien (400) → permiso (404 o 403) → límite horario (429) → límite de 10 fotos (409) → lectura del formulario (cuerpo ilegible → campo desconocido → campo repetido → más de un fichero → fichero de más de 15 MiB → fichero ausente) → formato y tamaño declarado → campos y rectángulo del recorte → servicio ocupado (503) → procesado y guardado. El peso y el número de ficheros se conocen al leer el cuerpo, por eso un fichero grande que no es imagen recibe el error de peso y no el de formato. La vista previa sigue el mismo orden sin el límite de 10 y sin campos de recorte (un campo de texto es un campo desconocido), con el parámetro de tamaño después del formato y del tamaño declarado y antes del servicio ocupado. El borrado valida los dos identificadores, decide el permiso antes de buscar la foto, no cuenta en la ventana horaria y no lee el cuerpo. Cada respuesta lleva un solo error: el primero de esa lista.
 - **Tope del cuerpo**: `RequestBodyLimitMiddleware` rechaza con 413, sin leer la entrada, un `Content-Length` mayor que `PHOTO_REQUEST_MAX_BYTES` (15 745 024) o cualquier `Transfer-Encoding`, pero solo en las vistas con `limits_request_body = True`; las tres de fotos lo llevan. El fichero admite hasta 15 728 640 bytes y el resto del tope es margen para el multipart.
 - **Formulario en memoria** (`upload.py`): la vista declara `parser_classes = []` y no usa `request.data`, `request.POST` ni `request.FILES`. `read_photo_form` llama directamente a `MultiPartParser` con un único manejador que deja el fichero en un `BytesIO` sin nombre, salta el segundo fichero o lo que pase del máximo y sigue leyendo los campos siguientes. Así el original no se escribe nunca en disco, ni siquiera con los manejadores por defecto de Django, que lo harían por encima de 2,5 MiB. `CsrfEnforcedMixin` vacía `POST` antes de comprobar el token, para que esa comprobación tampoco analice el cuerpo; con `csrf_before_authentication` el token se exige antes de autenticar y la autenticación (`SessionAfterCsrfAuthentication`) ya no lo repite.
@@ -201,6 +215,8 @@ frontend/
     │   ├── validate.ts      # Esquema Zod estricto de la lista pública, validateResponse y MAX_ASSETS (el tope de las dos listas)
     │   ├── ownAssets.ts     # Cliente de la lista de la cuenta (cookies del mismo origen, 10 s): esquema Zod estricto, que reutiliza los campos del público y acota status a active y paused; 401 es «caducada» sin leer el cuerpo, 429, otros estados, forma inválida, red y plazo son fallos con su motivo
     │   ├── publicAssets.ts  # Cliente de la lista pública (sin cookies) y clasificación de sus fallos
+    │   ├── assetDetail.ts   # Cliente de la ficha (sin cookies, 10 s): esquema Zod estricto (z.strictObject, uuidv4 en las fotos), 404 es «no disponible» y un identificador que no es un UUID no hace ninguna petición
+    │   ├── photoPath.ts     # photoPath: la ruta de una foto (encodeURIComponent) que comparten la tarjeta y el carrusel
     │   ├── session.ts       # Cliente de sesión (cookies del mismo origen), con el email de la cuenta en «quién soy» y en la entrada: «quién soy» (5 s), registro, entrada y salida (10 s), con un reintento ante csrf_failed y esquemas Zod. El registro devuelve «pending» (201 con el estado exacto) y no pregunta «quién soy»; la entrada distingue «accountInactive»
     │   ├── timeout.ts       # runWithTimeout: el tiempo máximo común de todos los clientes
     │   └── http.ts          # hasJsonContentType
@@ -215,10 +231,18 @@ frontend/
     │   ├── LogoutNotice.tsx # Aviso de fallo de «Salir», con «Reintentar»
     │   ├── NotFoundPage.tsx # «Página no encontrada», con desplazamiento propio
     │   ├── navigation.ts    # createNavigator: History API (pushState, replaceState y popstate) sin librería de rutas, e isPlainLeftClick (solo lo usa AppLink)
-    │   └── route.ts         # resolveRoute: de la dirección a la ruta (/map, /register, /login, /legal, /privacy, /profile, sus redirecciones con barra final y no encontrada)
+    │   └── route.ts         # resolveRoute: de la dirección a la ruta (/map, /map/assets/<id> (la ficha, hija del mapa), /register, /login, /legal, /privacy, /profile, sus redirecciones con barra final y no encontrada)
     ├── session/        # Estado de la sesión
     │   ├── sessionState.ts      # Lógica pura: estado (desconocido, sin sesión, con sesión y su email), acción de la barra, resultado de la salida, de la entrada y de la sesión caducada (expiredResult), sessionAfterWhoAmI (una respuesta tardía no deshace una entrada ni una salida), settleUnexpected y salida de los formularios con sesión
     │   └── SessionProvider.tsx  # Contexto: «quién soy» al montar, el email, salida, sesión abierta por la entrada y expire() cuando el servidor dice que ya no vale
+    ├── detail/         # Ficha de un bien, pintada sobre el mapa sin desmontarlo
+    │   ├── detailState.ts       # Lógica pura: estado de la carga (cargando, cargada, no disponible, error), mensaje de cada fallo y a dónde va el foco al cerrar
+    │   ├── AssetDetail.tsx      # Contenedor: pide la ficha con el identificador de la dirección, anuncia el estado, devuelve el foco y cierra con Escape y el atrás del navegador
+    │   ├── AssetDetailView.tsx  # Solo marcado: título, categoría, precio, aviso de zona aproximada y descripción como texto; una columna bajo 640 px y dos desde 640
+    │   ├── carousel.ts          # Lógica pura del carrusel: foto visible, paso entre fotos, cuáles se cargan (la visible y sus vecinas), movimiento reducido y textos
+    │   ├── photoSources.ts      # src y srcSet de cada foto (miniatura de 400 px y versión grande)
+    │   ├── PhotoCarousel.tsx    # Carrusel con scroll-snap, sin librería: PhotoCarouselView (marcado) y PhotoCarousel (estado, teclado y botones con aria-disabled)
+    │   └── CategoryImage.tsx    # La imagen de la categoría y su caída si no carga, que usa el carrusel y la ficha sin fotos
     ├── profile/        # Perfil de la cuenta
     │   ├── profileState.ts      # Lógica pura: acceso (esperar, salir o mostrar), vista de la lista (cargando, vacío, resultados, error) y el texto de su región de estado
     │   ├── ProfileView.tsx      # Solo marcado (probado con react-dom/server): el email, la región de estado con «Reintentar» y la lista
@@ -231,8 +255,8 @@ frontend/
     │   ├── loginFormState.ts    # Lógica pura: estado del formulario tras cada resultado de la entrada (la contraseña solo se borra con credenciales incorrectas o con la cuenta inactiva)
     │   └── LoginForm.tsx        # Solo marcado (probado con react-dom/server): email con autocomplete="email" y contraseña no controlada con "current-password"
     ├── landing/        # PhotoCollage.tsx: la rejilla de 8 fotos (inicio y, desde 900 px, detrás de la entrada y el registro, que no la pintan por debajo para no pedir las fotos) · homeSearch.ts: lógica del buscador de inicio
-    ├── legal/          # LegalSections.tsx (secciones de texto, nunca marcado) y PhotoCredits.tsx (créditos generados de assets/landing/credits.json, que llega por parámetro)
-    ├── pages/          # MapPage.tsx (mapa, barra de filtros y panel), RegisterPage.tsx y LoginPage.tsx (estado, sesión, guarda y foco del formulario), LegalPage.tsx (aviso legal y créditos de las fotos), PrivacyPage.tsx y ProfilePage.tsx (acceso, una petición por visita y por reintento, y sesión caducada). Los textos legales «pendiente del responsable» están en i18n/es.ts
+    ├── legal/          # LegalSections.tsx (secciones de texto, nunca marcado) y PhotoCredits.tsx (créditos por grupos, cada uno con su presentación: los de assets/landing/credits.json y los de demoPhotoCredits.json, que llegan por parámetro)
+    ├── pages/          # MapPage.tsx (mapa, barra de filtros, panel y ficha), RegisterPage.tsx y LoginPage.tsx (estado, sesión, guarda y foco del formulario), LegalPage.tsx (aviso legal y créditos de las fotos), PrivacyPage.tsx y ProfilePage.tsx (acceso, una petición por visita y por reintento, y sesión caducada). Los textos legales «pendiente del responsable» están en i18n/es.ts
     ├── map/            # Mapa MapLibre
     │   ├── MapView.tsx      # Crea y libera el mapa, la capa de círculos y los controles
     │   ├── style.ts         # Validación del estilo y de las URL permitidas, atribución fija
@@ -242,19 +266,22 @@ frontend/
     │   ├── scheduler.ts     # Retardo y cancelación de las peticiones al mover el mapa
     │   ├── viewport.ts      # Vista inicial y su comprobación con tolerancia
     │   ├── circles.ts       # Círculos únicos y su colección GeoJSON
+    │   ├── hitTest.ts       # assetsAtPoint: los bienes cuyo círculo contiene el punto pulsado, por distancia sobre los datos
+    │   ├── singleClick.ts   # createSingleClick: el clic sencillo espera 250 ms y un segundo clic lo anula, para que el doble clic solo acerque
     │   └── geodesy.ts       # Distancias y puntos sobre la esfera
-    ├── panel/          # Panel de resultados: ResultsPanel.tsx, AssetCard.tsx, header.ts (textos de cabecera y estado) y categoryImage.ts
+    ├── panel/          # Panel de resultados: ResultsPanel.tsx (con «Ver todos» cuando hay selección), AssetCard.tsx (un enlace a la ficha, con la miniatura de la primera foto), header.ts (textos de cabecera y estado) y categoryImage.ts
     ├── search/         # Búsqueda por texto y categoría
     │   ├── filters.ts       # Lógica pura: estado de los filtros, los que se mandan al servidor y su consulta
     │   ├── categories.ts    # CATEGORY_CHIPS: los chips, en orden de presentación
     │   └── FilterBar.tsx    # Solo marcado (probado con react-dom/server): campo de búsqueda por título, «Quitar filtros» y chips con aria-pressed
-    └── state/          # viewState.ts: estado de la petición y de la vista (cargando, resultados, vacío, acercar el mapa y errores)
+    └── state/          # viewState.ts: estado de la petición y de la vista (cargando, resultados, selección, vacío, acercar el mapa y errores) y pruneSelection · foldState.ts: plegado de la barra y del panel
 ```
 
 - **Contrato de la API**: `backend/openapi.json` es la descripción versionada de la API (no se sirve por HTTP). Se genera con `docker compose run --rm -T --no-deps --entrypoint "" -u "$(id -u)" backend python manage.py spectacular --format openapi-json --file openapi.json --validate --fail-on-warn --lang en`. De ella salen los tipos con `npm run api:gen`, y `validateResponse` valida en ejecución cada respuesta con Zod y devuelve el tipo generado. Un test compara las claves del esquema con las del `openapi.json`. Si el esquema dejase de caber en el tipo generado, el build no compilaría. El cliente de sesión valida igual cada respuesta, con esquemas `z.strictObject` propios comprobados en compilación frente a los tipos generados.
 - **Mismo origen**: en desarrollo el navegador solo habla con `localhost:5173`; Vite reenvía `/api` a `http://localhost:8000` con `changeOrigin: false`, escrito como objeto porque la forma abreviada lo activaría. Así Django recibe `Host: localhost:5173`, el `Origin` de los POST coincide con él y no hace falta `CSRF_TRUSTED_ORIGINS`. La API no emite cabeceras CORS: las `Access-Control-Allow-Origin` que se ven en desarrollo las añade el servidor de Vite para los orígenes `localhost`.
 - **Lógica pura y componentes finos**: las reglas (sesión, formulario, navegación, tiempos máximos, peticiones) viven en funciones de `.ts` con sus dependencias inyectadas (`fetch`, temporizadores, historial), que vitest prueba en `node`. Los componentes solo pintan y conectan; los de solo marcado se prueban con `react-dom/server`. jsdom no calcula layout, así que el desbordamiento, el responsive y el foco real se verifican en el navegador.
 - **Navegación propia**: `createNavigator` usa la History API, sin librería de rutas. `pushState` no emite `popstate`, así que notifica a mano; las redirecciones usan `replaceState` y no añaden entradas al historial.
+- **Ficha sobre el mapa y selección por pulsación**: `/map/assets/<id>` es una ruta hija del mapa. `MapPage` pinta la ficha como hermana de `<main inert>`, de modo que el mapa, los filtros y el panel siguen montados y con su estado, y lo de debajo no recibe foco ni pulsaciones; el estado de la carga lo calcula `detailState.ts`. Al abrir desde el mapa el navegador guarda `history.state = { fromMap: true }`: cerrar es entonces volver atrás, y tras entrar por enlace es `replace("/map")`. El foco vuelve a la tarjeta que abrió la ficha o, si no hay (un círculo), a la cabecera del panel. Pulsar el mapa usa `assetsAtPoint` contra los bienes de la última respuesta cargada: un solo bien abre su ficha y varios fijan una selección (`pruneSelection` la recorta con cada respuesta) que el panel enseña con «Ver todos». La pulsación sencilla espera 250 ms para que el doble clic solo acerque. Los círculos no son enfocables: con teclado se llega a los bienes por la lista.
 - **Barra y zona de contenido**: columna `h-dvh` con la barra de 56 px (`shrink-0`) y la zona (`min-h-0 flex-1`), de modo que las páginas ocupan la zona con `h-full` y la página nunca hace scroll. La zona recibe el foco por código al cambiar de página y no dibuja contorno (`outline-none!`: la regla global `:focus-visible` no va en una capa de Tailwind y solo le gana una utilidad importante).
 - **Contraseña fuera del DOM**: el campo es no controlado y se lee de un `ref` al enviar, porque React copia el valor de un campo controlado al atributo `value`, también en `type="password"`.
 - **Tiempos máximos y errores de red**: todos los clientes pasan por `runWithTimeout`. Con el backend parado, el proxy de Vite responde 502 `text/plain` sin cuerpo, así que el registro y la entrada dan el error de servidor (la entrada, después de preguntar «quién soy» y no encontrar sesión) y «quién soy» da sin sesión; el error de red solo aparece si cae el propio Vite o falla la conexión del navegador.
