@@ -18,6 +18,7 @@ const REDIRECTS: Partial<Record<Route, string>> = {
   redirectToLogin: "/login",
   redirectToLegal: "/legal",
   redirectToPrivacy: "/privacy",
+  redirectToProfile: "/profile",
 };
 
 // replaceState y no pushState: Atrás no debe devolver a la dirección sin normalizar

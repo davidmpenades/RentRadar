@@ -1,0 +1,106 @@
+# Tareas 028 — Perfil de usuario con sus bienes
+Plan: specs/028-user-profile/plan.md · Spec: specs/028-user-profile/spec.md (aprobada)
+
+Reglas para todas las tareas:
+- Cada tarea termina con los tests de su capa en verde, un commit y `git log --oneline -3`. En el backend, `pytest` y `ruff`; en el frontend, `npx vitest run`, `npm run build` y `npx eslint` de los ficheros tocados.
+- La casilla se marca en el commit de su tarea.
+- Cada mutación de la tabla del plan se hace sobre una copia en una carpeta fuera del repositorio fijada por el responsable, con el procedimiento de MEMORY.md.
+- Sin migraciones, sin dependencias nuevas y sin cambiar la forma de ninguna respuesta existente. El stack no se reinicia.
+- Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
+
+- [x] **T1. Selector de los bienes de una cuenta.** RF-4, RF-6, RF-7, RF-9
+  - Commit: `feat(assets): select the assets of one owner`
+  - Hecho cuando:
+    - `assets_owned_by` devuelve los bienes activos y pausados de la cuenta y ninguno ajeno, del más reciente al más antiguo, con las ocho claves de la lista blanca;
+    - hace una sola consulta, cuya cláusula `SELECT` no lleva ubicación, radio, propietario ni `id`;
+    - 201 bienes dan 200 y «hay más»;
+    - pytest y ruff en verde;
+    - mutaciones M1, M2 y M5 hechas.
+- [x] **T2. API de la lista de la cuenta y contrato publicado.** RF-3, RF-4, RF-5, RF-6, RF-7, RF-8, RF-9
+  - Commit: `feat(assets): list the session account's assets in the API`
+  - Hecho cuando:
+    - `GET|HEAD /api/v1/me/assets/` responde 200 con `no-store` y `Vary: Cookie`;
+    - el anónimo y la cuenta desactivada reciben el mismo 401 `not_authenticated`, sin datos y sin cambiar la sesión;
+    - otra cuenta con bienes activos y pausados no aparece, y un `owner` en la consulta no cambia nada;
+    - con sesión, un método no admitido da 405; la petición 61 en un minuto da 429;
+    - la guarda CSRF del URLconf sigue verde;
+    - `openapi.json` y `schema.gen.ts` están regenerados en este commit, el diff de `openapi.json` solo añade la ruta, `OwnAsset` y `OwnAssetList`, y el desfase y `npm run api:check` dan 0;
+    - pytest, ruff, vitest, build y eslint en verde;
+    - mutaciones M1 (en la API), M3, M4, M5 (en la API), M6 y M7 hechas;
+    - una petición real de punta a punta desde el navegador: el anónimo recibe 401 y una cuenta aprobada, su lista.
+- [x] **T3. El email y la sesión caducada en el estado de sesión.** RF-2, RF-3, RF-8
+  - Commit: `feat(session): keep the account email in the session state`
+  - Hecho cuando:
+    - «quién soy», la entrada y su recuperación por «quién soy» entregan el email con esquemas estrictos;
+    - el proveedor guarda estado y email en un solo valor, los borra al salir y al caducar (con el anuncio de sesión caducada) y no los resucita con una respuesta tardía;
+    - la barra sigue sin email;
+    - vitest, build y eslint en verde;
+    - mutación M10 hecha;
+    - navegador: entrar y salir funcionan como antes, con la consola sin errores.
+- [x] **T4. Cliente de la lista de la cuenta.** RF-3, RF-7, RF-8, RF-9
+  - Commit: `feat(api): add the client of the account's asset list`
+  - Hecho cuando:
+    - el cliente pide la ruta del contrato con las cookies del mismo origen y sin cuerpo;
+    - valida con un esquema estricto, comprobado en compilación y con las claves de `openapi.json`;
+    - trata como inválida una respuesta con un campo de más o de menos, o con un estado, precio, unidad o moneda desconocidos, o con más de 200 bienes;
+    - clasifica el 401 como caducada y distingue red, plazo, servidor y límite;
+    - el tope se importa de la lista pública;
+    - vitest, build y eslint en verde;
+    - mutaciones M8 y M9 hechas.
+- [x] **T5. Página privada del perfil con el email.** RF-2, RF-3
+  - Commit: `feat(profile): add the private profile page with the account email`
+  - Hecho cuando:
+    - `/profile` resuelve y `/profile/` redirige sin entrada nueva en el historial;
+    - con la sesión por comprobar no se pinta ni se pide nada, y sin sesión se va a `/login` reemplazando la entrada;
+    - con sesión se ven un título de nivel 1 y el email como texto;
+    - vitest, build y eslint en verde;
+    - mutación M11 hecha;
+    - navegador a 375 × 667 y 1280 × 800: carga directa con y sin sesión, Atrás tras el rechazo, consola sin errores.
+- [x] **T6. Estado puro del menú de la cuenta.** RF-1
+  - Commit: `feat(app): add the account menu state`
+  - Hecho cuando:
+    - la función pura cubre abrir y cerrar, Escape abierto y cerrado, clic dentro y fuera, foco que sale hacia fuera, hacia dentro o hacia ninguna parte, opción activada y cambio de ancho;
+    - cada caso dice si el foco vuelve al botón;
+    - vitest, build y eslint en verde.
+- [x] **T7. Botón del avatar con su menú en la barra.** RF-1
+  - Commit: `feat(app): replace the logout button with an account menu`
+  - Hecho cuando:
+    - con sesión, la barra muestra el botón «Menú de la cuenta» con el icono genérico, que despliega «Mi perfil» y «Salir»;
+    - «Salir» ya no está suelto; sin sesión, la barra no cambia;
+    - el destino del foco tras una salida fallida y al cerrar su aviso es el botón del avatar;
+    - el marcado anuncia desplegado y plegado sin `aria-haspopup`;
+    - vitest, build y eslint en verde;
+    - navegador a 375 × 667, 667 × 375 y 1280 × 800:
+      - logo sin mover;
+      - botón y opciones de 44 px;
+      - teclado completo (Intro, Espacio, Tab, Escape y salida con Tab);
+      - clic fuera;
+      - menú por encima del mapa, el panel y el aviso (`elementFromPoint`);
+      - sin desbordar;
+      - cierre al cambiar de ancho, de página y de sesión;
+      - salida fallida con la red emulada sin conexión;
+      - foco visible y contraste del menú;
+      - consola sin errores.
+- [x] **T8. Lista de los bienes en el perfil.** RF-4, RF-5, RF-6, RF-8, RF-9
+  - Commit: `feat(profile): show the account's assets in the profile`
+  - Hecho cuando:
+    - el perfil pide la lista una sola vez y muestra cargando, vacío, error con «Reintentar» y éxito, con anuncios accesibles;
+    - cada bien lleva la imagen de su categoría, el título, la categoría, el precio formateado como en la lista pública y el estado en texto;
+    - con «hay más» se avisa;
+    - una sesión caducada lleva a `/login` con su anuncio, sin datos;
+    - vitest, build y eslint en verde;
+    - navegador a tres anchos:
+      - cuenta con bienes y cuenta sin bienes;
+      - error con la red emulada sin conexión y «Reintentar»;
+      - dos pestañas;
+      - título largo a 375 px;
+      - salida desde el perfil y Atrás;
+      - la segunda petición cancelada de StrictMode, anotada;
+    - petición de punta a punta con la cuenta que se haya decidido (ver «Riesgos» del plan).
+- [x] **T9. Documentación de la arquitectura.** RF-1 a RF-9
+  - Commit: `docs(architecture): document the profile and the account menu`
+  - Hecho cuando `docs/architecture.md` recoge:
+    - el selector y la vista nuevos en el árbol de `assets`;
+    - una sección de la lista del propietario: permisos, 401, límite, caché, tope y campos;
+    - el cliente de sesión con el email y la sesión caducada;
+    - el menú de la cuenta, la página del perfil y el cliente nuevo en el árbol del frontend.

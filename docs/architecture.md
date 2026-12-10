@@ -55,12 +55,12 @@ backend/
     │   ├── zone.py        # parse_zone (puro): valida los cuatro límites de la zona y devuelve Zone o ZoneError
     │   ├── filters.py     # parse_filters y parse_public_query (puros): validan category y q y los unen con la zona; devuelven PublicQuery o ZoneError
     │   ├── folding.py     # Tabla de plegado (mayúsculas y tildes) y fold_for_search, la misma que usa la columna title_folded
-    │   ├── selectors.py   # visible_assets_in_zone: bienes visibles de una zona, con filtros opcionales de categoría y de título, solo con campos públicos
+    │   ├── selectors.py   # visible_assets_in_zone: bienes visibles de una zona, con filtros opcionales de categoría y de título, solo con campos públicos · assets_owned_by: los bienes de un propietario, con la lista blanca OWN_FIELDS
     │   ├── models.py      # Asset: ubicación exacta y pública en campos separados, CHECK con nombre; title_folded (columna generada con el título plegado, solo para buscar)
     │   ├── services.py    # create_asset y update_asset: única vía de escritura de bienes
-    │   ├── serializers.py # Forma JSON de la lista pública (diez campos) y esquemas de respuesta de la documentación
-    │   ├── views.py       # PublicAssetListView y PublicListThrottle: la lista pública, sin sesión, con límite y con los filtros category y q
-    │   ├── urls.py        # Ruta public/assets/, montada bajo api/v1/ en config/urls.py
+    │   ├── serializers.py # Forma JSON de la lista pública (diez campos) y de la propia (ocho, OwnAssetSerializer) y esquemas de respuesta de la documentación
+    │   ├── views.py       # PublicAssetListView y PublicListThrottle: la lista pública, sin sesión, con límite y con los filtros category y q · OwnAssetListView y OwnAssetListThrottle: la lista de la cuenta con sesión
+    │   ├── urls.py        # Rutas public/assets/ y me/assets/, montadas bajo api/v1/ en config/urls.py
     │   ├── demo.py        # Datos puros de los 25 bienes de demostración (no importa el modelo)
     │   ├── management/commands/create_demo_assets.py  # Comando de demostración: solo en development y test, en una transacción
     │   └── migrations/    # 0001 depende de categories.0001, no de la semilla
@@ -126,6 +126,15 @@ Los servicios no devuelven los errores de Django tal cual: los traducen a `Domai
 ## API pública
 La lista pública (`GET|HEAD /api/v1/public/assets/`) no autentica al visitante ni toca la sesión: `authentication_classes` está vacío y la respuesta no depende de cookies ni de cabeceras. El límite de peticiones (`PublicListThrottle`) se aplica antes de comprobar el método y de validar la zona y los filtros, y cuenta por `REMOTE_ADDR` (`NUM_PROXIES = 0`). `category` y `q` son opcionales: `parse_public_query` los valida junto con la zona dentro de `get`. Si fallan a la vez zona y filtros, `invalid_parameters` lleva los códigos de todos; `zone_inverted` y `zone_too_large` solo salen si los filtros son válidos. El selector los aplica en la misma consulta; la comparación del texto usa `title_folded`, una columna generada por `translate()` con la tabla de `folding.py`, y el texto buscado no se registra en logs ni se devuelve en los errores. Todas las respuestas de la vista, errores incluidos, llevan la marca de `mark_response_cookieless` y salen sin cookies. Los errores salen con `Cache-Control: no-store`, y solo el 200 es cacheable. El módulo de negociación no importa `rest_framework.views`: DRF resuelve esa clase al importar la vista. Aunque exista el middleware de autenticación, la vista sigue sin leer la sesión: un test cuenta sus consultas y exige que ninguna toque `django_session`, también con una cookie de sesión válida, caducada o mal formada. Con una cookie mal formada, también la de nulos, `SessionMiddleware` añade a la respuesta el borrado de la cookie y la marca lo quita.
 
+## Lista de los bienes de la cuenta
+`GET|HEAD /api/v1/me/assets/` (`listOwnAssets`, en `apps/assets`) devuelve los bienes del propietario de la sesión, activos y pausados, para su página de perfil.
+- **Permisos**: solo con sesión. La autenticación es `SessionAfterCsrfAuthentication` con `CsrfEnforcedMixin` (`csrf_before_authentication`) e `IsAuthenticated`: el anónimo recibe 401 `not_authenticated` con `WWW-Authenticate: Session`, antes del 405 y sin tocar la sesión ni consultar los bienes; una cuenta desactivada con la sesión abierta recibe lo mismo. El mixin no exige token porque solo hay métodos seguros, pero la guarda de la configuración de URL pide esta pareja. El 401 distingue una sesión caducada de un `forbidden`.
+- **Propietario**: sale siempre de `request.user`; ningún parámetro de la petición lo cambia, tampoco para el personal ni para un superusuario.
+- **Campos**: ocho, de la lista blanca `OWN_FIELDS` y con `.values()`: `public_id`, `title`, `category_slug`, `category_name`, `price`, `currency`, `price_unit` y `status`. Sin coordenadas, sin radio de privacidad, sin identificadores internos, sin descripción y sin el propietario. `status` es un `CharField` sin enumeración en el contrato (un enum chocaría con `StatusEnum` del registro); el cliente lo acota a `active` y `paused`.
+- **Orden y tope**: los más recientes primero (`-created_at`, `-id`). `OWN_LIST_LIMIT` es el mismo número que el de la lista pública (200); el selector pide uno más para saber si hay más y, en ese caso, la respuesta lleva `incomplete` verdadero con los 200 más recientes.
+- **Límite de peticiones**: `OwnAssetListThrottle`, un `UserRateThrottle` de 60 por minuto y por cuenta, con la tasa en la clase. Como el resto, cuenta en `LocMemCache`, por proceso.
+- **Caché**: toda respuesta, errores incluidos, sale con `Cache-Control: no-store`, y la del 200 con `Vary: Cookie`: nada queda en la caché del navegador tras salir.
+
 ## Municipios
 La app `places` guarda los municipios del fichero NGMEP del IGN, versionado sin cambios de bytes (`.gitattributes` con `-text`) y protegido por un test de huella. La carga (`load_municipalities <ruta>`) analiza y valida el fichero entero antes de escribir, y lo escribe en una transacción: si algo falla, la tabla queda como estaba, y una segunda carga no escribe nada y conserva las claves primarias. Es una orden manual: nada la ejecuta al arrancar ni en el despliegue.
 
@@ -189,23 +198,31 @@ frontend/
     ├── assets/categories/  # Imágenes WebP de las categorías
     ├── api/            # Clientes HTTP y validación de lo que llega
     │   ├── schema.gen.ts    # Tipos generados desde backend/openapi.json (no se edita a mano)
-    │   ├── validate.ts      # Esquema Zod estricto de la lista pública y validateResponse
+    │   ├── validate.ts      # Esquema Zod estricto de la lista pública, validateResponse y MAX_ASSETS (el tope de las dos listas)
+    │   ├── ownAssets.ts     # Cliente de la lista de la cuenta (cookies del mismo origen, 10 s): esquema Zod estricto, que reutiliza los campos del público y acota status a active y paused; 401 es «caducada» sin leer el cuerpo, 429, otros estados, forma inválida, red y plazo son fallos con su motivo
     │   ├── publicAssets.ts  # Cliente de la lista pública (sin cookies) y clasificación de sus fallos
-    │   ├── session.ts       # Cliente de sesión (cookies del mismo origen): «quién soy» (5 s), registro, entrada y salida (10 s), con un reintento ante csrf_failed y esquemas Zod. El registro devuelve «pending» (201 con el estado exacto) y no pregunta «quién soy»; la entrada distingue «accountInactive»
+    │   ├── session.ts       # Cliente de sesión (cookies del mismo origen), con el email de la cuenta en «quién soy» y en la entrada: «quién soy» (5 s), registro, entrada y salida (10 s), con un reintento ante csrf_failed y esquemas Zod. El registro devuelve «pending» (201 con el estado exacto) y no pregunta «quién soy»; la entrada distingue «accountInactive»
     │   ├── timeout.ts       # runWithTimeout: el tiempo máximo común de todos los clientes
     │   └── http.ts          # hasJsonContentType
     ├── app/            # Cáscara de la aplicación
     │   ├── AppShell.tsx     # Columna con la barra, la zona de contenido y la región de estado global; el foco va a la zona al cambiar de página y a «Entrar» tras salir
     │   ├── AppLink.tsx      # followAppLink (puro) y AppLink: el enlace interno compartido (barra, inicio, pie y formularios); con un clic simple navega sin recargar y con un modificador lo deja al navegador
     │   ├── SiteFooter.tsx   # Pie de la página de inicio: la cita de los municipios y los enlaces «Aviso legal» y «Privacidad»
-    │   ├── TopBar.tsx       # Barra de 56 px: la marca (enlace a /map) y «Entrar» y «Registrarse», o «Salir»
+    │   ├── TopBar.tsx       # Barra de 56 px: la marca (enlace a /map) y «Entrar» y «Registrarse», o el menú de la cuenta
+    │   ├── AccountDisclosure.tsx # Botón del avatar y su lista oculta con «Mi perfil» y «Salir»: un disclosure (aria-expanded y aria-controls, sin aria-haspopup), con z-30 sobre el aviso, el panel y el mapa; la barra lo monta con key={path} para cerrarlo al cambiar de página
+    │   ├── accountMenu.ts   # nextMenuStep (puro): cada evento del menú (botón, Escape, clic fuera, foco que sale, opción activada, cambio de ancho) da si queda abierto y si el foco vuelve al botón; un foco sin destino no lo cierra
+    │   ├── useAccountMenu.ts # Conecta esa función con el documento y la ventana solo mientras está abierto; lee el estado de una ref porque devolver el foco al botón dispara onBlur antes de repintar
     │   ├── LogoutNotice.tsx # Aviso de fallo de «Salir», con «Reintentar»
     │   ├── NotFoundPage.tsx # «Página no encontrada», con desplazamiento propio
     │   ├── navigation.ts    # createNavigator: History API (pushState, replaceState y popstate) sin librería de rutas, e isPlainLeftClick (solo lo usa AppLink)
-    │   └── route.ts         # resolveRoute: de la dirección a la ruta (/map, /register, /login, /legal, /privacy, sus redirecciones con barra final y no encontrada)
+    │   └── route.ts         # resolveRoute: de la dirección a la ruta (/map, /register, /login, /legal, /privacy, /profile, sus redirecciones con barra final y no encontrada)
     ├── session/        # Estado de la sesión
-    │   ├── sessionState.ts      # Lógica pura: estado (desconocido, sin sesión, con sesión), acción de la barra, resultado de la salida y de la entrada, settleUnexpected y salida de los formularios con sesión
-    │   └── SessionProvider.tsx  # Contexto: «quién soy» al montar, salida y sesión abierta por la entrada
+    │   ├── sessionState.ts      # Lógica pura: estado (desconocido, sin sesión, con sesión y su email), acción de la barra, resultado de la salida, de la entrada y de la sesión caducada (expiredResult), sessionAfterWhoAmI (una respuesta tardía no deshace una entrada ni una salida), settleUnexpected y salida de los formularios con sesión
+    │   └── SessionProvider.tsx  # Contexto: «quién soy» al montar, el email, salida, sesión abierta por la entrada y expire() cuando el servidor dice que ya no vale
+    ├── profile/        # Perfil de la cuenta
+    │   ├── profileState.ts      # Lógica pura: acceso (esperar, salir o mostrar), vista de la lista (cargando, vacío, resultados, error) y el texto de su región de estado
+    │   ├── ProfileView.tsx      # Solo marcado (probado con react-dom/server): el email, la región de estado con «Reintentar» y la lista
+    │   └── OwnAssetCard.tsx     # Tarjeta de un bien: imagen de la categoría, título, categoría, precio y estado en texto
     ├── register/       # Página de registro
     │   ├── registerForm.ts      # Lógica pura: errores por campo, foco, estado tras el resultado y guarda del doble envío
     │   ├── EyeIcons.tsx         # Iconos de «Mostrar contraseña», que usa también la entrada
@@ -215,7 +232,7 @@ frontend/
     │   └── LoginForm.tsx        # Solo marcado (probado con react-dom/server): email con autocomplete="email" y contraseña no controlada con "current-password"
     ├── landing/        # PhotoCollage.tsx: la rejilla de 8 fotos (inicio y, desde 900 px, detrás de la entrada y el registro, que no la pintan por debajo para no pedir las fotos) · homeSearch.ts: lógica del buscador de inicio
     ├── legal/          # LegalSections.tsx (secciones de texto, nunca marcado) y PhotoCredits.tsx (créditos generados de assets/landing/credits.json, que llega por parámetro)
-    ├── pages/          # MapPage.tsx (mapa, barra de filtros y panel), RegisterPage.tsx y LoginPage.tsx (estado, sesión, guarda y foco del formulario), LegalPage.tsx (aviso legal y créditos de las fotos) y PrivacyPage.tsx. Los textos legales «pendiente del responsable» están en i18n/es.ts
+    ├── pages/          # MapPage.tsx (mapa, barra de filtros y panel), RegisterPage.tsx y LoginPage.tsx (estado, sesión, guarda y foco del formulario), LegalPage.tsx (aviso legal y créditos de las fotos), PrivacyPage.tsx y ProfilePage.tsx (acceso, una petición por visita y por reintento, y sesión caducada). Los textos legales «pendiente del responsable» están en i18n/es.ts
     ├── map/            # Mapa MapLibre
     │   ├── MapView.tsx      # Crea y libera el mapa, la capa de círculos y los controles
     │   ├── style.ts         # Validación del estilo y de las URL permitidas, atribución fija

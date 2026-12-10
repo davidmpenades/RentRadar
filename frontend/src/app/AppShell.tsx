@@ -7,6 +7,7 @@ import { LegalPage } from "../pages/LegalPage";
 import { LoginPage } from "../pages/LoginPage";
 import { MapPage } from "../pages/MapPage";
 import { PrivacyPage } from "../pages/PrivacyPage";
+import { ProfilePage } from "../pages/ProfilePage";
 import { RegisterPage } from "../pages/RegisterPage";
 import { useSession } from "../session/SessionProvider";
 import { topBarAction } from "../session/sessionState";
@@ -26,17 +27,19 @@ type PageProps = {
   route: Route;
   handoff: SearchHandoff;
   onLeaveToMap: () => void;
+  onLeaveToLogin: () => void;
   onNavigate: (path: string) => void;
   onSearch: (search: HomeSearch) => void;
 };
 
-function Page({ route, handoff, onLeaveToMap, onNavigate, onSearch }: PageProps) {
+function Page({ route, handoff, onLeaveToMap, onLeaveToLogin, onNavigate, onSearch }: PageProps) {
   if (route === "home") return <HomePage onNavigate={onNavigate} onSearch={onSearch} />;
   if (route === "notFound") return <NotFoundPage />;
   if (route === "register" || route === "redirectToRegister") return <RegisterPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
   if (route === "login" || route === "redirectToLogin") return <LoginPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
   if (route === "legal" || route === "redirectToLegal") return <LegalPage />;
   if (route === "privacy" || route === "redirectToPrivacy") return <PrivacyPage />;
+  if (route === "profile" || route === "redirectToProfile") return <ProfilePage onLeave={onLeaveToLogin} />;
   return <MapPage handoff={handoff} />;
 }
 
@@ -44,18 +47,19 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
   const path = useSyncExternalStore(navigator.subscribe, navigator.getPath);
   const session = useSession();
   const loginRef = useRef<HTMLAnchorElement>(null);
-  const logoutRef = useRef<HTMLButtonElement>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
   const zoneRef = useRef<HTMLDivElement>(null);
   const shownPath = useRef(path);
   // replace y no navigate: Atrás no debe volver al formulario
   const leaveToMap = useCallback(() => navigator.replace("/map"), [navigator]);
+  const leaveToLogin = useCallback(() => navigator.replace("/login"), [navigator]);
   const search = useCallback((next: HomeSearch) => launchSearch({ handoff, navigator }, next), [handoff, navigator]);
   useFreeZoneTop(zoneRef);
 
   // El destino del foco solo existe tras pintar el nuevo estado de la barra
   useEffect(() => {
     if (!session.focusRequest) return;
-    const target = session.focusRequest.target === "login" ? loginRef : logoutRef;
+    const target = session.focusRequest.target === "login" ? loginRef : accountButtonRef;
     target.current?.focus();
   }, [session.focusRequest]);
 
@@ -70,11 +74,12 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
     <div className="flex h-dvh flex-col">
       <TopBar
         action={topBarAction(session.status)}
+        path={path}
         logoutPending={session.logoutPending}
         onNavigate={navigator.navigate}
         onLogout={session.logout}
         loginRef={loginRef}
-        logoutRef={logoutRef}
+        accountButtonRef={accountButtonRef}
       />
       {/* Recibe el foco por código y no es un control; el ! es necesario porque la regla global :focus-visible no va en una capa */}
       <div ref={zoneRef} tabIndex={-1} className="notice-host relative min-h-0 flex-1 outline-none!">
@@ -83,6 +88,7 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
           route={resolveRoute(path)}
           handoff={handoff}
           onLeaveToMap={leaveToMap}
+          onLeaveToLogin={leaveToLogin}
           onNavigate={navigator.navigate}
           onSearch={search}
         />

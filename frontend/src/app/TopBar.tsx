@@ -1,19 +1,21 @@
-import type { Ref } from "react";
+import type { Ref, RefObject } from "react";
 
 import { es } from "../i18n/es";
 import type { TopBarAction } from "../session/sessionState";
+import { AccountDisclosure } from "./AccountDisclosure";
 import { AppLink } from "./AppLink";
 
 type TopBarProps = {
   action: TopBarAction;
+  path: string;
   logoutPending: boolean;
   onNavigate: (path: string) => void;
   onLogout: () => void;
   loginRef?: Ref<HTMLAnchorElement>;
-  logoutRef?: Ref<HTMLButtonElement>;
+  accountButtonRef: RefObject<HTMLButtonElement | null>;
 };
 
-export function TopBar({ action, logoutPending, onNavigate, onLogout, loginRef, logoutRef }: TopBarProps) {
+export function TopBar({ action, path, logoutPending, onNavigate, onLogout, loginRef, accountButtonRef }: TopBarProps) {
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-ink/10 bg-white px-4">
       <AppLink
@@ -36,16 +38,15 @@ export function TopBar({ action, logoutPending, onNavigate, onLogout, loginRef, 
           </AppLink>
         </div>
       )}
-      {action === "logout" && (
-        <button
-          ref={logoutRef}
-          type="button"
-          onClick={onLogout}
-          aria-disabled={logoutPending || undefined}
-          className="btn btn-secondary"
-        >
-          {es.topBar.logout}
-        </button>
+      {/* key: al cambiar de página el menú se monta de nuevo, cerrado */}
+      {action === "account" && (
+        <AccountDisclosure
+          key={path}
+          logoutPending={logoutPending}
+          onNavigate={onNavigate}
+          onLogout={onLogout}
+          buttonRef={accountButtonRef}
+        />
       )}
     </header>
   );

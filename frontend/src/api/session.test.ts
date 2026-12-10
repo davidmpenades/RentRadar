@@ -232,7 +232,7 @@ describe("whoAmI", () => {
   it("hace un GET a la ruta con barra final, con las cookies del mismo origen y sin cuerpo", async () => {
     const { client, calls, timers } = setup([authenticated]);
 
-    expect(await client.whoAmI()).toBe("authenticated");
+    expect(await client.whoAmI()).toEqual({ status: "authenticated", email: "ana@example.com" });
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(SESSION_URL);
@@ -252,7 +252,7 @@ describe("whoAmI", () => {
 
   it("responde anonymous cuando el servidor dice que no hay sesión", async () => {
     const { client } = setup([anonymous]);
-    expect(await client.whoAmI()).toBe("anonymous");
+    expect(await client.whoAmI()).toEqual({ status: "anonymous" });
   });
 
   it.each([
@@ -279,7 +279,7 @@ describe("whoAmI", () => {
     const spies = watchConsole();
     const { client } = setup([respond]);
 
-    expect(await client.whoAmI()).toBe("anonymous");
+    expect(await client.whoAmI()).toEqual({ status: "anonymous" });
 
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
   });
@@ -288,7 +288,7 @@ describe("whoAmI", () => {
     const spies = watchConsole();
     const { client, timers } = setup([networkDown]);
 
-    expect(await client.whoAmI()).toBe("anonymous");
+    expect(await client.whoAmI()).toEqual({ status: "anonymous" });
 
     expect(timers.clearCalls).toBe(1);
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
@@ -301,7 +301,7 @@ describe("whoAmI", () => {
     const pending = client.whoAmI();
     timers.fire();
 
-    expect(await pending).toBe("anonymous");
+    expect(await pending).toEqual({ status: "anonymous" });
     expect(timers.armedWith).toEqual([WHO_AM_I_MS]);
     expect(calls[0]?.init.signal.aborted).toBe(true);
     expect(timers.clearCalls).toBe(1);
@@ -316,7 +316,7 @@ describe("whoAmI", () => {
     expect(timers.clearCalls).toBe(0);
     timers.fire();
 
-    expect(await pending).toBe("anonymous");
+    expect(await pending).toEqual({ status: "anonymous" });
   });
 
   it("cancelado por quien lo pide relanza el AbortError tal cual, sin responder anonymous", async () => {
@@ -350,7 +350,7 @@ describe("whoAmI", () => {
     const spies = watchConsole();
     const { client, timers } = setup([bodyThatIsCutOff(200)]);
 
-    expect(await client.whoAmI()).toBe("anonymous");
+    expect(await client.whoAmI()).toEqual({ status: "anonymous" });
 
     expect(timers.clearCalls).toBe(1);
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
@@ -1131,7 +1131,7 @@ describe("login: la petición", () => {
   it("hace un POST JSON a la ruta con barra final, con el token y las cookies del mismo origen", async () => {
     const { client, calls, timers } = setup([loggedIn]);
 
-    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn" });
+    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com" });
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(LOGIN_URL);
@@ -1157,7 +1157,7 @@ describe("login: la petición", () => {
     const { client, calls, readCookies } = setup([loggedIn, loggedOut], [COOKIE_A, COOKIE_B]);
     expect(TOKEN_B).not.toBe(TOKEN_A);
 
-    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn" });
+    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com" });
     expect(await client.logout()).toEqual({ kind: "loggedOut" });
 
     expect(calls.map((call) => call.url)).toEqual([LOGIN_URL, LOGOUT_URL]);
@@ -1171,7 +1171,7 @@ describe("login: el reintento ante csrf_failed", () => {
   it("pregunta quién soy y reintenta una sola vez, releyendo el token en el reintento", async () => {
     const { client, calls, readCookies, timers } = setup([csrfFailed, anonymous, loggedIn], [COOKIE_A, COOKIE_B]);
 
-    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn" });
+    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com" });
 
     expect(calls.map((call) => call.url)).toEqual([LOGIN_URL, SESSION_URL, LOGIN_URL]);
     expect(readCookies).toHaveBeenCalledTimes(2);
@@ -1212,7 +1212,7 @@ describe("login: el tiempo máximo", () => {
     const pending = client.login(CREDENTIALS);
     timers.fire();
 
-    expect(await pending).toEqual({ kind: "loggedIn" });
+    expect(await pending).toEqual({ kind: "loggedIn", email: "ana@example.com" });
     expect(timers.armedWith).toEqual([WRITE_MS, WHO_AM_I_MS]);
     expect(calls[0]?.init.signal.aborted).toBe(true);
     expect(calls.map((call) => call.url)).toEqual([LOGIN_URL, SESSION_URL]);
@@ -1240,7 +1240,7 @@ describe("login: el tiempo máximo", () => {
     expect(timers.clearCalls).toBe(0);
     timers.fire();
 
-    expect(await pending).toEqual({ kind: "loggedIn" });
+    expect(await pending).toEqual({ kind: "loggedIn", email: "ana@example.com" });
   });
 });
 
@@ -1248,7 +1248,7 @@ describe("login: la respuesta", () => {
   it("un 200 válido es loggedIn y no pregunta quién soy", async () => {
     const { client, calls } = setup([loggedIn, anonymous]);
 
-    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn" });
+    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com" });
 
     expect(calls).toHaveLength(1);
   });
@@ -1266,7 +1266,7 @@ describe("login: la respuesta", () => {
   it.each(invalidShapes)("un 200 con %s pregunta quién soy: con sesión es loggedIn", async (_name, respond) => {
     const { client, calls } = setup([respond, authenticated]);
 
-    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn" });
+    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com" });
 
     expect(calls.map((call) => call.url)).toEqual([LOGIN_URL, SESSION_URL]);
   });
@@ -1280,7 +1280,7 @@ describe("login: la respuesta", () => {
   });
 
   it.each([
-    ["con sesión", authenticated, { kind: "loggedIn" }],
+    ["con sesión", authenticated, { kind: "loggedIn", email: "ana@example.com" }],
     ["sin sesión", anonymous, { kind: "failed", reason: "network" }],
   ] as const)("un 200 con el cuerpo cortado pregunta quién soy y, %s, da su resultado", async (_name, whoAmI, expected) => {
     const spies = watchConsole();
@@ -1306,7 +1306,7 @@ describe("login: la respuesta", () => {
   );
 
   it.each([
-    ["con sesión", authenticated, { kind: "loggedIn" }],
+    ["con sesión", authenticated, { kind: "loggedIn", email: "ana@example.com" }],
     ["sin sesión", anonymous, { kind: "failed", reason: "network" }],
   ] as const)("un TypeError de fetch pregunta quién soy y, %s, da su resultado", async (_name, whoAmI, expected) => {
     const spies = watchConsole();
@@ -1326,7 +1326,7 @@ describe("login: la respuesta", () => {
       const first = setup([() => withSession, authenticated]);
       const second = setup([() => withoutSession, anonymous]);
 
-      expect(await first.client.login(CREDENTIALS)).toEqual({ kind: "loggedIn" });
+      expect(await first.client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com" });
       expect(await second.client.login(CREDENTIALS)).toEqual({ kind: "failed", reason: "server" });
 
       expect(withSession.bodyUsed).toBe(false);
@@ -1509,7 +1509,7 @@ describe("sessionClient: la instancia real", () => {
     const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
     const clearTimeoutSpy = vi.spyOn(globalThis, "clearTimeout");
 
-    expect(await sessionClient.whoAmI()).toBe("authenticated");
+    expect(await sessionClient.whoAmI()).toEqual({ status: "authenticated", email: "ana@example.com" });
 
     expect(realFetch).toHaveBeenCalledTimes(1);
     const [url, init] = realFetch.mock.calls[0] as unknown as [string, SessionFetchInit];

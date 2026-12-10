@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, createRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -9,10 +9,19 @@ import { classesOf } from "../testing/classesOf";
 import { TopBar } from "./TopBar";
 
 const noop = () => {};
-const ACTIONS: TopBarAction[] = ["none", "anonymous", "logout"];
+const ACTIONS: TopBarAction[] = ["none", "anonymous", "account"];
 
 const bar = (action: TopBarAction, logoutPending = false) =>
-  renderToStaticMarkup(createElement(TopBar, { action, logoutPending, onNavigate: noop, onLogout: noop }));
+  renderToStaticMarkup(
+    createElement(TopBar, {
+      action,
+      path: "/map",
+      logoutPending,
+      onNavigate: noop,
+      onLogout: noop,
+      accountButtonRef: createRef<HTMLButtonElement>(),
+    }),
+  );
 
 const links = (html: string) => html.match(/<a\b[^>]*>.*?<\/a>/g) ?? [];
 const buttons = (html: string) => html.match(/<button\b[^>]*>.*?<\/button>/g) ?? [];
@@ -99,23 +108,30 @@ describe("TopBar", () => {
     });
   });
 
-  it("con sesión muestra solo el botón «Salir», como botón secundario, sin «Entrar» ni «Registrarse»", () => {
-    const html = bar("logout");
-    const [logout] = buttons(html);
-    expect(buttons(html)).toHaveLength(1);
-    expect(logout).toContain(es.topBar.logout);
-    expect(logout).toMatch(/type="button"/);
-    expect(classesOf(logout ?? "")).toEqual(expect.arrayContaining(["btn", "btn-secondary"]));
-    expect(logout).not.toMatch(/\saria-disabled=/);
-    expect(html).not.toContain("/register");
-    expect(html).not.toContain("/login");
-    expect(es.topBar.logout).toBe("Salir");
-  });
+  describe("con sesión", () => {
+    const html = bar("account");
 
-  it("«Salir» en curso usa aria-disabled y no disabled, para conservar el foco", () => {
-    const [logout] = buttons(bar("logout", true));
-    expect(logout).toMatch(/aria-disabled="true"/);
-    expect(logout).not.toMatch(/\sdisabled(=|\s|>)/);
+    it("muestra el botón del menú de la cuenta y no «Entrar», «Registrarse» ni un «Salir» suelto", () => {
+      expect(html).toContain(`aria-label="${es.topBar.accountMenu}"`);
+      expect(html).not.toContain("/register");
+      expect(html).not.toContain("/login");
+      // «Salir» solo existe dentro de la lista del menú
+      const list = html.match(/<ul\b[^>]*>.*<\/ul>/s)?.[0] ?? "";
+      expect(list).toContain(es.topBar.logout);
+      expect(html.replace(list, "")).not.toContain(es.topBar.logout);
+    });
+
+    it("la lista lleva «Mi perfil» a /profile y «Salir», y empieza oculta", () => {
+      const list = html.match(/<ul\b[^>]*>.*<\/ul>/s)?.[0] ?? "";
+      expect(list).toMatch(/^<ul\b[^>]*\shidden=""/);
+      expect(links(list)).toHaveLength(1);
+      expect(links(list)[0]).toMatch(/href="\/profile"/);
+      expect(links(list)[0]).toContain(es.topBar.profile);
+      expect(buttons(list)).toHaveLength(1);
+      expect(es.topBar.profile).toBe("Mi perfil");
+      expect(es.topBar.accountMenu).toBe("Menú de la cuenta");
+      expect(es.topBar.logout).toBe("Salir");
+    });
   });
 
   it.each(ACTIONS)("con %s nunca hay un email en la barra", (action) => {

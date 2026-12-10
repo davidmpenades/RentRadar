@@ -19,3 +19,22 @@ class PublicAssetSerializer(serializers.Serializer):
 class PublicAssetListSerializer(serializers.Serializer):
     results = PublicAssetSerializer(many=True, read_only=True)
     incomplete = serializers.BooleanField(read_only=True)
+
+
+class OwnAssetSerializer(serializers.Serializer):
+    # Lista blanca explícita: sin ubicación, radio, propietario ni id interno
+    public_id = serializers.UUIDField(read_only=True)
+    title = serializers.CharField(read_only=True)
+    category_slug = serializers.CharField(source="category__slug", read_only=True)
+    category_name = serializers.CharField(source="category__name", read_only=True)
+    price = serializers.DecimalField(max_digits=8, decimal_places=2, read_only=True)
+    currency = serializers.CharField(read_only=True)
+    price_unit = serializers.CharField(read_only=True)
+    # Texto y no opciones: un enum aquí chocaría con el del registro en el contrato
+    status = serializers.CharField(read_only=True)
+
+
+# Solo describe la respuesta en la documentación de la API
+class OwnAssetListSerializer(serializers.Serializer):
+    results = OwnAssetSerializer(many=True, read_only=True)
+    incomplete = serializers.BooleanField(read_only=True)

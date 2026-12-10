@@ -5,17 +5,24 @@ import {
   authenticatedResult,
   dismissResult,
   loadSessionStatus,
+  expiredResult,
   logoutResult,
+  sessionAfterWhoAmI,
   settleUnexpected,
-  statusAfterWhoAmI,
   type LogoutNoticeKind,
+  type SessionSnapshot,
   type SessionStatus,
 } from "./sessionState";
 
-type FocusRequest = { target: "login" | "logout" };
+type FocusRequest = { target: "login" | "account" };
+
+const UNKNOWN: SessionSnapshot = { status: "unknown" };
+const ANONYMOUS: SessionSnapshot = { status: "anonymous" };
 
 export type SessionContextValue = {
   status: SessionStatus;
+  // Solo con la sesión abierta; la barra no lo pinta
+  email: string | null;
   announcement: string;
   notice: LogoutNoticeKind | null;
   logoutPending: boolean;
@@ -23,7 +30,9 @@ export type SessionContextValue = {
   focusRequest: FocusRequest | null;
   logout: () => void;
   dismissNotice: () => void;
-  markAuthenticated: (how: "loggedIn") => void;
+  markAuthenticated: (how: "loggedIn", email: string) => void;
+  // La sesión ya no vale en el servidor: se olvida y se anuncia
+  expire: () => void;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -35,7 +44,7 @@ type SessionProviderProps = {
 };
 
 export function SessionProvider({ client, logError, children }: SessionProviderProps) {
-  const [status, setStatus] = useState<SessionStatus>("unknown");
+  const [session, setSession] = useState<SessionSnapshot>(UNKNOWN);
   const [announcement, setAnnouncement] = useState("");
   const [notice, setNotice] = useState<LogoutNoticeKind | null>(null);
   const [logoutPending, setLogoutPending] = useState(false);
@@ -46,7 +55,7 @@ export function SessionProvider({ client, logError, children }: SessionProviderP
   useEffect(() => {
     const controller = new AbortController();
     void loadSessionStatus({ whoAmI: client.whoAmI, signal: controller.signal, logError }).then((result) => {
-      if (result) setStatus((current) => statusAfterWhoAmI(current, result));
+      if (result) setSession((current) => sessionAfterWhoAmI(current, result));
     });
     return () => controller.abort();
   }, [client, logError]);
@@ -62,7 +71,7 @@ export function SessionProvider({ client, logError, children }: SessionProviderP
       const result = logoutResult(outcome);
       logoutInFlight.current = false;
       setLogoutPending(false);
-      setStatus(result.status);
+      if (result.endsSession) setSession(ANONYMOUS);
       setNotice(result.notice);
       setAnnouncement(result.announcement ?? "");
       setFocusRequest({ target: result.focus });
@@ -75,16 +84,36 @@ export function SessionProvider({ client, logError, children }: SessionProviderP
     setFocusRequest({ target: result.focus });
   }, []);
 
-  const markAuthenticated = useCallback((how: "loggedIn") => {
-    const result = authenticatedResult(how);
-    setStatus(result.status);
+  const markAuthenticated = useCallback((how: "loggedIn", email: string) => {
+    const result = authenticatedResult(how, email);
+    setSession(result.session);
     setNotice(null);
     setAnnouncement(result.announcement);
   }, []);
 
+  const expire = useCallback(() => {
+    const result = expiredResult();
+    setSession(result.session);
+    setNotice(null);
+    setAnnouncement(result.announcement);
+  }, []);
+
+  const status = session.status;
+  const email = session.status === "authenticated" ? session.email : null;
   const value = useMemo(
-    () => ({ status, announcement, notice, logoutPending, focusRequest, logout, dismissNotice, markAuthenticated }),
-    [status, announcement, notice, logoutPending, focusRequest, logout, dismissNotice, markAuthenticated],
+    () => ({
+      status,
+      email,
+      announcement,
+      notice,
+      logoutPending,
+      focusRequest,
+      logout,
+      dismissNotice,
+      markAuthenticated,
+      expire,
+    }),
+    [status, email, announcement, notice, logoutPending, focusRequest, logout, dismissNotice, markAuthenticated, expire],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
