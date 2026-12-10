@@ -25,6 +25,7 @@ export type FoldAction =
   | { type: "start"; covers: boolean }
   | { type: "toggleBar" }
   | { type: "togglePanel" }
+  | { type: "openPanel" }
   | { type: "zoneResized"; covers: boolean }
   | { type: "reset"; covers: boolean };
 
@@ -80,6 +81,8 @@ export function foldReducer(state: FoldState, action: FoldAction): FoldState {
       return { ...state, barFolded: !state.barFolded };
     case "togglePanel":
       return { ...state, panelFolded: !state.panelFolded };
+    case "openPanel":
+      return { ...state, panelFolded: false };
     case "zoneResized": {
       // Solo pliega cuando pasa de no tapar a tapar; nunca despliega
       const startsCovering = !state.covered && action.covers;

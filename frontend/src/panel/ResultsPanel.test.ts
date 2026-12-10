@@ -34,7 +34,17 @@ const HOSTILE = ["<img src=x onerror=alert(1)>", "<script>alert(1)</script>", '"
 const noop = () => {};
 const NBSP = String.fromCharCode(160);
 const panel = (view: ViewState, folded = false) =>
-  renderToStaticMarkup(createElement(ResultsPanel, { view, folded, onRetry: noop, onReset: noop, onClearFilters: noop, onOpenAsset: noop }));
+  renderToStaticMarkup(
+    createElement(ResultsPanel, {
+      view,
+      folded,
+      onRetry: noop,
+      onReset: noop,
+      onClearFilters: noop,
+      onClearSelection: noop,
+      onOpenAsset: noop,
+    }),
+  );
 const card = (item: PublicAsset) => renderToStaticMarkup(createElement("ul", null, createElement(AssetCard, { asset: item, onOpen: noop })));
 const imgTags = (html: string) => html.match(/<img\b[^>]*>/g) ?? [];
 const asideTag = (html: string) => html.match(/<aside\b[^>]*>/)?.[0] ?? "";
@@ -266,6 +276,51 @@ describe("ResultsPanel", () => {
       expect(buttons.length).toBeGreaterThan(0);
       for (const button of buttons) expect(classesOf(button)).toEqual(expect.arrayContaining(["btn", "btn-primary"]));
     }
+  });
+});
+
+describe("ResultsPanel con selección", () => {
+  const selection = (count: number): ViewState => ({
+    kind: "selection",
+    cards: Array.from({ length: count }, (_, index) => asset(index + 1)),
+  });
+
+  it("pinta una tarjeta por bien de la selección y la cabecera del punto", () => {
+    const html = panel(selection(2));
+    expect(html.match(/<li\b/g)).toHaveLength(2);
+    expect(html).toContain("2 bienes en este punto");
+    expect(html).not.toMatch(/\d bienes? en esta zona/);
+  });
+
+  // Rojo si: falta «Ver todos», sale fuera de la cabecera o no es un botón principal
+  it("ofrece «Ver todos» como botón principal dentro de la cabecera y antes de la lista", () => {
+    const html = panel(selection(2));
+    const buttons = html.match(/<button\b[^>]*>/g) ?? [];
+    expect(buttons).toHaveLength(1);
+    expect(classesOf(buttons[0] ?? "")).toEqual(expect.arrayContaining(["btn", "btn-primary"]));
+    expect(html).toContain(">Ver todos<");
+    expect(html.indexOf("Ver todos")).toBeGreaterThan(html.indexOf('role="status"'));
+    expect(html.indexOf("Ver todos")).toBeLessThan(html.indexOf("<ul"));
+  });
+
+  it("la cabecera sigue siendo un h2 dentro de la región de estado y es enfocable", () => {
+    const html = panel(selection(1));
+    expect(html).toMatch(/<div role="status" aria-live="polite"><h2\b[^>]*>1 bien en este punto<\/h2>/);
+    expect(html.match(/tabindex="-1"/g)).toHaveLength(1);
+  });
+
+  it.each<[string, ViewState]>([
+    ["resultados", { kind: "results", cards: [asset(1)], incomplete: false, filtered: false }],
+    ["vacío", { kind: "empty", canReset: true, filtered: true }],
+    ["error", { kind: "error", failure: "network" }],
+  ])("no ofrece «Ver todos» en %s", (_name, view) => {
+    expect(panel(view)).not.toContain("Ver todos");
+  });
+
+  it("plegado no monta lista ni botón, pero conserva la región de estado con su texto", () => {
+    const html = panel(selection(2), true);
+    expect(html).not.toMatch(/<(ul|li|img|button|a)\b/);
+    expect(html).toContain("2 bienes en este punto");
   });
 });
 

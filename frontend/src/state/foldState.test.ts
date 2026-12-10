@@ -192,12 +192,22 @@ describe("foldReducer", () => {
     expect(foldReducer(folded, { type: "togglePanel" })).toEqual(OPEN);
   });
 
+  it("openPanel despliega el panel plegado y deja intacto el desplegado", () => {
+    expect(foldReducer({ barFolded: true, panelFolded: true, covered: true }, { type: "openPanel" })).toEqual({
+      barFolded: true,
+      panelFolded: false,
+      covered: true,
+    });
+    expect(foldReducer(OPEN, { type: "openPanel" })).toEqual(OPEN);
+  });
+
   it("no muta el estado que recibe", () => {
     const frozen = Object.freeze({ ...OPEN });
     const actions: FoldAction[] = [
       { type: "start", covers: true },
       { type: "toggleBar" },
       { type: "togglePanel" },
+      { type: "openPanel" },
       { type: "zoneResized", covers: true },
       { type: "reset", covers: true },
     ];

@@ -98,7 +98,7 @@ Reglas para todas las tareas:
     - sin animación con movimiento reducido;
     - vitest, build y eslint en verde;
     - navegador con la piscina (o con una respuesta sustituida si T3 aún no se ha ejecutado): ratón, teclado, toque emulado, la vertical entera, red, foto bloqueada y una sola foto simulada.
-- [ ] **T8. Abrir bienes desde sus círculos en el mapa.** RF-2
+- [x] **T8. Abrir bienes desde sus círculos en el mapa.** RF-2
   - Commit: `feat(map): open assets from their circles on the map`
   - Hecho cuando:
     - pulsar dentro del círculo de un solo bien abre su ficha;

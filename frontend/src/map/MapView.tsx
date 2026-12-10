@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { es } from "../i18n/es";
 import type { CircleCollection } from "./circles";
+import type { GeoPoint } from "./geodesy";
 import { loadStyle } from "./loadStyle";
 import { INITIAL_CENTER, INITIAL_ZOOM, type Viewport } from "./viewport";
 import { createMapErrorListener, createTransformRequest, validateStyleUrl } from "./style";
@@ -48,6 +49,7 @@ type MapViewProps = {
   onReady: (viewport: Viewport) => void;
   onMoveStart: () => void;
   onMoveEnd: (viewport: Viewport) => void;
+  onMapClick: (point: GeoPoint) => void;
 };
 
 function readViewport(map: MapLibreMap): Viewport {
@@ -109,6 +111,7 @@ export function MapView({
   onReady,
   onMoveStart,
   onMoveEnd,
+  onMapClick,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
@@ -116,6 +119,11 @@ export function MapView({
   const handledCenterId = useRef<number | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [loadedMap, setLoadedMap] = useState<MapLibreMap | null>(null);
+  // Se lee al pulsar: un manejador nuevo no debe recrear el mapa
+  const mapClickRef = useRef(onMapClick);
+  useEffect(() => {
+    mapClickRef.current = onMapClick;
+  });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -146,6 +154,9 @@ export function MapView({
         // Una animación interrumpida emite moveend antes de la siguiente: no está quieto hasta que nadie la sigue
         created.on("movestart", onMoveStart);
         created.on("moveend", () => onMoveEnd(readViewport(created)));
+        created.on("click", (event) =>
+          mapClickRef.current({ latitude: event.lngLat.lat, longitude: event.lngLat.lng }),
+        );
       });
     }
     void start(styleUrl, container);
