@@ -79,7 +79,7 @@ export function logoutResult(outcome: SettledLogout): LogoutResult {
   return { endsSession: false, announcement: null, focus: "account", notice: "logout_failed" };
 }
 
-// Cerrar el aviso no cambia la sesión ni lo que se anuncia: solo lo retira y devuelve el foco a Salir
+// Cerrar el aviso no cambia la sesión ni lo que se anuncia: solo lo retira y devuelve el foco al botón de la cuenta
 export function dismissResult(): { notice: null; focus: "account" } {
   return { notice: null, focus: "account" };
 }
