@@ -8,6 +8,7 @@ from typing import Literal
 
 from apps.photos.errors import PhotoInputError
 
+MAX_PHOTOS_PER_ASSET = 10
 UPLOADS_PER_WINDOW = 30
 UPLOAD_WINDOW = timedelta(hours=1)
 
@@ -255,6 +256,14 @@ def parse_preview_size(values: Sequence[str]) -> int:
     if len(values) > 1 or values[0] not in allowed:
         raise PhotoInputError("size", "size_invalid")
     return int(values[0])
+
+
+# Las dos versiones que se guardan y que la ruta pública puede pedir
+PHOTO_SIZES = ("large", "thumb")
+
+
+def parse_photo_size(value: str) -> str | None:
+    return value if value in PHOTO_SIZES else None
 
 
 def check_declared_size(size: tuple[int, int]) -> None:

@@ -21,6 +21,7 @@ from apps.photos.errors import (
 from apps.photos.imaging import PREVIEW_FORMATS, identify, render_photo, render_preview
 from apps.photos.models import Photo, PhotoUploadWindow
 from apps.photos.rules import (
+    MAX_PHOTOS_PER_ASSET,
     check_crop,
     parse_crop_fields,
     parse_preview_size,
@@ -29,8 +30,6 @@ from apps.photos.rules import (
 )
 from apps.photos.selectors import photo_count
 from apps.photos.storage import file_names
-
-MAX_PHOTOS_PER_ASSET = 10
 
 logger = logging.getLogger("apps.photos")
 

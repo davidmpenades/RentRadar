@@ -161,6 +161,7 @@ def test_the_walk_finds_the_photo_views():
         "AssetPhotoListView",
         "AssetPhotoPreviewView",
         "AssetPhotoView",
+        "PublicAssetPhotoView",
     ]
 
 
@@ -354,3 +355,48 @@ def test_the_delete_view_answers_413_to_a_body_over_the_cap(
 
     assert response.status_code == 413
     assert response.json() == {"code": "payload_too_large"}
+
+
+# La ruta pública de una foto
+
+PUBLIC_PHOTO_PATH = "/api/v1/public/assets/{asset_id}/photos/{photo_id}/{size}/"
+
+
+def test_the_public_photo_path_has_only_a_get(spec):
+    assert set(spec["paths"][PUBLIC_PHOTO_PATH]) == {"get"}
+
+
+def test_the_public_photo_operation_id_the_tag_and_the_empty_security(spec):
+    operation = spec["paths"][PUBLIC_PHOTO_PATH]["get"]
+
+    assert operation["operationId"] == "getPublicAssetPhoto"
+    assert operation["tags"] == ["public"]
+    assert operation["security"] == [{}]
+
+
+def test_the_public_photo_size_is_a_path_parameter_with_two_values(spec):
+    parameters = spec["paths"][PUBLIC_PHOTO_PATH]["get"]["parameters"]
+    by_name = {parameter["name"]: parameter for parameter in parameters}
+
+    assert set(by_name) == {"asset_id", "photo_id", "size"}
+    assert all(parameter["in"] == "path" for parameter in parameters)
+    assert by_name["size"]["schema"]["enum"] == ["large", "thumb"]
+
+
+def test_the_public_photo_200_is_a_binary_webp_and_nothing_else(spec):
+    response = spec["paths"][PUBLIC_PHOTO_PATH]["get"]["responses"]["200"]
+
+    assert set(response["content"]) == {"image/webp"}
+    assert response["content"]["image/webp"]["schema"] == {
+        "type": "string",
+        "format": "binary",
+    }
+
+
+def test_every_public_photo_error_status_is_documented_with_a_code(spec):
+    responses = spec["paths"][PUBLIC_PHOTO_PATH]["get"]["responses"]
+
+    assert set(responses) == {"200", "400", "404", "405", "429"}
+    for status in ("400", "404", "405", "429"):
+        schema = responses[status]["content"]["application/json"]["schema"]
+        assert schema == {"$ref": "#/components/schemas/ApiError"}

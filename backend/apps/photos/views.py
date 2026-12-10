@@ -5,13 +5,15 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, Throttled
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.api import ApiError
 from apps.core.csrf import CsrfEnforcedMixin, SessionAfterCsrfAuthentication
+from apps.core.middleware import mark_response_cookieless
 from apps.core.serializers import ApiErrorSerializer
+from apps.core.throttling import IpRateThrottle
 from apps.photos.errors import (
     AssetNotVisible,
     InternalPhotoError,
@@ -22,6 +24,8 @@ from apps.photos.errors import (
     ServiceBusy,
     UploadWindowExceeded,
 )
+from apps.photos.rules import PHOTO_SIZES, parse_photo_size, parse_public_id
+from apps.photos.selectors import visible_photo_key
 from apps.photos.serializers import (
     PhotoErrorSerializer,
     PhotoPreviewSerializer,
@@ -34,8 +38,10 @@ from apps.photos.services import (
     preview_photo,
     upload_photo,
 )
-from apps.photos.storage import photo_storage
+from apps.photos.storage import photo_storage, read_photo
 from apps.photos.upload import read_photo_form
+
+PUBLIC_PHOTO_MAX_AGE = 300
 
 CROP_FIELDS = ("crop_left", "crop_top", "crop_width", "crop_height")
 DECODINGS_AT_ONCE = 2
@@ -251,3 +257,70 @@ class AssetPhotoView(CsrfEnforcedMixin, APIView):
         response = Response(status=status.HTTP_204_NO_CONTENT)
         patch_cache_control(response, no_store=True)
         return response
+
+
+class PublicPhotoThrottle(IpRateThrottle):
+    # Un carrusel pide hasta 10 fotos por ficha (una versión por foto): 60 fichas
+    # por minuto de la misma dirección caben sin que salte antes que la ficha
+    rate = "600/min"
+    scope = "public_photos"
+
+
+class PublicAssetPhotoView(APIView):
+    # Sin autenticación: la respuesta es igual para todos y la sesión no se toca
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [PublicPhotoThrottle]
+    # Un GET con cuerpo excesivo o troceado se rechaza, como en el resto de fotos
+    limits_request_body = True
+    http_method_names = ["get", "head"]
+
+    @extend_schema(
+        operation_id="getPublicAssetPhoto",
+        tags=["public"],
+        parameters=[
+            ASSET_ID,
+            PHOTO_ID,
+            OpenApiParameter(
+                "size",
+                OpenApiTypes.STR,
+                OpenApiParameter.PATH,
+                enum=list(PHOTO_SIZES),
+                description="Versión de la foto: grande o miniatura.",
+            ),
+        ],
+        responses={
+            (200, "image/webp"): OpenApiTypes.BINARY,
+            400: ApiErrorSerializer,
+            404: ApiErrorSerializer,
+            405: ApiErrorSerializer,
+            429: ApiErrorSerializer,
+        },
+    )
+    def get(self, request, asset_id, photo_id, size):
+        asset_public_id = parse_public_id(asset_id)
+        if asset_public_id is None:
+            raise ApiError("invalid_parameters", {"asset_id": "asset_id_invalid"})
+        photo_public_id = parse_public_id(photo_id)
+        if photo_public_id is None:
+            raise ApiError("invalid_parameters", {"photo_id": "photo_id_invalid"})
+        version = parse_photo_size(size)
+        if version is None:
+            raise ApiError("invalid_parameters", {"size": "size_invalid"})
+        key = visible_photo_key(
+            asset_public_id=asset_public_id, photo_public_id=photo_public_id
+        )
+        if key is None:
+            raise NotFound()
+        data = read_photo(photo_storage(), key, version)
+        if data is None:
+            raise NotFound()
+        # Bytes y no FileResponse: este pondría el nombre del fichero (la clave)
+        response = HttpResponse(data, content_type="image/webp")
+        patch_cache_control(response, public=True, max_age=PUBLIC_PHOTO_MAX_AGE)
+        return response
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        # También los errores: Session y CSRF les añadirían cookies que nadie necesita
+        response = super().finalize_response(request, response, *args, **kwargs)
+        return mark_response_cookieless(response)

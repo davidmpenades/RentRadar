@@ -1134,3 +1134,22 @@ def test_a_payload_that_is_not_there_or_not_known_is_unreadable(kind, where, dam
     data = derived_item_file(kind, SMALL_CANVAS, where=where, **damage)
 
     assert failure(check_heif_container, data) == UNSUPPORTED
+
+
+# El tamaño de una foto pública
+
+
+@pytest.mark.parametrize("size", ["large", "thumb"])
+def test_a_known_public_photo_size_is_accepted(size):
+    assert rules.parse_photo_size(size) == size
+
+
+@pytest.mark.parametrize(
+    "size", ["", "LARGE", "Thumb", "medium", "large.webp", "original", " large", "1600"]
+)
+def test_any_other_public_photo_size_is_rejected(size):
+    assert rules.parse_photo_size(size) is None
+
+
+def test_the_public_photo_sizes_are_the_two_stored_versions():
+    assert rules.PHOTO_SIZES == ("large", "thumb")

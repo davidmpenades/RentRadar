@@ -18,7 +18,7 @@ Reglas para todas las tareas:
     - la visibilidad de las fotos es una sola condición;
     - pytest y ruff en verde; `test_architecture.py` sigue verde;
     - mutaciones M1 (obligatoria), M2, M3 y M4 (capa del selector) hechas.
-- [ ] **T2. Ficha y fotos públicas en la API, con su contrato.** RF-3, RF-6, RF-7, RF-8, RF-9, RF-10 — **privacidad y seguridad**
+- [x] **T2. Ficha y fotos públicas en la API, con su contrato.** RF-3, RF-6, RF-7, RF-8, RF-9, RF-10 — **privacidad y seguridad**
   - Commit: `feat(api): serve the public asset detail and its photos`
   - Hecho cuando:
     - `GET|HEAD /api/v1/public/assets/{id}/` responde 200 con exactamente nueve claves y `public, max-age=60`;
