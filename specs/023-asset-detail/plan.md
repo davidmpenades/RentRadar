@@ -367,6 +367,7 @@ Escribe en la BD de desarrollo y en el volumen de fotos. Solo lo ejecuta la sesi
   - debajo, `<button className="btn btn-primary mt-3">Ver todos</button>`, que deshace la selección y lleva el foco a la cabecera;
   - la lista pinta las tarjetas de la selección.
 - Los círculos siguen sin foco ni cambio de cursor. Pulsar fuera de todo círculo no hace nada.
+- El clic sencillo sobre el mapa se atiende 250 ms después y un segundo clic dentro de ese plazo lo anula: el doble clic solo acerca, porque MapLibre emite un `click` por cada pulsación antes del `dblclick`.
 
 ## Decisiones
 | Decisión | Opciones | Elegida | Qué evita | Coste |

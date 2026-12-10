@@ -14,6 +14,7 @@ import { es } from "../i18n/es";
 import type { CircleCollection } from "./circles";
 import type { GeoPoint } from "./geodesy";
 import { loadStyle } from "./loadStyle";
+import { createSingleClick, SINGLE_CLICK_DELAY_MS } from "./singleClick";
 import { INITIAL_CENTER, INITIAL_ZOOM, type Viewport } from "./viewport";
 import { createMapErrorListener, createTransformRequest, validateStyleUrl } from "./style";
 
@@ -135,6 +136,7 @@ export function MapView({
 
     const controller = new AbortController();
     let map: MapLibreMap | undefined;
+    let singleClick: ReturnType<typeof createSingleClick<number, GeoPoint>> | undefined;
 
     async function start(url: URL, element: HTMLElement) {
       try {
@@ -154,15 +156,20 @@ export function MapView({
         // Una animación interrumpida emite moveend antes de la siguiente: no está quieto hasta que nadie la sigue
         created.on("movestart", onMoveStart);
         created.on("moveend", () => onMoveEnd(readViewport(created)));
-        created.on("click", (event) =>
-          mapClickRef.current({ latitude: event.lngLat.lat, longitude: event.lngLat.lng }),
-        );
+        singleClick = createSingleClick({
+          delayMs: SINGLE_CLICK_DELAY_MS,
+          setTimer: (callback, ms) => window.setTimeout(callback, ms),
+          clearTimer: (handle) => window.clearTimeout(handle),
+          onSingle: (point: GeoPoint) => mapClickRef.current(point),
+        });
+        created.on("click", (event) => singleClick?.click({ latitude: event.lngLat.lat, longitude: event.lngLat.lng }));
       });
     }
     void start(styleUrl, container);
 
     return () => {
       controller.abort();
+      singleClick?.cancel();
       map?.remove();
       setLoadedMap(null);
     };
