@@ -19,7 +19,10 @@ const ASSET: PublicAsset = {
   privacy_radius: 500,
   latitude: 39.45,
   longitude: -0.37,
+  photo_id: null,
 };
+const PHOTO_ID = "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d";
+const WITH_PHOTO: PublicAsset = { ...ASSET, photo_id: PHOTO_ID };
 
 function childrenOf(node: ReactNode): ReactNode[] {
   if (!isValidElement<{ children?: ReactNode }>(node)) return [];
@@ -32,8 +35,8 @@ function imageElements(node: ReactNode): ReactElement<ImageProps>[] {
   return [...own, ...childrenOf(node).flatMap(imageElements)];
 }
 
-function cardImage(): ReactElement<ImageProps> {
-  const images = imageElements(AssetCard({ asset: ASSET, onOpen: () => {} }));
+function cardImage(asset: PublicAsset = ASSET): ReactElement<ImageProps> {
+  const images = imageElements(AssetCard({ asset, onOpen: () => {} }));
   expect(images).toHaveLength(1);
   return images[0]!;
 }
@@ -86,5 +89,44 @@ describe("AssetCard: abre su ficha", () => {
     element.props.onNavigate(element.props.to);
 
     expect(opened).toEqual([ASSET.public_id]);
+  });
+});
+
+describe("AssetCard: miniatura de la primera foto", () => {
+  const thumbnail = `/api/v1/public/assets/${ASSET.public_id}/photos/${PHOTO_ID}/thumb/`;
+
+  it("con foto, enseña la miniatura de esa foto y no la imagen de la categoría", () => {
+    expect(cardImage(WITH_PHOTO).props.src).toBe(thumbnail);
+    expect(cardImage(ASSET).props.src).not.toBe(thumbnail);
+    expect(cardImage(ASSET).props.src).toContain("kayak");
+  });
+
+  it("es decorativa, de tamaño fijo y de carga diferida, con foto o sin ella", () => {
+    for (const asset of [ASSET, WITH_PHOTO]) {
+      const { alt, width, height, loading } = cardImage(asset).props;
+      expect({ alt, width, height, loading }).toEqual({ alt: "", width: 72, height: 72, loading: "lazy" });
+    }
+  });
+
+  it("si la miniatura falla, pasa a la imagen de la categoría sin ocultarse", () => {
+    const image = cardImage(WITH_PHOTO);
+    const fake: FakeImage = { src: thumbnail, style: { visibility: "" } };
+
+    image.props.onError?.(eventOn(fake));
+
+    expect(fake.src).toContain("kayak");
+    expect(fake.style.visibility).not.toBe("hidden");
+  });
+
+  it("si falla también la imagen de la categoría, se oculta y no entra en bucle", () => {
+    const image = cardImage(WITH_PHOTO);
+    const fake: FakeImage = { src: thumbnail, style: { visibility: "" } };
+
+    image.props.onError?.(eventOn(fake));
+    const categorySrc = fake.src;
+    image.props.onError?.(eventOn(fake));
+
+    expect(fake.src).toBe(categorySrc);
+    expect(fake.style.visibility).toBe("hidden");
   });
 });

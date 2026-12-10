@@ -23,6 +23,7 @@ function asset(n: number, overrides: Partial<PublicAsset> = {}): PublicAsset {
     privacy_radius: 500,
     latitude: 39.45,
     longitude: -0.37,
+    photo_id: null,
     ...overrides,
   };
 }

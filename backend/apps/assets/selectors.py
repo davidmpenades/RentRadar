@@ -8,6 +8,7 @@ from django.db.models.functions import Cast
 from apps.assets.filters import NO_FILTERS, Filters
 from apps.assets.models import Asset, AssetStatus
 from apps.assets.zone import Zone
+from apps.photos.selectors import first_photo_public_id
 
 # Lista blanca: nunca se pide la ubicación exacta ni el id interno
 PUBLIC_FIELDS = (
@@ -21,6 +22,7 @@ PUBLIC_FIELDS = (
     "privacy_radius",
     "latitude",
     "longitude",
+    "photo_id",
 )
 
 
@@ -83,6 +85,7 @@ def visible_assets_in_zone(
         .annotate(
             longitude=Func(geometry, function="ST_X", output_field=FloatField()),
             latitude=Func(geometry, function="ST_Y", output_field=FloatField()),
+            photo_id=first_photo_public_id(),
         )
         .filter(
             longitude__range=(zone.west, zone.east),

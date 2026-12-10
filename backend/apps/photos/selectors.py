@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 
 from apps.assets.models import AssetStatus
 from apps.photos.models import Photo
@@ -6,6 +6,15 @@ from apps.photos.models import Photo
 # La única definición de qué fotos ve el público: las de un bien activo de un
 # propietario activo
 _VISIBLE = Q(asset__status=AssetStatus.ACTIVE, asset__owner__is_active=True)
+
+
+def first_photo_public_id() -> Subquery:
+    # Para anotar cada bien con su primera foto en la misma consulta, sin una por bien
+    return Subquery(
+        Photo.objects.filter(_VISIBLE, asset_id=OuterRef("pk"))
+        .order_by("created_at", "id")
+        .values("public_id")[:1]
+    )
 
 
 def photos_of_visible_asset(*, asset_public_id) -> list[dict]:

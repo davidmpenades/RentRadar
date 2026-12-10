@@ -15,6 +15,8 @@ class PublicAssetSerializer(serializers.Serializer):
     privacy_radius = serializers.IntegerField(read_only=True)
     latitude = serializers.FloatField(read_only=True)
     longitude = serializers.FloatField(read_only=True)
+    # Primera foto en orden de subida, para la miniatura de la tarjeta
+    photo_id = serializers.UUIDField(read_only=True, allow_null=True)
 
 
 # Solo describe la respuesta en la documentación de la API

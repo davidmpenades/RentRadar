@@ -42,6 +42,7 @@ describe("statusText", () => {
     privacy_radius: 500,
     latitude: 39.46,
     longitude: -0.37,
+    photo_id: null,
   } as const;
 
   it.each([

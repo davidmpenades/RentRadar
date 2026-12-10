@@ -289,6 +289,8 @@ export interface components {
             readonly latitude: number;
             /** Format: double */
             readonly longitude: number;
+            /** Format: uuid */
+            readonly photo_id: string | null;
         };
         PublicAssetDetail: {
             readonly title: string;

@@ -1439,6 +1439,12 @@
                         "type": "number",
                         "format": "double",
                         "readOnly": true
+                    },
+                    "photo_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "nullable": true
                     }
                 },
                 "required": [
@@ -1447,6 +1453,7 @@
                     "currency",
                     "latitude",
                     "longitude",
+                    "photo_id",
                     "price",
                     "price_unit",
                     "privacy_radius",

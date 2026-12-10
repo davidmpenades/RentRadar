@@ -68,6 +68,7 @@ function asset() {
     privacy_radius: 1000,
     latitude: 39.469912,
     longitude: -0.376288,
+    photo_id: null,
   };
 }
 

@@ -7,7 +7,11 @@ from django.test.utils import CaptureQueriesContext
 
 from apps.assets.models import Asset, AssetStatus
 from apps.assets.tests.conftest import NOW
-from apps.photos.selectors import photos_of_visible_asset, visible_photo_key
+from apps.photos.selectors import (
+    first_photo_public_id,
+    photos_of_visible_asset,
+    visible_photo_key,
+)
 from apps.users.models import User
 
 
@@ -133,3 +137,43 @@ def test_an_unknown_photo_is_not_found(active_asset):
     )
 
     assert key is None
+
+
+# --- Primera foto de cada bien ---------------------------------------------------
+
+
+def first_photo_of(asset):
+    return (
+        Asset.objects.filter(pk=asset.pk)
+        .annotate(first=first_photo_public_id())
+        .values_list("first", flat=True)
+        .get()
+    )
+
+
+def test_the_first_photo_is_the_oldest_and_the_id_breaks_ties(active_asset, make_photo):
+    make_photo(created_at=NOW + timedelta(seconds=5))
+    tie_first = make_photo(created_at=NOW)
+    make_photo(created_at=NOW)
+
+    assert first_photo_of(active_asset) == tie_first.public_id
+
+
+def test_an_asset_without_photos_has_no_first_photo(active_asset):
+    assert first_photo_of(active_asset) is None
+
+
+def test_the_first_photo_of_a_paused_asset_is_not_visible(asset, make_photo):
+    make_photo()
+    assert asset.status == AssetStatus.PAUSED
+
+    assert first_photo_of(asset) is None
+
+
+def test_the_first_photo_of_an_inactive_owner_is_not_visible(
+    owner, active_asset, make_photo
+):
+    make_photo()
+    User.objects.filter(pk=owner.pk).update(is_active=False)
+
+    assert first_photo_of(active_asset) is None

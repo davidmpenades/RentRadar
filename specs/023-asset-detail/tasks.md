@@ -126,7 +126,7 @@ Reglas para todas las tareas:
       - los selectores, las vistas y el comando nuevos;
       - una sección de la ficha pública: permisos, 404, límites, caché y campos;
       - la ruta `/map/assets/<id>`, la ficha, el carrusel y la selección por pulsación en el árbol del frontend.
-- [ ] **T11. Miniatura de la primera foto en la tarjeta de la lista.** RF-1 — **privacidad** (ampliación del 10-12-2026; con ella las tareas pasan de 10, aceptado)
+- [x] **T11. Miniatura de la primera foto en la tarjeta de la lista.** RF-1 — **privacidad** (ampliación del 10-12-2026; con ella las tareas pasan de 10, aceptado)
   - Commit: `feat(map): show the first photo thumbnail on the list card`
   - Hecho cuando:
     - la lista pública devuelve `photo_id` en cada bien (la primera foto en orden de subida, o nulo), en la misma consulta, sin consulta por bien (un test cuenta las consultas con 0 y con muchos bienes con fotos);

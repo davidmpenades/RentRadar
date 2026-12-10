@@ -3,6 +3,7 @@ import { AppLink } from "../app/AppLink";
 import { assetPath } from "../app/route";
 import { formatPrice, formatRadius } from "../i18n/format";
 import { es } from "../i18n/es";
+import { photoPath } from "../api/photoPath";
 import { categoryImage } from "./categoryImage";
 
 type PublicAsset = components["schemas"]["PublicAsset"];
@@ -10,6 +11,8 @@ type PublicAsset = components["schemas"]["PublicAsset"];
 // El texto del anuncio es de un tercero: entra siempre como texto de React, nunca como HTML
 export function AssetCard({ asset, onOpen }: { asset: PublicAsset; onOpen: (id: string) => void }) {
   const price = formatPrice(asset.price, asset.price_unit);
+  const categorySrc = categoryImage(asset.category_slug);
+  const src = asset.photo_id === null ? categorySrc : photoPath(asset.public_id, asset.photo_id, "thumb");
   return (
     <li className="border-b border-ink/10 last:border-b-0">
       {/* El anillo de foco va hacia dentro: la lista recorta por arriba */}
@@ -19,15 +22,20 @@ export function AssetCard({ asset, onOpen }: { asset: PublicAsset; onOpen: (id: 
         className="flex min-h-11 gap-3 rounded-2xl py-3 focus-visible:outline-offset-[-2px] hover:bg-ink/4"
       >
         <img
-          src={categoryImage(asset.category_slug)}
+          src={src}
           alt=""
           width={72}
           height={72}
           loading="lazy"
           decoding="async"
-          // Chrome pinta el icono de imagen rota aunque alt sea "" si la imagen tiene width y height: se oculta sin perder el hueco
+          // Si falla la miniatura entra la imagen de la categoría; si falla esta, se oculta sin perder el hueco, porque Chrome pinta el icono de imagen rota aunque alt sea "" si la imagen tiene width y height
           onError={(event) => {
-            event.currentTarget.style.visibility = "hidden";
+            const image = event.currentTarget;
+            if (src !== categorySrc && !image.src.endsWith(categorySrc)) {
+              image.src = categorySrc;
+              return;
+            }
+            image.style.visibility = "hidden";
           }}
           onLoad={(event) => {
             event.currentTarget.style.visibility = "visible";
