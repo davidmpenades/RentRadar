@@ -120,7 +120,7 @@ describe("créditos de las fotos de demostración", () => {
 
   it("llevan su propia presentación, después de la de la portada y de sus enlaces", () => {
     expect(es.legal.credits.demoIntro).toBe(
-      "Las fotos de los bienes de demostración son de estas personas. Se citan por cortesía.",
+      "Las fotos de los bienes de demostración son de estos autores. Se citan por cortesía.",
     );
     const html = section();
     const landingIntro = html.indexOf(es.legal.credits.intro);

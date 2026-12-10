@@ -33,7 +33,7 @@ export const es = {
     credits: {
       title: "Créditos de las fotos",
       intro: "Las fotos del fondo de la página de inicio son de estas personas. Se citan por cortesía.",
-      demoIntro: "Las fotos de los bienes de demostración son de estas personas. Se citan por cortesía.",
+      demoIntro: "Las fotos de los bienes de demostración son de estos autores. Se citan por cortesía.",
     },
   },
   privacy: {
