@@ -33,7 +33,7 @@ Reglas para todas las tareas:
     - pytest, ruff, vitest, build y eslint en verde;
     - mutaciones M1 (en la API), M2, M3, M4 (serializer), M5, M6, M7, M8 y M9 hechas;
     - petición real de punta a punta desde el navegador: un UUID inexistente da 404 sin `Set-Cookie`.
-- [ ] **T3. Comando de fotos de demostración.** RF-14 — **seguridad**
+- [x] **T3. Comando de fotos de demostración.** RF-14 — **seguridad**
   - Commit: `feat(photos): add photos to two demo assets with a command`
   - Hecho cuando:
     - `add_demo_photos <carpeta>` solo corre en development o test, con la comprobación como primera sentencia y sin consultas;

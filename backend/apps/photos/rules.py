@@ -121,6 +121,20 @@ def _crop_shape(crop: CropBox) -> CropShape | None:
     return None
 
 
+def whole_image_crop(oriented_size: tuple[int, int]) -> CropBox:
+    # El mayor 4:3 (u 3:4 en una vertical) centrado: la foto entera salvo los bordes
+    width, height = oriented_size
+    if width >= height:
+        crop_height = min(height, width * 3 // 4)
+        crop_width = crop_height * 4 // 3
+    else:
+        crop_width = min(width, height * 3 // 4)
+        crop_height = crop_width * 4 // 3
+    return CropBox(
+        (width - crop_width) // 2, (height - crop_height) // 2, crop_width, crop_height
+    )
+
+
 def canvas_size(crop: CropBox, shape: CropShape) -> tuple[int, int]:
     if shape == "horizontal":
         return crop.width, crop.height

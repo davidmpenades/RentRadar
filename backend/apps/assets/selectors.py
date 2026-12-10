@@ -140,3 +140,11 @@ def lock_asset_row(*, asset_id) -> bool:
         .first()
     )
     return locked is not None
+
+
+def asset_ids_by_title(*, owner_email, titles) -> dict[str, int]:
+    return dict(
+        Asset.objects.filter(owner__email=owner_email, title__in=titles).values_list(
+            "title", "pk"
+        )
+    )

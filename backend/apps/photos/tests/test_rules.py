@@ -1153,3 +1153,41 @@ def test_any_other_public_photo_size_is_rejected(size):
 
 def test_the_public_photo_sizes_are_the_two_stored_versions():
     assert rules.PHOTO_SIZES == ("large", "thumb")
+
+
+# El recorte centrado de una foto entera
+
+
+@pytest.mark.parametrize(
+    ("size", "expected"),
+    [
+        ((800, 600), CropBox(0, 0, 800, 600)),
+        ((2000, 1000), CropBox(333, 0, 1333, 1000)),
+        ((1000, 2000), CropBox(0, 333, 1000, 1333)),
+        ((600, 800), CropBox(0, 0, 600, 800)),
+        ((2000, 3000), CropBox(0, 167, 2000, 2666)),
+        ((1000, 1000), CropBox(0, 125, 1000, 750)),
+    ],
+)
+def test_the_whole_image_crop_is_the_largest_centred_four_by_three_or_three_by_four(
+    size, expected
+):
+    crop = rules.whole_image_crop(size)
+
+    assert crop == expected
+    assert crop.left + crop.width <= size[0]
+    assert crop.top + crop.height <= size[1]
+
+
+@pytest.mark.parametrize(
+    "size",
+    [(800, 600), (801, 600), (4000, 1000), (1000, 4000), (2000, 3000), (999, 1000)]
+    + [(width, 300 + width % 7) for width in range(400, 460, 11)],
+)
+def test_the_whole_image_crop_always_passes_the_crop_check(size):
+    if min(size) < 300 or max(size) < 400:
+        pytest.skip("más pequeña que el recorte mínimo")
+
+    crop = rules.whole_image_crop(size)
+
+    assert check_crop(crop, size) in ("horizontal", "vertical")

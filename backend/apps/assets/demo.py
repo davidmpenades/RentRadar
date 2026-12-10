@@ -321,3 +321,12 @@ DEMO_ASSETS = (
         False,
     ),
 )
+
+# Bien de demostración y ficheros de su carpeta de fotos, en el orden de subida
+DEMO_PHOTOS = (
+    (
+        "Piscina con zona de césped",
+        ("piscina-1.jpg", "piscina-2.jpg", "piscina-3.jpg", "piscina-4.jpg"),
+    ),
+    ("Barbacoa de obra con mesa", ("barbacoa-2.jpg", "barbacoa-3.jpg")),
+)
