@@ -203,6 +203,23 @@ export const es = {
     retry: "Reintentar",
     mapUnavailable: "El mapa aún no está disponible. Vuelve a elegir cuando cargue.",
   },
+  detail: {
+    label: "Ficha del bien",
+    close: "Cerrar la ficha",
+    loading: "Cargando el bien…",
+    unavailable: "Este bien no está disponible.",
+    backToMap: "Volver al mapa",
+    retry: "Reintentar",
+    approximate: "Zona aproximada de unos {radius}. La ubicación exacta no se publica.",
+    errors: {
+      network: "No hay conexión. Comprueba tu red y vuelve a intentarlo.",
+      timeout: "El servidor tarda demasiado en responder.",
+      server: "Ha habido un problema en el servidor.",
+      throttled: "Demasiadas peticiones seguidas. Espera un momento y vuelve a intentarlo.",
+      invalid: "No se ha podido leer el bien.",
+      unexpected: "Ha ocurrido un error inesperado. Vuelve a intentarlo.",
+    },
+  },
   fold: {
     filters: "Filtros",
     results: "Resultados",

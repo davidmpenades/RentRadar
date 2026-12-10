@@ -33,7 +33,7 @@ function imageElements(node: ReactNode): ReactElement<ImageProps>[] {
 }
 
 function cardImage(): ReactElement<ImageProps> {
-  const images = imageElements(AssetCard({ asset: ASSET }));
+  const images = imageElements(AssetCard({ asset: ASSET, onOpen: () => {} }));
   expect(images).toHaveLength(1);
   return images[0]!;
 }
@@ -66,5 +66,25 @@ describe("AssetCard: imagen que no llega", () => {
     image.props.onLoad?.(eventOn(fake));
 
     expect(fake.style.visibility).toBe("visible");
+  });
+});
+
+describe("AssetCard: abre su ficha", () => {
+  function link(onOpen: (id: string) => void): ReactElement<{ to: string; onNavigate: (path: string) => void }> {
+    const item = AssetCard({ asset: ASSET, onOpen }) as ReactElement<{ children: ReactElement }>;
+    return item.props.children as ReactElement<{ to: string; onNavigate: (path: string) => void }>;
+  }
+
+  it("enlaza a la ficha del bien", () => {
+    expect(link(() => {}).props.to).toBe(`/map/assets/${ASSET.public_id}`);
+  });
+
+  it("al seguir el enlace avisa con el id del bien, no con la dirección", () => {
+    const opened: string[] = [];
+    const element = link((id) => opened.push(id));
+
+    element.props.onNavigate(element.props.to);
+
+    expect(opened).toEqual([ASSET.public_id]);
   });
 });

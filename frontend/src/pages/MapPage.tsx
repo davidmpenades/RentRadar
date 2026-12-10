@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { fetchPublicAssets } from "../api/publicAssets";
+import { assetPath } from "../app/route";
 import type { SearchHandoff } from "../app/searchHandoff";
+import { AssetDetail } from "../detail/AssetDetail";
+import { closeFocusTarget } from "../detail/detailState";
 import { es } from "../i18n/es";
 import { circlesToFeatureCollection } from "../map/circles";
 import { loadAssetsForView } from "../map/loadAssets";
@@ -57,9 +60,13 @@ function readCovers(zone: HTMLElement): boolean {
 
 type MapPageProps = {
   handoff: SearchHandoff;
+  // El bien abierto en la ficha, o null; la dirección es la que manda
+  detailId: string | null;
+  onOpenAsset: (id: string) => void;
+  onCloseAsset: () => void;
 };
 
-export function MapPage({ handoff }: MapPageProps) {
+export function MapPage({ handoff, detailId, onOpenAsset, onCloseAsset }: MapPageProps) {
   // Se lee sin borrar (React puede ejecutar el inicializador dos veces) y se consume al montarse
   const [arrival] = useState(() => {
     const pending = handoff.peek();
@@ -85,6 +92,11 @@ export function MapPage({ handoff }: MapPageProps) {
   const filtersRef = useRef<AppliedFilters>(appliedFilters(arrivalFilters(arrival)));
   const schedulerRef = useRef<ReturnType<typeof createRequestScheduler<number>> | null>(null);
   const zoneRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  // La tarjeta que abrió la ficha, para devolverle el foco al cerrar
+  const openerRef = useRef<string | null>(null);
+  const detailWasOpen = useRef(false);
+  const detailOpen = detailId !== null;
   // Verdadero desde que el mapa terminó de cargar, con su estilo; falso mientras el estilo falla
   const mapReadyRef = useRef(false);
   // Lo que lee el observador del tamaño de la zona: el estado de plegado de la última pintura
@@ -146,6 +158,32 @@ export function MapPage({ handoff }: MapPageProps) {
     requestRef.current = request;
     centerOnRef.current = centerOn;
   });
+
+  // Al cerrar la ficha, el foco vuelve a la tarjeta que la abrió o a la cabecera del panel
+  useEffect(() => {
+    if (detailWasOpen.current && !detailOpen) {
+      const zone = zoneRef.current;
+      const opener = openerRef.current;
+      const card =
+        opener === null
+          ? null
+          : zone?.querySelector<HTMLElement>(`[data-results-panel] a[href="${assetPath(opener)}"]`);
+      const header = zone?.querySelector<HTMLElement>("[data-panel-header]");
+      const target = closeFocusTarget(opener, card != null) === "card" ? card : header;
+      // Con el estilo fallido no hay panel: el foco queda en la página, no en body
+      (target ?? mainRef.current)?.focus();
+      openerRef.current = null;
+    }
+    detailWasOpen.current = detailOpen;
+  }, [detailOpen]);
+
+  const handleOpenAsset = useCallback(
+    (id: string) => {
+      openerRef.current = id;
+      onOpenAsset(id);
+    },
+    [onOpenAsset],
+  );
 
   // Antes de pintar, para que a 667 × 375 el panel no se vea desplegado ni un instante; después, con cada cambio de tamaño de la zona (ventana o barra)
   useLayoutEffect(() => {
@@ -276,58 +314,68 @@ export function MapPage({ handoff }: MapPageProps) {
   };
 
   return (
-    <main className="flex h-full flex-col overflow-hidden">
-      <h1 className="sr-only">{es.map.heading}</h1>
-      {bar.barMounted && (
-        <FilterBar
-          filters={filters}
-          onToggleCategory={(slug) => changeFilters(toggleCategory(filters, slug), "now")}
-          onTextChange={(raw) => changeFilters(setText(filters, raw), "delayed")}
-          onSubmit={() => schedulerRef.current?.runNow()}
-          onClearText={() => changeFilters(setText(filters, ""), "now")}
-          onClearAll={() => changeFilters(clearFilters(), "now")}
-        >
-          <PlaceField state={placeState} layout={layout} dispatch={dispatchPlace} />
-        </FilterBar>
-      )}
-      <div ref={zoneRef} data-map-zone className="relative min-h-0 flex-1">
-        {bar.buttonMounted && (
-          <FoldButton
-            piece="bar"
-            folded={fold.barFolded}
-            filtersApplied={bar.filtersApplied}
-            onToggle={handleToggleBar}
-          />
+    <>
+      {/* inert: con la ficha encima, nada de debajo recibe foco, pulsación ni lectura */}
+      <main
+        ref={mainRef}
+        tabIndex={-1}
+        inert={detailOpen}
+        className="flex h-full flex-col overflow-hidden outline-none!"
+      >
+        <h1 className="sr-only">{es.map.heading}</h1>
+        {bar.barMounted && (
+          <FilterBar
+            filters={filters}
+            onToggleCategory={(slug) => changeFilters(toggleCategory(filters, slug), "now")}
+            onTextChange={(raw) => changeFilters(setText(filters, raw), "delayed")}
+            onSubmit={() => schedulerRef.current?.runNow()}
+            onClearText={() => changeFilters(setText(filters, ""), "now")}
+            onClearAll={() => changeFilters(clearFilters(), "now")}
+          >
+            <PlaceField state={placeState} layout={layout} dispatch={dispatchPlace} />
+          </FilterBar>
         )}
-        <MapView
-          circles={circles}
-          styleFailed={styleFailed}
-          focusRetry={focusRetry}
-          resetSignal={resetSignal}
-          centerRequest={centerRequest}
-          onStyleFailed={handleStyleFailed}
-          onStyleRetry={handleStyleRetry}
-          onReady={handleReady}
-          onMoveStart={handleMoveStart}
-          onMoveEnd={handleMoveEnd}
-        />
-        {!styleFailed && (
-          <FoldButton
-            piece="panel"
+        <div ref={zoneRef} data-map-zone className="relative min-h-0 flex-1">
+          {bar.buttonMounted && (
+            <FoldButton
+              piece="bar"
+              folded={fold.barFolded}
+              filtersApplied={bar.filtersApplied}
+              onToggle={handleToggleBar}
+            />
+          )}
+          <MapView
+            circles={circles}
+            styleFailed={styleFailed}
+            focusRetry={focusRetry}
+            resetSignal={resetSignal}
+            centerRequest={centerRequest}
+            onStyleFailed={handleStyleFailed}
+            onStyleRetry={handleStyleRetry}
+            onReady={handleReady}
+            onMoveStart={handleMoveStart}
+            onMoveEnd={handleMoveEnd}
+          />
+          {!styleFailed && (
+            <FoldButton
+              piece="panel"
+              folded={fold.panelFolded}
+              layout={layout}
+              filtersApplied={false}
+              onToggle={() => dispatchFold({ type: "togglePanel" })}
+            />
+          )}
+          <ResultsPanel
+            view={view}
             folded={fold.panelFolded}
-            layout={layout}
-            filtersApplied={false}
-            onToggle={() => dispatchFold({ type: "togglePanel" })}
+            onRetry={handleRetry}
+            onReset={handleReset}
+            onClearFilters={() => changeFilters(clearFilters(), "now")}
+            onOpenAsset={handleOpenAsset}
           />
-        )}
-        <ResultsPanel
-          view={view}
-          folded={fold.panelFolded}
-          onRetry={handleRetry}
-          onReset={handleReset}
-          onClearFilters={() => changeFilters(clearFilters(), "now")}
-        />
-      </div>
-    </main>
+        </div>
+      </main>
+      {detailId !== null && <AssetDetail key={detailId} assetId={detailId} onClose={onCloseAsset} />}
+    </>
   );
 }

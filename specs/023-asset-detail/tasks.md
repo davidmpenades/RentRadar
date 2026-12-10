@@ -65,7 +65,7 @@ Reglas para todas las tareas:
     - `AppShell` no lleva el foco a la zona entre el mapa y la ficha;
     - vitest, build y eslint en verde;
     - navegador: las rutas existentes se comportan igual, con la consola sin errores.
-- [ ] **T6. La ficha sobre el mapa, abierta desde la lista.** RF-1, RF-3, RF-5, RF-11, RF-12, RF-13 — **privacidad (texto del propietario)**
+- [x] **T6. La ficha sobre el mapa, abierta desde la lista.** RF-1, RF-3, RF-5, RF-11, RF-12, RF-13 — **privacidad (texto del propietario)**
   - Commit: `feat(map): open the asset detail over the map from the list`
   - Hecho cuando:
     - la tarjeta es un enlace a su ficha con el contenido de hoy;

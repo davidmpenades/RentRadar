@@ -12,9 +12,9 @@ import { RegisterPage } from "../pages/RegisterPage";
 import { useSession } from "../session/SessionProvider";
 import { topBarAction } from "../session/sessionState";
 import { LogoutNotice } from "./LogoutNotice";
-import type { AppNavigator } from "./navigation";
+import { closeDetailAction, FROM_MAP_STATE, type AppNavigator } from "./navigation";
 import { NotFoundPage } from "./NotFoundPage";
-import { movesFocusToZone, resolveRoute, type Route } from "./route";
+import { assetIdOf, assetPath, movesFocusToZone, resolveRoute, type Route } from "./route";
 import { launchSearch, type SearchHandoff } from "./searchHandoff";
 import { TopBar } from "./TopBar";
 
@@ -25,22 +25,37 @@ type AppShellProps = {
 
 type PageProps = {
   route: Route;
+  detailId: string | null;
   handoff: SearchHandoff;
+  onOpenAsset: (id: string) => void;
+  onCloseAsset: () => void;
   onLeaveToMap: () => void;
   onLeaveToLogin: () => void;
   onNavigate: (path: string) => void;
   onSearch: (search: HomeSearch) => void;
 };
 
-function Page({ route, handoff, onLeaveToMap, onLeaveToLogin, onNavigate, onSearch }: PageProps) {
+function Page({
+  route,
+  detailId,
+  handoff,
+  onOpenAsset,
+  onCloseAsset,
+  onLeaveToMap,
+  onLeaveToLogin,
+  onNavigate,
+  onSearch,
+}: PageProps) {
   if (route === "home") return <HomePage onNavigate={onNavigate} onSearch={onSearch} />;
   if (route === "notFound") return <NotFoundPage />;
-  if (route === "register" || route === "redirectToRegister") return <RegisterPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
-  if (route === "login" || route === "redirectToLogin") return <LoginPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
+  if (route === "register" || route === "redirectToRegister")
+    return <RegisterPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
+  if (route === "login" || route === "redirectToLogin")
+    return <LoginPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
   if (route === "legal" || route === "redirectToLegal") return <LegalPage />;
   if (route === "privacy" || route === "redirectToPrivacy") return <PrivacyPage />;
   if (route === "profile" || route === "redirectToProfile") return <ProfilePage onLeave={onLeaveToLogin} />;
-  return <MapPage handoff={handoff} />;
+  return <MapPage handoff={handoff} detailId={detailId} onOpenAsset={onOpenAsset} onCloseAsset={onCloseAsset} />;
 }
 
 export function AppShell({ navigator, handoff }: AppShellProps) {
@@ -53,7 +68,14 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
   // replace y no navigate: Atrás no debe volver al formulario
   const leaveToMap = useCallback(() => navigator.replace("/map"), [navigator]);
   const leaveToLogin = useCallback(() => navigator.replace("/login"), [navigator]);
+  // El estado marca que se llegó desde el mapa: cerrar puede volver atrás sin añadir entradas
+  const openAsset = useCallback((id: string) => navigator.navigate(assetPath(id), FROM_MAP_STATE), [navigator]);
+  const closeAsset = useCallback(() => {
+    if (closeDetailAction(navigator.getState()) === "back") navigator.back();
+    else navigator.replace("/map");
+  }, [navigator]);
   const search = useCallback((next: HomeSearch) => launchSearch({ handoff, navigator }, next), [handoff, navigator]);
+  const route = resolveRoute(path);
   useFreeZoneTop(zoneRef);
 
   // El destino del foco solo existe tras pintar el nuevo estado de la barra
@@ -85,8 +107,11 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
       <div ref={zoneRef} tabIndex={-1} className="notice-host relative min-h-0 flex-1 outline-none!">
         <LogoutNotice notice={session.notice} onRetry={session.logout} onDismiss={session.dismissNotice} />
         <Page
-          route={resolveRoute(path)}
+          route={route}
+          detailId={route === "assetDetail" || route === "redirectToAssetDetail" ? assetIdOf(path) : null}
           handoff={handoff}
+          onOpenAsset={openAsset}
+          onCloseAsset={closeAsset}
           onLeaveToMap={leaveToMap}
           onLeaveToLogin={leaveToLogin}
           onNavigate={navigator.navigate}

@@ -33,8 +33,8 @@ const HOSTILE = ["<img src=x onerror=alert(1)>", "<script>alert(1)</script>", '"
 const noop = () => {};
 const NBSP = String.fromCharCode(160);
 const panel = (view: ViewState, folded = false) =>
-  renderToStaticMarkup(createElement(ResultsPanel, { view, folded, onRetry: noop, onReset: noop, onClearFilters: noop }));
-const card = (item: PublicAsset) => renderToStaticMarkup(createElement("ul", null, createElement(AssetCard, { asset: item })));
+  renderToStaticMarkup(createElement(ResultsPanel, { view, folded, onRetry: noop, onReset: noop, onClearFilters: noop, onOpenAsset: noop }));
+const card = (item: PublicAsset) => renderToStaticMarkup(createElement("ul", null, createElement(AssetCard, { asset: item, onOpen: noop })));
 const imgTags = (html: string) => html.match(/<img\b[^>]*>/g) ?? [];
 const asideTag = (html: string) => html.match(/<aside\b[^>]*>/)?.[0] ?? "";
 
@@ -56,10 +56,21 @@ describe("AssetCard: el texto del anuncio es texto", () => {
     expect(html).toContain(escape(category_name));
   });
 
-  it("no es interactiva: sin enlaces, botones ni tabindex", () => {
-    const html = card(asset(1));
-    expect(html).not.toMatch(/<(a|button|input|select|textarea)\b/);
+  it("es un único enlace a la ficha del bien, de 44 px como mínimo, sin botones ni tabindex", () => {
+    const item = asset(1);
+    const html = card(item);
+    const links = html.match(/<a\b[^>]*>/g) ?? [];
+    expect(links).toHaveLength(1);
+    expect(links[0]).toContain(`href="/map/assets/${item.public_id}"`);
+    expect(classesOf(links[0] ?? "")).toContain("min-h-11");
+    expect(html).not.toMatch(/<(button|input|select|textarea)\b/);
     expect(html).not.toContain("tabindex");
+  });
+
+  it("el nombre del enlace es el texto de la tarjeta: título, categoría, zona y precio", () => {
+    const html = card(asset(1, { title: "Kayak doble", price: "12.50" })).replaceAll(NBSP, " ");
+    const inside = html.match(/<a\b[^>]*>([\s\S]*)<\/a>/)?.[1] ?? "";
+    for (const part of ["Kayak doble", "Kayak", "Zona de unos 500 m", "12,50 €", "día"]) expect(inside).toContain(part);
   });
 
   it("lleva una sola imagen decorativa, con alt vacío", () => {
