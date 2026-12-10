@@ -1,0 +1,126 @@
+# Tareas 023 — Ficha de un bien
+Plan: specs/023-asset-detail/plan.md · Spec: specs/023-asset-detail/spec.md (aprobada)
+
+Reglas para todas las tareas:
+- Cada tarea termina con los tests de su capa en verde, un commit y `git log --oneline -3`. En el backend, `docker compose exec backend pytest -q` y `ruff`; en el frontend, `npx vitest run`, `npm run build` y `npx eslint` de los ficheros tocados.
+- La casilla se marca en el commit de su tarea.
+- Las tareas marcadas con **privacidad o seguridad** hacen sus mutaciones de la tabla del plan sobre ficheros ya commiteados de la tarea, con el procedimiento del plan (hash antes y después, restauración comprobada).
+- Sin migraciones, sin dependencias nuevas y sin cambiar la forma de ninguna respuesta existente. El stack no se levanta, para ni reinicia sin preguntar.
+- Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
+
+- [ ] **T1. Selectores de la ficha y de las fotos visibles.** RF-3, RF-4, RF-6, RF-7, RF-8 — **privacidad**
+  - Commit: `feat(api): select the public detail and photos of an asset`
+  - Hecho cuando:
+    - `visible_asset_detail` devuelve los ocho campos de la lista blanca de un bien activo de propietario activo, y `None` si está pausado, si es de un propietario desactivado o si no existe;
+    - hace una consulta, cuya cláusula `SELECT` no lleva ubicaciones, propietario, estado, fechas ni `id`;
+    - `photos_of_visible_asset` devuelve id, ancho y alto en orden de subida (`created_at` y, a igualdad, `id`), solo de un bien visible;
+    - `visible_photo_key` da la clave solo si la foto es de ese bien y el bien es visible;
+    - la visibilidad de las fotos es una sola condición;
+    - pytest y ruff en verde; `test_architecture.py` sigue verde;
+    - mutaciones M1 (obligatoria), M2, M3 y M4 (capa del selector) hechas.
+- [ ] **T2. Ficha y fotos públicas en la API, con su contrato.** RF-3, RF-6, RF-7, RF-8, RF-9, RF-10 — **privacidad y seguridad**
+  - Commit: `feat(api): serve the public asset detail and its photos`
+  - Hecho cuando:
+    - `GET|HEAD /api/v1/public/assets/{id}/` responde 200 con exactamente nueve claves y `public, max-age=60`;
+    - `GET|HEAD /api/v1/public/assets/{id}/photos/{photo_id}/{large|thumb}/` responde con los bytes guardados, `image/webp`, `public, max-age=300` sin `immutable`, `nosniff`, sin `Content-Disposition` y sin la clave en ninguna cabecera;
+    - anónimo, usuario y propietario reciben lo mismo, y ninguna respuesta lee la sesión ni pone cookies;
+    - pausado, propietario desactivado, inexistente, foto inexistente, foto de otro bien y fichero ausente dan el mismo 404 a todos;
+    - identificadores y tamaños mal formados dan 400 sin consultas;
+    - la petición 61 de la ficha y la 601 de las fotos dan 429 sin consultar el bien, con ámbitos separados y la misma /64 agrupada;
+    - errores con `no-store`;
+    - `openapi.json` y `schema.gen.ts` están regenerados en este commit, el diff solo añade las dos rutas, `PublicAssetDetail` y `PublicAssetPhoto`, y el desfase y `npm run api:check` dan 0;
+    - `test_the_walk_finds_the_photo_views` cuenta cuatro vistas y la guarda CSRF sigue verde;
+    - pytest, ruff, vitest, build y eslint en verde;
+    - mutaciones M1 (en la API), M2, M3, M4 (serializer), M5, M6, M7, M8 y M9 hechas;
+    - petición real de punta a punta desde el navegador: un UUID inexistente da 404 sin `Set-Cookie`.
+- [ ] **T3. Comando de fotos de demostración.** RF-14 — **seguridad**
+  - Commit: `feat(photos): add photos to two demo assets with a command`
+  - Hecho cuando:
+    - `add_demo_photos <carpeta>` solo corre en development o test, con la comprobación como primera sentencia y sin consultas;
+    - procesa las seis fotos de `DEMO_PHOTOS` en memoria antes de escribir, con el recorte centrado y `render_photo`;
+    - da las de piscina a «Piscina con zona de césped» y las de barbacoa a «Barbacoa de obra con mesa», en orden de nombre;
+    - dice cuántas tenía cada bien;
+    - no toca un bien que ya tiene fotos ni el contador horario del propietario;
+    - termina con su mensaje fijo y sin escribir nada si falta la carpeta, un fichero, los bienes, o si una foto no es válida;
+    - pytest y ruff en verde;
+    - mutaciones M11 y M13 hechas;
+    - punta a punta, ejecutado por la sesión principal con la aprobación expresa del responsable del 10-12-2026: `docker compose cp` de la carpeta de fotos al directorio temporal del contenedor y `docker compose exec backend python manage.py add_demo_photos <carpeta copiada>`; una foto de la piscina se ve por la ruta pública. Si el contenedor no puede leer la carpeta, se para.
+- [ ] **T4. Cliente de la ficha.** RF-3, RF-6, RF-13 — **privacidad**
+  - Commit: `feat(api): add the asset detail client`
+  - Hecho cuando:
+    - el cliente pide la ruta del contrato sin cookies, sin cabeceras y con plazo de 10 s;
+    - valida con un esquema estricto, comprobado en compilación y con las claves y el `maxItems` de `openapi.json`;
+    - trata como inválida una respuesta con un campo de más o de menos, más de 10 fotos, ids repetidos o un id que no es UUID;
+    - clasifica el 404 como «no disponible» sin leer el cuerpo y distingue red, plazo, servidor, límite y respuesta ilegible;
+    - `readJsonOrUndefined` vive en `http.ts` con sus tests;
+    - vitest, build y eslint en verde;
+    - mutación M10 hecha.
+- [ ] **T5. Dirección de la ficha y reglas del historial y del foco.** RF-11, RF-12
+  - Commit: `feat(app): add the asset detail address and its history rules`
+  - Hecho cuando:
+    - `/map/assets/<uuid>` resuelve a la ficha; con barra final se normaliza sin entrada nueva; un id no canónico da «no encontrada»;
+    - el navegador de la app guarda un estado al abrir desde el mapa y sabe volver atrás;
+    - cerrar devuelve «atrás» solo con ese estado;
+    - `AppShell` no lleva el foco a la zona entre el mapa y la ficha;
+    - vitest, build y eslint en verde;
+    - navegador: las rutas existentes se comportan igual, con la consola sin errores.
+- [ ] **T6. La ficha sobre el mapa, abierta desde la lista.** RF-1, RF-3, RF-5, RF-11, RF-12, RF-13 — **privacidad (texto del propietario)**
+  - Commit: `feat(map): open the asset detail over the map from the list`
+  - Hecho cuando:
+    - la tarjeta es un enlace a su ficha con el contenido de hoy;
+    - la ficha se pinta bajo la barra superior con el mapa montado e inerte debajo;
+    - muestra título, categoría, descripción como texto con sus saltos de línea, precio y zona aproximada;
+    - sin fotos, la imagen de la categoría;
+    - tiene estados de carga, «no disponible» con «Volver al mapa» y error con «Reintentar», anunciados;
+    - el foco entra al abrir y vuelve a la tarjeta o a la cabecera del panel al cerrar con el botón, Escape o Atrás;
+    - vitest, build y eslint en verde;
+    - mutación M12 hecha;
+    - navegador a 375 × 667, 667 × 375 y 1280 × 800:
+      - abrir con ratón y teclado;
+      - zona, zoom, filtros y texto conservados al cerrar;
+      - nada de debajo recibe foco;
+      - carga por enlace y cierre a `/map`;
+      - UUID inexistente;
+      - sin red y «Reintentar»;
+      - título y descripción largos sin desplazamiento horizontal;
+      - consola sin errores.
+- [ ] **T7. Carrusel de fotos.** RF-4, RF-5
+  - Commit: `feat(map): show the asset photos in a carousel`
+  - Hecho cuando:
+    - las fotos salen en orden de subida, una cada vez, con región «carrusel», diapositivas «n de m» y «Foto n de m» anunciado;
+    - los botones nativos de 44 × 44 px quedan inactivos en los extremos sin perder el foco;
+    - las flechas funcionan con el foco dentro y se desliza en táctil;
+    - con una foto no hay botones ni indicador;
+    - solo se cargan la visible y sus vecinas, con `srcset`;
+    - una foto que falla se sustituye por la imagen de la categoría;
+    - sin animación con movimiento reducido;
+    - vitest, build y eslint en verde;
+    - navegador con la piscina (o con una respuesta sustituida si T3 aún no se ha ejecutado): ratón, teclado, toque emulado, la vertical entera, red, foto bloqueada y una sola foto simulada.
+- [ ] **T8. Abrir bienes desde sus círculos en el mapa.** RF-2
+  - Commit: `feat(map): open assets from their circles on the map`
+  - Hecho cuando:
+    - pulsar dentro del círculo de un solo bien abre su ficha;
+    - con varios bienes, el panel muestra solo esos, se despliega si estaba plegado y ofrece «Ver todos», de 44 px, que lo deshace;
+    - la selección conserva solo lo que sigue en la última respuesta y se deshace si no queda nada;
+    - pulsar fuera no hace nada;
+    - los círculos siguen sin foco;
+    - vitest, build y eslint en verde;
+    - navegador a tres anchos: círculo único, par compartido, solapes, mover y filtrar con selección, y el foco a la cabecera del panel al cerrar.
+- [ ] **T9. Créditos de las fotos de demostración.** RF-15
+  - Commit: `feat(legal): credit the demo asset photos`
+  - Hecho cuando:
+    - `/legal` acredita las seis fotos de Pexels con autor, licencia y enlace, después de las ocho de la portada, con su propia presentación;
+    - los ficheros acreditados son los mismos que `DEMO_PHOTOS`;
+    - `photos.test.ts` y `/privacy` no cambian;
+    - vitest, build y eslint en verde;
+    - navegador a tres anchos y con Tab.
+- [ ] **T10. Validación y arquitectura.** RF-1 a RF-15
+  - Commit: `docs(spec): validate spec 023 and document the asset detail`
+  - Hecho cuando:
+    - `specs/023-asset-detail/validation.md` recorre los quince RF con su test o su verificación en navegador a 375 × 667, 667 × 375 y 1280 × 800;
+    - incluye el recorrido con Tab pulsado de verdad, la consola sin errores, las capturas, el contraste de la ficha, las mutaciones M1 a M13 y la petición real de punta a punta de una foto (cabeceras y bloques WebP);
+    - anota lo simulado;
+    - `docs/architecture.md` recoge:
+      - los selectores, las vistas y el comando nuevos;
+      - una sección de la ficha pública: permisos, 404, límites, caché y campos;
+      - la ruta `/map/assets/<id>`, la ficha, el carrusel y la selección por pulsación en el árbol del frontend.
