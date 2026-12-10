@@ -47,6 +47,7 @@ export function AssetDetail({ assetId, onClose }: AssetDetailProps) {
 
   return (
     <AssetDetailView
+      assetId={assetId}
       view={requestable ? loaded : NOT_FOUND_VIEW}
       onClose={onClose}
       onRetry={retry}

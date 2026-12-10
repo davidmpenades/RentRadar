@@ -86,7 +86,7 @@ Reglas para todas las tareas:
       - sin red y «Reintentar»;
       - título y descripción largos sin desplazamiento horizontal;
       - consola sin errores.
-- [ ] **T7. Carrusel de fotos.** RF-4, RF-5
+- [x] **T7. Carrusel de fotos.** RF-4, RF-5
   - Commit: `feat(map): show the asset photos in a carousel`
   - Hecho cuando:
     - las fotos salen en orden de subida, una cada vez, con región «carrusel», diapositivas «n de m» y «Foto n de m» anunciado;

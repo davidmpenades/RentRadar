@@ -9,6 +9,7 @@ import type { DetailView } from "./detailState";
 
 const NBSP = String.fromCharCode(160);
 const noop = () => {};
+const ASSET_ID = "87508ffc-8a25-4c3f-8bb2-fecb7bab8957";
 
 const DETAIL: AssetDetail = {
   title: "Piscina con zona de césped",
@@ -27,7 +28,9 @@ const escape = (text: string) =>
 const HOSTILE = ["<img src=x onerror=alert(1)>", "<script>alert(1)</script>", '"><svg onload=alert(1)>', "&lt;b&gt;"];
 
 function render(view: DetailView): string {
-  return renderToStaticMarkup(createElement(AssetDetailView, { view, onClose: noop, onRetry: noop }));
+  return renderToStaticMarkup(
+    createElement(AssetDetailView, { assetId: ASSET_ID, view, onClose: noop, onRetry: noop }),
+  );
 }
 const loaded = (overrides: Partial<AssetDetail> = {}): string =>
   render({ kind: "loaded", detail: { ...DETAIL, ...overrides } });
@@ -126,6 +129,15 @@ describe("AssetDetailView: la ficha cargada", () => {
     expect(images.length).toBeGreaterThanOrEqual(1);
     for (const image of images) expect(image).toContain('alt=""');
     expect(images.some((image) => classesOf(image).includes("object-scale-down"))).toBe(true);
+  });
+
+  it("sin fotos no hay carrusel; con fotos sí, y la caja de la categoría no aparece", () => {
+    expect(loaded()).not.toContain('aria-roledescription="carrusel"');
+    const photos = [{ public_id: "4cd546e8-bde9-47e5-afc7-1d11b148c701", width: 1600, height: 1200 }];
+    const html = loaded({ photos });
+    expect(html).toContain('aria-roledescription="carrusel"');
+    expect(html).toContain(`/api/v1/public/assets/${ASSET_ID}/photos/${photos[0]!.public_id}/large/`);
+    expect(html).not.toContain("object-scale-down");
   });
 
   it("no ofrece «Reintentar» ni «Volver al mapa» con la ficha cargada", () => {

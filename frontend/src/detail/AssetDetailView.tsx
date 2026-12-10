@@ -3,10 +3,12 @@ import type { Ref } from "react";
 import type { AssetDetail } from "../api/assetDetail";
 import { es } from "../i18n/es";
 import { formatPrice, formatRadius } from "../i18n/format";
-import { categoryImage } from "../panel/categoryImage";
+import { CategoryImage } from "./CategoryImage";
 import { detailStatusText, type DetailView } from "./detailState";
+import { PhotoCarousel } from "./PhotoCarousel";
 
 type AssetDetailViewProps = {
+  assetId: string;
   view: DetailView;
   onClose: () => void;
   onRetry: () => void;
@@ -14,19 +16,6 @@ type AssetDetailViewProps = {
   statusRef?: Ref<HTMLDivElement>;
   onKeyDown?: (event: { key: string }) => void;
 };
-
-// Chrome pinta el icono de imagen rota aunque alt sea "" si la imagen tiene tamaño: se oculta sin perder el hueco
-function hideOnError(event: { currentTarget: HTMLImageElement }) {
-  event.currentTarget.style.visibility = "hidden";
-}
-
-function showOnLoad(event: { currentTarget: HTMLImageElement }) {
-  event.currentTarget.style.visibility = "visible";
-}
-
-function CategoryImage({ slug, className }: { slug: string; className: string }) {
-  return <img src={categoryImage(slug)} alt="" onError={hideOnError} onLoad={showOnLoad} className={className} />;
-}
 
 function CloseIcon() {
   return (
@@ -45,7 +34,7 @@ function CloseIcon() {
 }
 
 // El texto del anuncio es de un tercero: entra siempre como texto de React, nunca como HTML
-function Loaded({ detail }: { detail: AssetDetail }) {
+function Loaded({ assetId, detail }: { assetId: string; detail: AssetDetail }) {
   const price = formatPrice(detail.price, detail.price_unit);
   return (
     <>
@@ -53,9 +42,18 @@ function Loaded({ detail }: { detail: AssetDetail }) {
         <bdi>{detail.title}</bdi>
       </h2>
       <div className="grid gap-6 min-[640px]:grid-cols-2">
-        <div className="flex aspect-[4/3] items-center justify-center rounded-surface bg-white">
-          <CategoryImage slug={detail.category_slug} className="size-full object-scale-down" />
-        </div>
+        {detail.photos.length > 0 ? (
+          <PhotoCarousel
+            assetId={assetId}
+            title={detail.title}
+            categorySlug={detail.category_slug}
+            photos={detail.photos}
+          />
+        ) : (
+          <div className="flex aspect-[4/3] items-center justify-center rounded-surface bg-white">
+            <CategoryImage slug={detail.category_slug} className="size-full object-scale-down" />
+          </div>
+        )}
         <div className="grid content-start gap-3">
           <p className="flex items-center gap-3">
             <CategoryImage slug={detail.category_slug} className="size-12 shrink-0 rounded-2xl object-cover" />
@@ -74,7 +72,15 @@ function Loaded({ detail }: { detail: AssetDetail }) {
   );
 }
 
-export function AssetDetailView({ view, onClose, onRetry, sectionRef, statusRef, onKeyDown }: AssetDetailViewProps) {
+export function AssetDetailView({
+  assetId,
+  view,
+  onClose,
+  onRetry,
+  sectionRef,
+  statusRef,
+  onKeyDown,
+}: AssetDetailViewProps) {
   const status = detailStatusText(view);
   return (
     <section
@@ -104,7 +110,7 @@ export function AssetDetailView({ view, onClose, onRetry, sectionRef, statusRef,
             </button>
           )}
         </div>
-        {view.kind === "loaded" && <Loaded detail={view.detail} />}
+        {view.kind === "loaded" && <Loaded assetId={assetId} detail={view.detail} />}
       </div>
     </section>
   );

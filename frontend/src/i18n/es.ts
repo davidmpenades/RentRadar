@@ -211,6 +211,17 @@ export const es = {
     backToMap: "Volver al mapa",
     retry: "Reintentar",
     approximate: "Zona aproximada de unos {radius}. La ubicación exacta no se publica.",
+    carousel: {
+      label: "Fotos del bien",
+      roleDescription: "carrusel",
+      slideRoleDescription: "diapositiva",
+      slideLabel: "{n} de {m}",
+      previous: "Foto anterior",
+      next: "Foto siguiente",
+      position: "Foto {n} de {m}",
+      alt: "Foto {n} de {m}: {title}",
+      unavailable: "Foto {n} de {m} no disponible",
+    },
     errors: {
       network: "No hay conexión. Comprueba tu red y vuelve a intentarlo.",
       timeout: "El servidor tarda demasiado en responder.",
