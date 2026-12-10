@@ -14,7 +14,7 @@ import { topBarAction } from "../session/sessionState";
 import { LogoutNotice } from "./LogoutNotice";
 import type { AppNavigator } from "./navigation";
 import { NotFoundPage } from "./NotFoundPage";
-import { resolveRoute, type Route } from "./route";
+import { movesFocusToZone, resolveRoute, type Route } from "./route";
 import { launchSearch, type SearchHandoff } from "./searchHandoff";
 import { TopBar } from "./TopBar";
 
@@ -65,9 +65,9 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
 
   // Al cambiar de página el foco va a la zona, para no perderse en un elemento que ya no existe
   useEffect(() => {
-    if (shownPath.current === path) return;
+    const previous = shownPath.current;
     shownPath.current = path;
-    zoneRef.current?.focus();
+    if (movesFocusToZone(previous, path)) zoneRef.current?.focus();
   }, [path]);
 
   return (

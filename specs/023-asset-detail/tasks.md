@@ -55,7 +55,7 @@ Reglas para todas las tareas:
     - `readJsonOrUndefined` vive en `http.ts` con sus tests;
     - vitest, build y eslint en verde;
     - mutación M10 hecha.
-- [ ] **T5. Dirección de la ficha y reglas del historial y del foco.** RF-11, RF-12
+- [x] **T5. Dirección de la ficha y reglas del historial y del foco.** RF-11, RF-12
   - Commit: `feat(app): add the asset detail address and its history rules`
   - Hecho cuando:
     - `/map/assets/<segmento>` resuelve a la ficha, sea el segmento un UUID o no; con barra final se normaliza sin entrada nueva; `/map/assets/` y más de un segmento dan «no encontrada»;
