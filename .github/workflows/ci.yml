@@ -10,10 +10,10 @@ on:
 # Cada trabajo declara su permiso; el flujo no concede ninguno
 permissions: {}
 
-# Se agrupa por ref: el push y la PR de una rama no se cancelan entre sí
+# Solo se cancelan las ejecuciones de una PR: un push cancelado dejaría su rango de commits sin analizar
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend-quality:
