@@ -19,7 +19,7 @@ Reglas para todas las tareas:
     - trae `sh`.
   - Hecho cuando:
     - `tools/gitleaks/Dockerfile` tiene una sola línea `FROM` con la etiqueta v8.30.1 y su digest;
-    - `.gitleaksignore` tiene exactamente las tres huellas de D-4, sin comentarios ni líneas vacías; su motivo queda anotado para la guía (T9);
+    - `.gitleaksignore` tiene las huellas completas de D-4 (tres al cerrar esta tarea; cinco desde la vuelta 2), sin comentarios ni líneas vacías; su motivo queda anotado para la guía (T9);
     - `.githooks/pre-commit` tiene dos líneas y modo 100755 (`git ls-files -s`);
     - `tools/scan-secrets.sh` (POSIX sh) cumple «Lógica» del plan:
       - modos `staged`, `range` e `image`;
@@ -108,7 +108,7 @@ Reglas para todas las tareas:
   - Depende de: T1 a T8.
   - Commit: `docs: document the supply chain procedures`
   - Hecho cuando:
-    - `docs/supply-chain.md` recoge lo que pide el plan («Documentación»), incluida la tabla de las tres huellas con su motivo y la orden de la pasada del historial;
+    - `docs/supply-chain.md` recoge lo que pide el plan («Documentación»), incluida la tabla de las huellas con su motivo y la orden de la pasada del historial;
     - `docs/security.md` corrige «Proceso» (alcance declarado; la revisión automática solo ve el diff), separa hecho y pendiente en «Cadena de suministro», amplía «Cadencia» y anota el riesgo de los complementos del arnés;
     - `docs/architecture.md` remite a la guía;
     - los `git grep` de RF-15 del plan encuentran cada punto;

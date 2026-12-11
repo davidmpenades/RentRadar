@@ -27,7 +27,7 @@ El plan se apoya en estas ideas:
 |---|---|---|---|
 | `tools/gitleaks/Dockerfile` | Crea (T1) | Una sola línea `FROM` con la imagen del analizador por etiqueta y digest; ancla para Dependabot | RF-1, RF-9 |
 | `tools/scan-secrets.sh` | Crea (T1) | Modos `staged`, `range <base> <head>` e `image`; comprobaciones previas; `docker run` aislado | RF-10, RF-11, RF-12 |
-| `.gitleaksignore` | Crea (T1) | Exactamente las tres huellas de D-4, sin comentarios ni líneas vacías | RF-12 |
+| `.gitleaksignore` | Crea (T1) | Las huellas completas de D-4 (tres al cerrar T1, cinco desde la vuelta 2), sin comentarios ni líneas vacías | RF-12 |
 | `.githooks/pre-commit` | Crea (T1) | Dos líneas, modo 100755 | RF-11 |
 | `backend/Dockerfile` | Modifica (T2) | Línea 1 con digest; línea 40 con `--only-binary=:all:` | RF-1, RF-14 |
 | `docker-compose.yml` | Modifica (T2) | Línea 3 con digest | RF-1 |
@@ -206,7 +206,7 @@ run: |
   - revisar el diff de los controles antes de cambiar a una rama ajena;
 - **excepciones**:
   - pip-audit: formato, fecha y vencimiento;
-  - gitleaks: solo por huella completa, con la tabla de las tres huellas y su motivo;
+  - gitleaks: solo por huella completa, con la tabla de las huellas y su motivo;
   - npm: no admite excepciones;
 - **regenerar los locks**: los del backend y el del auditor;
 - **ajustes del repositorio remoto** (RF-2) y sus consultas de solo lectura;
@@ -240,7 +240,7 @@ No aplica: la spec no cambia la interfaz.
 
 **Lo que el diseño no fijaba** (N-1 a N-3 y P-1 a P-4 aprobadas por la preaprobación de la spec, D-7: la opción más segura que no añade servicios ni cuentas):
 - **N-1 (necesario para RF-12).** `scan-secrets.sh` se niega a analizar si hay configuración propia o una línea de `.gitleaksignore` que no sea huella completa. El criterio de RF-12 se prueba en un repositorio de usar y tirar solo con el script, sin `pin-check`. Si gitleaks carga solo la configuración de la raíz, o aplica una huella sin commit a cualquier commit de ese fichero, regla y línea, el secreto quedaría oculto. Coste: la regla de la configuración está en dos sitios (script y `pin-check`).
-- **N-2 (necesario para RF-12).** El motivo de cada huella va en la guía y en la validación, no en un comentario de `.gitleaksignore`. El fichero queda en tres líneas y la validación del script es estricta.
+- **N-2 (necesario para RF-12).** El motivo de cada huella va en la guía y en la validación, no en un comentario de `.gitleaksignore`. El fichero solo lleva huellas completas y la validación del script es estricta.
 - **N-3 (necesario para RF-9).** Una entrada por ecosistema con `directories`, para tener un solo grupo por ecosistema; con una entrada por directorio habría siete entradas y dos grupos en pip y en docker. Además, sin `target-branch`, por el caso límite de la spec.
 - **P-1 (propuesta).** La línea 1 de `tools/pip-audit/requirements.in` lleva la receta de regeneración con la misma imagen de Python fijada, y `pin-check` vigila también ese `.in`. Evita que una receta sin fijar entre más adelante. Coste: en esta sesión el lock se genera en el entorno desechable con la misma versión de Python y de pip-tools, no con la receta.
 - **P-2 (propuesta).** Instalar el auditor con `--only-binary=:all:`. Evita compilar desde fuente en el ejecutor. Si la resolución en seco de T5 lo rechaza, se queda sin él y se anota.
@@ -317,8 +317,8 @@ Una mutación cada vez. Un fallo por otra causa no cuenta: por ejemplo, un hash 
 | RF-9 | En `dependabot.yml`, `grep -c` da 5 en `package-ecosystem`, en `interval: weekly` y en `default-days: 7`, y hay un grupo por entrada. Se contrasta con la documentación de Dependabot (Context7) | GitHub: activo, sin errores de configuración y una propuesta por ecosistema |
 | RF-10 | Repositorio de usar y tirar (`<tmp>/desechable`, con copias de `tools/scan-secrets.sh`, `tools/gitleaks/Dockerfile`, `.githooks/` y un `.gitleaksignore` con una huella completa inventada): un rango limpio sale con 0 e imprime «Commits analizados: n» con el n esperado | M1 a M4. El flujo real: repositorio privado desechable (lista del responsable) |
 | RF-11 | En el repositorio de usar y tirar, con `core.hooksPath`:<br>- un commit limpio se acepta;<br>- un secreto solo en el árbol de trabajo, no en el índice, se acepta;<br>- `git ls-files -s .githooks/pre-commit` da 100755 en el repositorio real.<br>Tras las pruebas, `git status --porcelain` no muestra ficheros nuevos y `grep -rF` del valor solo lo encuentra en el fichero de la prueba | M5 a M9 |
-| RF-12 | `.gitleaksignore` del repositorio con tres líneas, todas huellas completas. Control positivo: la huella completa del hallazgo sintético hace pasar ese rango | M10, M11 y M12 |
-| RF-13 | Al cerrar: la pasada sobre el historial local, registrada con huella, regla, fichero y decisión de cada hallazgo, sin valores. Se espera la cifra de D-4: dos hallazgos tras las tres huellas ignoradas | — |
+| RF-12 | `.gitleaksignore` del repositorio solo con huellas completas. Control positivo: la huella completa del hallazgo sintético hace pasar ese rango | M10, M11 y M12 |
+| RF-13 | Al cerrar: la pasada sobre el historial local, registrada con huella, regla, fichero y decisión de cada hallazgo, sin valores. Se espera la cifra de D-4: ningún hallazgo tras las cinco huellas ignoradas | — |
 | RF-14 | `grep -n 'only-binary=:all:' backend/Dockerfile` da las líneas 25 y 40. En el entorno desechable, `pip install --dry-run --only-binary=:all: --require-hashes -r backend/requirements-dev.txt` sale con 0 (si no hay Python 3.13, `pip download --only-binary=:all: --python-version 3.13 --platform manylinux_2_17_x86_64 --require-hashes`) | M13 y M14 |
 | RF-15 | `git grep -n` sobre `docs/supply-chain.md` y `docs/security.md` encuentra:<br>- `core.hooksPath`;<br>- `--no-verify`;<br>- `exceptions.txt`;<br>- `.gitleaksignore`;<br>- `ls-remote`;<br>- «digest del índice»;<br>- «notas»;<br>- `fork-pr` o «aprobación»;<br>- «trimestre»;<br>- «solo ve el diff»;<br>- «arnés»;<br>- «hecho» y «falta» en «Cadena de suministro» | — |
 

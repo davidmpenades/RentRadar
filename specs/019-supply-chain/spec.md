@@ -40,7 +40,7 @@ El objetivo es que cada pieza externa que entra en el proyecto (imagen, paquete,
 - **SHA de commit**: el identificador completo (40 caracteres) de un commit de una acción de GitHub. Una etiqueta de versión puede reasignarse; el SHA no.
 - **Huella de un hallazgo**: el identificador que da el analizador a un hallazgo concreto (commit, fichero, regla y línea). Es la única forma de excepción admitida.
 - **Rotar**: invalidar la credencial filtrada y emitir otra nueva. Borrar el secreto del historial no lo invalida.
-- **Control**: un fichero cuyo cambio puede desactivar una protección: el flujo de la integración continua, el gancho, los scripts de comprobación, la lista de huellas ignoradas y las excepciones de las auditorías. El flujo de una propuesta lo ejecuta su propia cabeza, así que un control puede viajar en el cambio que debía detener.
+- **Control**: un fichero cuyo cambio puede desactivar una protección: el flujo de la integración continua, el gancho, los scripts de comprobación, la lista de huellas ignoradas, las excepciones de las auditorías y la configuración de npm del frontend. El flujo de una propuesta lo ejecuta su propia cabeza, así que un control puede viajar en el cambio que debía detener.
 
 ## Requisitos funcionales
 - RF-1: EL SISTEMA referencia por digest del índice, con la etiqueta legible delante, todas las imágenes externas del proyecto: la base del backend, la base de datos de la orquestación de contenedores, la imagen con la que se regeneran los locks (en los dos ficheros de dependencias) y la del analizador de secretos.
@@ -153,7 +153,7 @@ Aclaración cerrada sin preguntas, con la preaprobación del responsable. Las nu
 - D-1. Auditoría de Python: falla con cualquier aviso en las dependencias de producción, salvo excepción registrada con motivo y fecha de revisión; las de desarrollo solo informan (RF-5, RF-8).
 - D-2. Auditoría de npm: en un trabajo propio, nunca detrás de los tests (RF-6).
 - D-3. Dependabot: semanal, cinco ecosistemas, un grupo por ecosistema y espera de 7 días (RF-9).
-- D-4. Analizador de secretos en la integración continua sobre el rango del cambio, con la imagen fijada por digest (v8.30.1, verificada contra el registro) y solo tres huellas en la lista de ignoradas (las del responsable); falla ante cualquier salida distinta de 0 (RF-10, RF-12). La pasada del historial encontró dos hallazgos más, claves de almacén de prueba sintéticas que no están en esa lista; no se añaden sin su aprobación y quedan registrados en la validación como falsos positivos (RF-13).
+- D-4. Analizador de secretos en la integración continua sobre el rango del cambio, con la imagen fijada por digest (v8.30.1, verificada contra el registro) y una lista de ignoradas por huella; falla ante cualquier salida distinta de 0 (RF-10, RF-12). Cambio aprobado en la segunda vuelta de validación: «`.gitleaksignore` tiene cinco huellas completas: las tres de la 009 y dos claves de almacén sintéticas de los tests de photos.» La pasada del historial sale sin hallazgos pendientes (RF-13).
 - D-5. Gancho local: la misma imagen por digest, sin red y con el repositorio de solo lectura, con la carpeta de ganchos versionada y activada con `core.hooksPath`; aplica los hallazgos altos de la revisión de amenazas (control que viaja en el cambio, gancho como vía de ejecución, aislamiento del analizador) (RF-11).
 - D-6. Acciones fijadas por SHA completo con la versión en un comentario, y permisos mínimos por trabajo (RF-3).
 - D-7. Cualquier otra duda: la opción más segura que no añada servicios ni cuentas.
@@ -165,6 +165,11 @@ Aclaración cerrada sin preguntas, con la preaprobación del responsable. Las nu
 - D-13. Las dependencias de desarrollo informan y no fallan (riesgo residual registrado): lo decidió el responsable (D-1); aquí se deja constancia de que generan el bundle y corren en el equipo.
 - D-14. El rango del análisis de la integración continua es la base de la propuesta hasta su cabeza, con el historial completo descargado; en ramas de trabajo, contra `origin/dev`; en `dev`, desde el «antes» del evento (RF-10).
 - D-15. `actions/setup-node` no se necesita para la auditoría de npm: el trabajo solo lee el lockfile y usa el `npm` del ejecutor (RF-6).
+- D-16. Segunda vuelta de validación. El nivel y el registro de la auditoría de npm van en la orden (`--audit-level=low` y `--registry=https://registry.npmjs.org/`), que prevalece sobre `frontend/.npmrc`; ese fichero es un control (se revisa como tal, lo dice la guía) y no tiene comprobación automática propia: el resto de sus claves lo cubre la revisión humana (RF-6).
+- D-17. El análisis de la integración continua cancela una ejecución anterior solo en las propuestas: un empuje cancelado dejaría su rango sin analizar (RF-10).
+- D-18. El gancho analiza el índice temporal que git anuncia en `GIT_INDEX_FILE` (commits con rutas o con `-a`) y rechaza el commit con un mensaje de una línea si no puede leerlo (RF-11).
+- D-19. En el rango, cada huella de `.gitleaksignore` debe apuntar a un commit anterior a la base: una huella del propio cambio no puede tapar un secreto del mismo cambio (RF-12).
+- D-20. La auditoría de Python usa una caché HTTP vacía en cada ejecución (RF-7).
 
 ## Dudas abiertas
 - Ninguna. Cada duda del borrador está resuelta en «Decisiones».
