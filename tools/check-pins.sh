@@ -28,12 +28,15 @@ recipes=$(ls "$root"/backend/requirements*.in "$root"/tools/pip-audit/requiremen
 
 digest='@sha256:[0-9a-f]{64}'
 
-# Acciones: SHA completo y la versión legible en un comentario de la misma línea
+# Acciones: SHA completo y la versión legible en un comentario de la misma línea.
+# Se buscan en cualquier posición de la línea, también en estilo de flujo, y la forma buena va anclada al prefijo.
+key='(^|[^A-Za-z0-9_-])'
+prefix='^[^:]+:[0-9]+:[[:space:]]*(-[[:space:]]+)?'
 for f in $workflows; do
-  uses=$(grep -HnE '^[[:space:]]*(-[[:space:]]+)?uses:' "$f" || true)
+  uses=$(grep -HnE "${key}uses[[:space:]]*:" "$f" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)
   checked=$((checked + $(printf '%s' "$uses" | grep -c . || true)))
   bad=$(printf '%s\n' "$uses" |
-    grep -vE '^$|uses:[[:space:]]+[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}[[:space:]]+#[[:space:]]*v[0-9]+\.[0-9]+\.[0-9]+' || true)
+    grep -vE "^\$|${prefix}uses:[[:space:]]+([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}[[:space:]]+#[[:space:]]*v[0-9]+\.[0-9]+\.[0-9]+|\./)" || true)
   flag "acción sin SHA completo y versión en comentario" "$bad"
 done
 
@@ -51,20 +54,20 @@ for f in $dockerfiles; do
   flag "imagen sin etiqueta y digest" "$bad"
 done
 
-# Imágenes de la orquestación y de los flujos
+# Imágenes de la orquestación y de los flujos, con el mismo criterio
 for f in $composes $workflows; do
-  images=$(grep -HnE '^[[:space:]]*image:' "$f" || true)
+  images=$(grep -HnE "${key}image[[:space:]]*:" "$f" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)
   checked=$((checked + $(printf '%s' "$images" | grep -c . || true)))
   bad=$(printf '%s\n' "$images" |
-    grep -vE "^\$|image:[[:space:]]+[^[:space:]]+:[^@[:space:]]+$digest[[:space:]]*(#.*)?\$" || true)
+    grep -vE "^\$|${prefix}image:[[:space:]]+[^[:space:]]+:[^@[:space:]]+$digest[[:space:]]*(#.*)?\$" || true)
   flag "imagen sin etiqueta y digest" "$bad"
 done
 
-# Imagen con la que se regeneran los locks: va en la orden de la primera línea
+# Imagen con la que se regeneran los locks: la que sigue a «-w /src» en la orden de la primera línea
 for f in $recipes; do
   checked=$((checked + 1))
   line=$(sed -n 1p "$f")
-  if ! printf '%s' "$line" | grep -qE "docker run .* [a-z0-9./_-]+:[^@ ]+$digest "; then
+  if ! printf '%s' "$line" | grep -qE "docker run .* -w /src [a-z0-9./_-]+:[^@ ]+$digest sh -c"; then
     flag "imagen de regeneración sin etiqueta y digest" "$f:1:"
   fi
 done
