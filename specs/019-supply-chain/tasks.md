@@ -95,7 +95,7 @@ Reglas para todas las tareas:
     - `actionlint` sin hallazgos y `check-pins` en 0;
     - en local, `range origin/dev HEAD` imprime el número de commits de la rama;
     - el resto queda en la lista de GitHub.
-- [ ] **T8. Propuestas de actualización semanales.** RF-9 — **seguridad**
+- [x] **T8. Propuestas de actualización semanales.** RF-9 — **seguridad**
   - Depende de: T1, T2 y T5 (los directorios que vigila).
   - Commit: `ci: propose weekly dependency updates with Dependabot`
   - Hecho cuando:
