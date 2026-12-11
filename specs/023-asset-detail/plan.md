@@ -2,7 +2,7 @@
 Spec: specs/023-asset-detail/spec.md (aprobada)
 
 ## Resumen
-Spec vertical, con backend y frontend, en diez tareas:
+Spec vertical, con backend y frontend, en once tareas:
 - sin migraciones;
 - sin dependencias nuevas, ni de Python ni de npm (sin librería de carrusel ni de gestos);
 - sin cambios en `docker-compose.yml`, `.env.example`, `package.json`, los ajustes de Django ni la CI;
@@ -432,7 +432,7 @@ Escribe en la BD de desarrollo y en el volumen de fotos. Solo lo ejecuta la sesi
 | El comando escribe en la BD de desarrollo y no está en la excepción de AGENTS.md («el comando de demostración», `migrate` y `load_municipalities`) | Solo la sesión principal, con la aprobación expresa del responsable del 10-12-2026 para esta ejecución; no amplía la excepción para otras. Un implementer no lo lanza nunca |
 | La carpeta de fotos está fuera del repositorio y el contenedor corre con UID 10001 | `docker compose cp` la deja en el directorio temporal del contenedor; si el UID del proceso no puede leerla, se avisa y se para (nada de otro camino) |
 | El navegador no puede pausar un bien ni dejar uno sin fotos sin escribir en la BD | El pausado, el de propietario desactivado y la foto de otro bien los cubre pytest. En el navegador, un UUID válido inexistente da el mismo 404 (RF-8). Una sola foto y una foto rota se simulan sustituyendo `fetch` o bloqueando la URL de una foto con DevTools; se anota como simulado |
-| Un doble clic para acercar dentro de un círculo abre la ficha con el primer clic | Se comprueba en el navegador y se anota. Retrasar el clic es fuera de alcance (007) |
+| Un doble clic para acercar dentro de un círculo abre la ficha con el primer clic | El clic sencillo se atiende a los 350 ms y un segundo clic lo anula (`singleClick`); se comprueba con un doble clic real en el navegador y se anota el coste del retraso |
 | El indicador puede cambiar dos veces al arrastrar y volver | Se acepta (D-P16); se mira con el lector en la validación |
 | Precargar la vecina se puede leer contra «no se descargan hasta que hacen falta» | Interpretación anotada en D-P17. Si el responsable la rechaza, `slidesToLoad` deja solo la visible y se cambia su test |
 | Chrome vuelve enfocable un desplazamiento sin hijos enfocables | `tabIndex={-1}` en el desplazamiento; el recorrido con Tab se comprueba de verdad |

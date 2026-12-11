@@ -260,8 +260,7 @@ class AssetPhotoView(CsrfEnforcedMixin, APIView):
 
 
 class PublicPhotoThrottle(IpRateThrottle):
-    # Un carrusel pide hasta 10 fotos por ficha (una versión por foto): 60 fichas
-    # por minuto de la misma dirección caben sin que salte antes que la ficha
+    # Un carrusel pide hasta 10 fotos por ficha: 60 fichas por minuto caben sin saltar
     rate = "600/min"
     scope = "public_photos"
 

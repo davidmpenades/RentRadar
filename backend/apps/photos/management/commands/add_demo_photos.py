@@ -52,8 +52,7 @@ class Command(BaseCommand):
 
 
 def _render_all(folder, names):
-    # Los nombres salen de la lista, nunca del disco; nada se escribe hasta que todo
-    # está procesado en memoria
+    # Los nombres salen de la lista, nunca del disco; no se escribe nada hasta validar
     paths = []
     for name in names:
         path = folder / name

@@ -60,8 +60,7 @@ class PublicAssetDetailSerializer(serializers.Serializer):
     currency = serializers.CharField(read_only=True)
     price_unit = serializers.CharField(read_only=True)
     privacy_radius = serializers.IntegerField(read_only=True)
-    # ListField y no many=True: solo su validador de longitud llega al contrato como
-    # maxItems
+    # ListField y no many=True: solo así su validador de longitud llega como maxItems
     photos = serializers.ListField(
         child=PublicAssetPhotoSerializer(),
         read_only=True,
