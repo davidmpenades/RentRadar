@@ -33,7 +33,7 @@ digest='@sha256:[0-9a-f]{64}'
 key='(^|[^A-Za-z0-9_-])'
 prefix='^[^:]+:[0-9]+:[[:space:]]*(-[[:space:]]+)?'
 for f in $workflows; do
-  uses=$(grep -HnE "${key}uses[[:space:]]*:" "$f" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)
+  uses=$(grep -HnE "${key}[\"']?uses[\"']?[[:space:]]*:" "$f" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)
   checked=$((checked + $(printf '%s' "$uses" | grep -c . || true)))
   bad=$(printf '%s\n' "$uses" |
     grep -vE "^\$|${prefix}uses:[[:space:]]+([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}[[:space:]]+#[[:space:]]*v[0-9]+\.[0-9]+\.[0-9]+|\./)" || true)
@@ -56,7 +56,7 @@ done
 
 # Imágenes de la orquestación y de los flujos, con el mismo criterio
 for f in $composes $workflows; do
-  images=$(grep -HnE "${key}image[[:space:]]*:" "$f" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)
+  images=$(grep -HnE "${key}[\"']?image[\"']?[[:space:]]*:" "$f" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)
   checked=$((checked + $(printf '%s' "$images" | grep -c . || true)))
   bad=$(printf '%s\n' "$images" |
     grep -vE "^\$|${prefix}image:[[:space:]]+[^[:space:]]+:[^@[:space:]]+$digest[[:space:]]*(#.*)?\$" || true)
