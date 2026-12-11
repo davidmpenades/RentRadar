@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { photoSources } from "./photoSources";
+import rulesSource from "../../../backend/apps/photos/rules.py?raw";
+import { photoSources, THUMB_WIDTH } from "./photoSources";
 
 const ASSET = "87508ffc-8a25-4c3f-8bb2-fecb7bab8957";
 const PHOTO = "4cd546e8-bde9-47e5-afc7-1d11b148c75b";
@@ -25,5 +26,14 @@ describe("photoSources", () => {
       src: `${BASE}/large/`,
       srcSet: undefined,
     });
+  });
+});
+
+// Rojo si: el backend cambia el ancho de la miniatura y el srcset sigue anunciando el anterior
+describe("THUMB_WIDTH", () => {
+  it("es el ancho de THUMB_SIZE en el backend", () => {
+    const backendWidth = Number(/^THUMB_SIZE = \((\d+), \d+\)/m.exec(rulesSource)?.[1]);
+    expect(backendWidth).toBeGreaterThan(0);
+    expect(THUMB_WIDTH).toBe(backendWidth);
   });
 });

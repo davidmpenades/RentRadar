@@ -1,7 +1,7 @@
 import { photoPath } from "../api/photoPath";
 
 // Ancho de la miniatura que guarda el servidor
-const THUMB_WIDTH = 400;
+export const THUMB_WIDTH = 400;
 
 export function photoSources(assetId: string, photo: { public_id: string; width: number }) {
   const large = photoPath(assetId, photo.public_id, "large");
