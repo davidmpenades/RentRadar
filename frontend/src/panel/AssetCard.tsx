@@ -4,6 +4,7 @@ import { assetPath } from "../app/route";
 import { formatPrice, formatRadius } from "../i18n/format";
 import { es } from "../i18n/es";
 import { photoPath } from "../api/photoPath";
+import { hideOnError, showOnLoad } from "../ui/imageVisibility";
 import { categoryImage } from "./categoryImage";
 
 type PublicAsset = components["schemas"]["PublicAsset"];
@@ -28,18 +29,16 @@ export function AssetCard({ asset, onOpen }: { asset: PublicAsset; onOpen: (id: 
           height={72}
           loading="lazy"
           decoding="async"
-          // Si falla la miniatura entra la imagen de la categoría; si falla esta, se oculta sin perder el hueco, porque Chrome pinta el icono de imagen rota aunque alt sea "" si la imagen tiene width y height
+          // Si falla la miniatura entra la imagen de la categoría; si falla esta, se oculta
           onError={(event) => {
             const image = event.currentTarget;
             if (src !== categorySrc && !image.src.endsWith(categorySrc)) {
               image.src = categorySrc;
               return;
             }
-            image.style.visibility = "hidden";
+            hideOnError(event);
           }}
-          onLoad={(event) => {
-            event.currentTarget.style.visibility = "visible";
-          }}
+          onLoad={showOnLoad}
           className="size-18 shrink-0 rounded-2xl object-cover"
         />
         <div className="grid min-w-0 content-center gap-0.5">

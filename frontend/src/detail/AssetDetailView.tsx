@@ -3,7 +3,7 @@ import type { Ref } from "react";
 import type { AssetDetail } from "../api/assetDetail";
 import { es } from "../i18n/es";
 import { formatPrice, formatRadius } from "../i18n/format";
-import { CategoryImage } from "./CategoryImage";
+import { CategoryImage } from "../ui/CategoryImage";
 import { detailStatusText, type DetailView } from "./detailState";
 import { PhotoCarousel } from "./PhotoCarousel";
 

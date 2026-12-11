@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from "react";
 
 import { es } from "../i18n/es";
+import { CategoryImage } from "../ui/CategoryImage";
 import {
   photoAlt,
   positionText,
@@ -11,7 +12,6 @@ import {
   unavailablePhotoText,
   visibleSlide,
 } from "./carousel";
-import { CategoryImage } from "./CategoryImage";
 import { photoSources } from "./photoSources";
 
 type Photo = { public_id: string; width: number; height: number };

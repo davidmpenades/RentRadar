@@ -243,12 +243,12 @@ frontend/
     │   ├── AssetDetailView.tsx  # Solo marcado: título, categoría, precio, aviso de zona aproximada y descripción como texto; una columna bajo 640 px y dos desde 640
     │   ├── carousel.ts          # Lógica pura del carrusel: foto visible, paso entre fotos, cuáles se cargan (la visible y sus vecinas), movimiento reducido y textos
     │   ├── photoSources.ts      # src y srcSet de cada foto (miniatura de 400 px y versión grande)
-    │   ├── PhotoCarousel.tsx    # Carrusel con scroll-snap, sin librería: PhotoCarouselView (marcado) y PhotoCarousel (estado, teclado y botones con aria-disabled)
-    │   └── CategoryImage.tsx    # La imagen de la categoría y su caída si no carga, que usa el carrusel y la ficha sin fotos
+    │   └── PhotoCarousel.tsx    # Carrusel con scroll-snap, sin librería: PhotoCarouselView (marcado) y PhotoCarousel (estado, teclado y botones con aria-disabled)
     ├── profile/        # Perfil de la cuenta
     │   ├── profileState.ts      # Lógica pura: acceso (esperar, salir o mostrar), vista de la lista (cargando, vacío, resultados, error) y el texto de su región de estado
     │   ├── ProfileView.tsx      # Solo marcado (probado con react-dom/server): el email, la región de estado con «Reintentar» y la lista
     │   └── OwnAssetCard.tsx     # Tarjeta de un bien: imagen de la categoría, título, categoría, precio y estado en texto
+    ├── ui/             # Piezas compartidas: FoldButton, Indicator y useWideLayout; CategoryImage.tsx (la imagen de la categoría, que usan la ficha, el carrusel y OwnAssetCard) e imageVisibility.ts (hideOnError y showOnLoad, que usa también AssetCard)
     ├── register/       # Página de registro
     │   ├── registerForm.ts      # Lógica pura: errores por campo, foco, estado tras el resultado y guarda del doble envío
     │   ├── EyeIcons.tsx         # Iconos de «Mostrar contraseña», que usa también la entrada
