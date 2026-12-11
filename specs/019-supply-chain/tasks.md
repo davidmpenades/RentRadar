@@ -32,7 +32,7 @@ Reglas para todas las tareas:
       - M1 a M12 hechas, cada una con su línea de salida;
       - el valor no aparece en ninguna salida ni en ningún fichero nuevo;
     - `sh tools/scan-secrets.sh range origin/dev HEAD` en verde (cubre el commit de la spec).
-- [ ] **T2. Imágenes por digest y desarrollo solo desde ruedas.** RF-1, RF-14 — **seguridad**
+- [x] **T2. Imágenes por digest y desarrollo solo desde ruedas.** RF-1, RF-14 — **seguridad**
   - Depende de: T1.
   - Commit: `build: pin external images by digest and install dev wheels only`
   - Hecho cuando:
