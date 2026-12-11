@@ -1,5 +1,5 @@
 # Spec 019 — Cadena de suministro
-Estado: en curso
+Estado: implementada
 Depende de: spec 002 (integración continua mínima), cuyo flujo se amplía; spec 006, que añadió a esa integración continua las comprobaciones del frontend y la auditoría de npm; y el plan de seguridad del proyecto, cuya sección de cadena de suministro se actualiza.
 Relacionada con: spec 011 (despliegue), que hereda las imágenes fijadas y los ajustes del repositorio remoto.
 
