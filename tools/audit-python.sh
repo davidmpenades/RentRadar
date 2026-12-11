@@ -40,11 +40,15 @@ while IFS='|' read -r id until reason; do
   set -- "$@" --ignore-vuln "$id"
 done <"$exceptions"
 
+# Caché vacía en cada ejecución: una respuesta guardada no puede dar por buena una auditoría sin red
+cache=$(mktemp -d)
+trap 'rm -rf "$cache"' EXIT
+
 echo "== Producción (bloquea)"
-pip-audit --require-hashes --disable-pip --strict --progress-spinner off \
+pip-audit --require-hashes --disable-pip --strict --progress-spinner off --cache-dir "$cache" \
   -r "$root/backend/requirements.txt" "$@" || fail "Auditoría de producción fallida: avisos o auditoría incompleta."
 
 echo "== Desarrollo (solo informa)"
-pip-audit --require-hashes --disable-pip --strict --progress-spinner off \
+pip-audit --require-hashes --disable-pip --strict --progress-spinner off --cache-dir "$cache" \
   -r "$root/backend/requirements-dev.txt" ||
   echo "Avisos o auditoría incompleta en las dependencias de desarrollo: se informa y no bloquea."
