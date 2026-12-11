@@ -43,7 +43,7 @@ Reglas para todas las tareas:
     - M13 y M14 hechas;
     - pytest y ruff en verde con `exec` (el contenedor no se reconstruye);
     - la construcción real queda en la lista de GitHub.
-- [ ] **T3. Acciones por SHA y permisos por trabajo.** RF-3 — **seguridad**
+- [x] **T3. Acciones por SHA y permisos por trabajo.** RF-3 — **seguridad**
   - Depende de: T1.
   - Commit: `ci: pin actions by commit SHA and scope permissions per job`
   - Hecho cuando:

@@ -7,8 +7,8 @@ on:
     branches: [dev]
     types: [opened, synchronize, reopened]
 
-permissions:
-  contents: read
+# Cada trabajo declara su permiso; el flujo no concede ninguno
+permissions: {}
 
 # Se agrupa por ref: el push y la PR de una rama no se cancelan entre sí
 concurrency:
@@ -18,10 +18,12 @@ concurrency:
 jobs:
   backend-quality:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -51,18 +53,20 @@ jobs:
 
   frontend-quality:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/.nvmrc
           cache: npm
