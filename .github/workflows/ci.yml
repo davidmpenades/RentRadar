@@ -144,14 +144,14 @@ jobs:
         with:
           persist-credentials: false
 
-      # Solo lee el lockfile: no instala nada
+      # Solo lee el lockfile y no instala nada; nivel y registro van en la orden porque un .npmrc del cambio los rebajaría
       - name: Audit production dependencies
-        run: npm audit --omit=dev
+        run: npm audit --omit=dev --audit-level=low --registry=https://registry.npmjs.org/
 
       # Las de desarrollo informan y no bloquean
       - name: Audit development dependencies
         continue-on-error: true
-        run: npm audit
+        run: npm audit --audit-level=low --registry=https://registry.npmjs.org/
 
   secret-scan:
     runs-on: ubuntu-latest
