@@ -6,8 +6,10 @@ from django.db.models import FloatField, Func, Q
 from django.db.models.functions import Cast
 
 from apps.assets.filters import NO_FILTERS, Filters
-from apps.assets.models import Asset, AssetStatus
+from apps.assets.models import Asset
+from apps.assets.visibility import visible_asset_condition
 from apps.assets.zone import Zone
+from apps.photos.selectors import first_photo_public_id
 
 # Lista blanca: nunca se pide la ubicación exacta ni el id interno
 PUBLIC_FIELDS = (
@@ -21,6 +23,7 @@ PUBLIC_FIELDS = (
     "privacy_radius",
     "latitude",
     "longitude",
+    "photo_id",
 )
 
 
@@ -35,6 +38,28 @@ OWN_FIELDS = (
     "price_unit",
     "status",
 )
+
+
+# Lista blanca de la ficha pública: sin ubicaciones, propietario, estado ni ids
+DETAIL_FIELDS = (
+    "title",
+    "category__slug",
+    "category__name",
+    "description",
+    "price",
+    "currency",
+    "price_unit",
+    "privacy_radius",
+)
+
+
+def visible_asset_detail(*, public_id) -> dict | None:
+    # Pausado, de propietario desactivado e inexistente son lo mismo: None
+    return (
+        Asset.objects.filter(visible_asset_condition(), public_id=public_id)
+        .values(*DETAIL_FIELDS)
+        .first()
+    )
 
 
 def assets_owned_by(*, owner_id: int, limit: int) -> tuple[list[dict], bool]:
@@ -55,10 +80,11 @@ def visible_assets_in_zone(
     # Mismo cast a geometry que el CHECK del modelo, para comparar en grados
     geometry = Cast("public_location", GeometryField())
     queryset = (
-        Asset.objects.filter(status="active", owner__is_active=True)
+        Asset.objects.filter(visible_asset_condition())
         .annotate(
             longitude=Func(geometry, function="ST_X", output_field=FloatField()),
             latitude=Func(geometry, function="ST_Y", output_field=FloatField()),
+            photo_id=first_photo_public_id(),
         )
         .filter(
             longitude__range=(zone.west, zone.east),
@@ -93,9 +119,7 @@ def asset_access(*, public_id, user_id) -> AssetAccess:
     # Un bien inexistente y uno ajeno y pausado no dejan ningún rastro distinto
     row = (
         Asset.objects.filter(public_id=public_id)
-        .filter(
-            Q(owner_id=user_id) | Q(status=AssetStatus.ACTIVE, owner__is_active=True)
-        )
+        .filter(Q(owner_id=user_id) | visible_asset_condition())
         .values_list("pk", "owner_id")
         .first()
     )
@@ -116,3 +140,11 @@ def lock_asset_row(*, asset_id) -> bool:
         .first()
     )
     return locked is not None
+
+
+def asset_ids_by_title(*, owner_email, titles) -> dict[str, int]:
+    return dict(
+        Asset.objects.filter(owner__email=owner_email, title__in=titles).values_list(
+            "title", "pk"
+        )
+    )

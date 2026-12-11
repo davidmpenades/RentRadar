@@ -21,6 +21,7 @@ export const publicAssetSchema = z.strictObject({
   privacy_radius: z.union([z.literal(500), z.literal(1000), z.literal(2000)]),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
+  photo_id: z.uuidv4().nullable(),
 });
 
 export const publicAssetListSchema = z.strictObject({

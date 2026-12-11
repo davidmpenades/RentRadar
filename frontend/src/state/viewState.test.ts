@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import type { FailureKind } from "../api/publicAssets";
 import type { components } from "../api/schema.gen";
-import { INITIAL_REQUEST, requestCircles, startLoading, viewState, type RequestState } from "./viewState";
+import {
+  INITIAL_REQUEST,
+  loadedAssets,
+  pruneSelection,
+  requestCircles,
+  startLoading,
+  viewState,
+  type RequestState,
+} from "./viewState";
 
 type PublicAsset = components["schemas"]["PublicAsset"];
 
@@ -20,6 +28,7 @@ function asset(n: number, overrides: Partial<PublicAsset> = {}): PublicAsset {
     privacy_radius: 500,
     latitude: 39.45,
     longitude: -0.37,
+    photo_id: null,
     ...overrides,
   };
 }
@@ -33,8 +42,8 @@ function loaded(results: PublicAsset[], incomplete = false) {
 
 const view = (
   request: RequestState,
-  options: { styleFailed?: boolean; atInitialView?: boolean; filtersActive?: boolean } = {},
-) => viewState({ styleFailed: false, atInitialView: false, filtersActive: false, request, ...options });
+  options: { styleFailed?: boolean; atInitialView?: boolean; filtersActive?: boolean; selection?: readonly string[] | null } = {},
+) => viewState({ styleFailed: false, atInitialView: false, filtersActive: false, selection: null, request, ...options });
 
 describe("viewState", () => {
   it("es loading mientras se espera la respuesta", () => {
@@ -187,5 +196,98 @@ describe("startLoading", () => {
   it("tras un fallo con una respuesta cargada antes, la anterior ya se perdió", () => {
     const failed: RequestState = { kind: "failed", failure: "timeout" };
     expect(startLoading(failed)).toEqual({ kind: "loading", previous: null });
+  });
+});
+
+describe("viewState con selección", () => {
+  const first = asset(1);
+  const second = asset(2, { latitude: 39.41 });
+  const third = asset(3, FAR);
+
+  it("pinta solo los bienes de la selección, en el orden de la respuesta", () => {
+    const request = loaded([first, second, third]);
+    expect(view(request, { selection: [third.public_id, first.public_id] })).toEqual({
+      kind: "selection",
+      cards: [first, third],
+    });
+  });
+
+  // Rojo si: la selección se filtra por la zona visible y un bien cuyo círculo ya no se ve desaparece de ella
+  it("conserva un bien de la selección aunque su círculo ya no toque la zona visible", () => {
+    expect(view(loaded([first, third]), { selection: [third.public_id] })).toEqual({
+      kind: "selection",
+      cards: [third],
+    });
+  });
+
+  it("sin selección sigue siendo results", () => {
+    expect(view(loaded([first, second]), { selection: null })).toMatchObject({ kind: "results" });
+  });
+
+  it("una selección que no está en la respuesta cae a la lista de la zona", () => {
+    expect(view(loaded([first]), { selection: [second.public_id] })).toMatchObject({ kind: "results", cards: [first] });
+  });
+
+  it.each<[string, RequestState]>([
+    ["loading", startLoading(loaded([asset(1)]))],
+    ["notRequested", { kind: "notRequested", reason: "tooLarge" }],
+    ["failed", { kind: "failed", failure: "network" }],
+  ])("en %s ignora la selección", (_name, request) => {
+    expect(view(request, { selection: [asset(1).public_id] }).kind).not.toBe("selection");
+  });
+
+  it("con el estilo fallido solo es styleError", () => {
+    expect(view(loaded([first]), { styleFailed: true, selection: [first.public_id] })).toEqual({ kind: "styleError" });
+  });
+});
+
+describe("loadedAssets", () => {
+  it("devuelve todos los bienes de la respuesta cargada, también los sin tarjeta", () => {
+    const list = [asset(1), asset(3, FAR)];
+    expect(loadedAssets(loaded(list))).toEqual(list);
+  });
+
+  it("mientras se espera una respuesta nueva conserva los de la última cargada", () => {
+    const list = [asset(1)];
+    expect(loadedAssets(startLoading(loaded(list)))).toEqual(list);
+  });
+
+  it.each<[string, RequestState]>([
+    ["loading sin respuesta previa", INITIAL_REQUEST],
+    ["notRequested", { kind: "notRequested", reason: "outOfRange" }],
+    ["failed", { kind: "failed", failure: "server" }],
+  ])("no devuelve nada en %s", (_name, request) => {
+    expect(loadedAssets(request)).toEqual([]);
+  });
+});
+
+describe("pruneSelection", () => {
+  const one = asset(1);
+  const two = asset(2);
+
+  it("no hace nada sin selección", () => {
+    expect(pruneSelection(null, loaded([one]))).toBeNull();
+  });
+
+  it("conserva solo lo que sigue en la respuesta, en el orden de la selección", () => {
+    expect(pruneSelection([two.public_id, one.public_id], loaded([one, two]))).toEqual([two.public_id, one.public_id]);
+    expect(pruneSelection([one.public_id, two.public_id], loaded([two]))).toEqual([two.public_id]);
+  });
+
+  it("se deshace si ninguno sigue", () => {
+    expect(pruneSelection([one.public_id], loaded([two]))).toBeNull();
+    expect(pruneSelection([one.public_id], loaded([]))).toBeNull();
+  });
+
+  // Rojo si: un fallo o un cuadro sin pedir conservan la selección y reaparece con la respuesta siguiente
+  it.each<[string, RequestState]>([
+    ["notRequested", { kind: "notRequested", reason: "tooLarge" }],
+    ["failed", { kind: "failed", failure: "network" }],
+  ])("se deshace con %s", (_name, outcome) => {
+    expect(pruneSelection([one.public_id], outcome)).toBeNull();
+  });
+
+  it("no toca la selección mientras se espera la respuesta", () => {
+    expect(pruneSelection([one.public_id], startLoading(loaded([one])))).toEqual([one.public_id]);
   });
 });

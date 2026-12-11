@@ -22,6 +22,7 @@ from apps.assets.services import create_asset, update_asset
 from apps.assets.tests.conftest import NOW
 from apps.assets.zone import Zone
 from apps.categories.models import Category
+from apps.photos.models import Photo
 from apps.users.models import User
 
 LIMIT = 200
@@ -40,6 +41,7 @@ WHITELIST = {
     "privacy_radius",
     "latitude",
     "longitude",
+    "photo_id",
 }
 # Posiciones asimétricas: latitud y longitud con valores y signos distintos
 MADRID_PUBLIC = (40.4157, -3.7052)
@@ -97,12 +99,34 @@ def captured_sql(zone, limit=LIMIT):
     return queries[0]
 
 
+def top_level_index(sql, keyword):
+    # La subconsulta de la primera foto lleva sus propios FROM, WHERE y ORDER BY
+    depth = 0
+    for position, character in enumerate(sql):
+        depth += (character == "(") - (character == ")")
+        if depth == 0 and sql.startswith(keyword, position):
+            return position
+    raise ValueError(keyword)
+
+
+def first_photo_subquery(sql):
+    start = sql.index("(SELECT ")
+    depth = 0
+    for position in range(start, len(sql)):
+        depth += (sql[position] == "(") - (sql[position] == ")")
+        if depth == 0:
+            return sql[start : position + 1]
+    raise ValueError(sql)
+
+
 def select_clause(sql):
-    return sql[: sql.index(" FROM ")]
+    # Sin la subconsulta de la primera foto, que correlaciona por el id del bien
+    clause = sql[: top_level_index(sql, " FROM ")]
+    return clause.replace(first_photo_subquery(clause), "")
 
 
 def where_clause(sql):
-    return sql[sql.index(" WHERE ") : sql.index(" ORDER BY ")]
+    return sql[top_level_index(sql, " WHERE ") : top_level_index(sql, " ORDER BY ")]
 
 
 # --- Dentro y fuera de la zona -------------------------------------------------
@@ -302,7 +326,9 @@ def test_a_row_has_the_values_and_types_of_the_asset(visible_asset, category):
     assert isinstance(row["price"], Decimal)
     assert isinstance(row["latitude"], float)
     assert isinstance(row["longitude"], float)
-    assert {key: row[key] for key in WHITELIST - {"latitude", "longitude"}} == {
+    assert {
+        key: row[key] for key in WHITELIST - {"latitude", "longitude", "photo_id"}
+    } == {
         "public_id": asset.public_id,
         "title": "Taladro",
         "category__slug": category.slug,
@@ -965,3 +991,76 @@ def test_the_lock_is_a_select_for_update_on_the_asset_table(stored_asset):
 
 def test_locking_a_missing_asset_says_so(db):
     assert lock_asset_row(asset_id=2**62) is False
+
+
+# --- Primera foto de cada bien -------------------------------------------------
+
+
+def add_photo(asset, created_at=NOW):
+    return Photo.objects.create(
+        asset_id=asset.pk,
+        storage_key=f"{Photo.objects.count():032x}",
+        width=1600,
+        height=1200,
+        created_at=created_at,
+    )
+
+
+def test_a_row_carries_the_public_id_of_the_first_photo_in_upload_order(
+    visible_asset,
+):
+    asset = visible_asset(*MADRID_PUBLIC)
+    add_photo(asset, NOW + timedelta(seconds=9))
+    first = add_photo(asset, NOW)
+    add_photo(asset, NOW + timedelta(seconds=3))
+
+    (row,), _ = select(MADRID_ZONE)
+
+    assert row["photo_id"] == first.public_id
+
+
+def test_an_asset_without_photos_has_no_photo_id(visible_asset):
+    visible_asset(*MADRID_PUBLIC)
+
+    (row,), _ = select(MADRID_ZONE)
+
+    assert row["photo_id"] is None
+
+
+def test_the_photo_of_one_asset_is_not_given_to_another(visible_asset):
+    with_photo = visible_asset(*MADRID_PUBLIC, title="Con foto")
+    visible_asset(*MADRID_PUBLIC, title="Sin foto")
+    photo = add_photo(with_photo)
+
+    rows, _ = select(MADRID_ZONE)
+
+    assert {row["title"]: row["photo_id"] for row in rows} == {
+        "Con foto": photo.public_id,
+        "Sin foto": None,
+    }
+
+
+def count_list_queries():
+    with CaptureQueriesContext(connection) as captured:
+        select(MADRID_ZONE)
+    return len(captured.captured_queries)
+
+
+def test_the_first_photo_subquery_selects_only_the_photo_public_id(one_visible_asset):
+    subquery = first_photo_subquery(captured_sql(MADRID_ZONE))
+    selected = subquery[: subquery.index(" FROM ")]
+
+    assert 'U0."public_id"' in selected
+    for column in ("storage_key", "width", "height", "created_at"):
+        assert f'U0."{column}"' not in selected
+
+
+def test_the_list_costs_the_same_queries_with_and_without_photos(visible_asset):
+    assets = [visible_asset(*MADRID_PUBLIC, title=f"Bien {n}") for n in range(12)]
+    without_photos = count_list_queries()
+
+    for asset in assets:
+        add_photo(asset)
+        add_photo(asset, NOW + timedelta(seconds=1))
+
+    assert count_list_queries() == without_photos == 1

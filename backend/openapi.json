@@ -862,6 +862,187 @@
                 }
             }
         },
+        "/api/v1/public/assets/{asset_id}/": {
+            "get": {
+                "operationId": "getPublicAssetDetail",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "asset_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Identificador público del bien (UUID en minúsculas).",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "public"
+                ],
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PublicAssetDetail"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "405": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/public/assets/{asset_id}/photos/{photo_id}/{size}/": {
+            "get": {
+                "operationId": "getPublicAssetPhoto",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "asset_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Identificador público del bien: UUID en minúsculas con guiones.",
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "photo_id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Identificador público de la foto: UUID en minúsculas con guiones.",
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "size",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "large",
+                                "thumb"
+                            ]
+                        },
+                        "description": "Versión de la foto: grande o miniatura.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "public"
+                ],
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "image/webp": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "405": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "503": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/public/municipalities/": {
             "get": {
                 "operationId": "listMunicipalitySuggestions",
@@ -1268,6 +1449,12 @@
                         "type": "number",
                         "format": "double",
                         "readOnly": true
+                    },
+                    "photo_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "nullable": true
                     }
                 },
                 "required": [
@@ -1276,10 +1463,69 @@
                     "currency",
                     "latitude",
                     "longitude",
+                    "photo_id",
                     "price",
                     "price_unit",
                     "privacy_radius",
                     "public_id",
+                    "title"
+                ]
+            },
+            "PublicAssetDetail": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "category_slug": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "category_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "description": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "price": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,6}(?:\\.\\d{0,2})?$",
+                        "readOnly": true
+                    },
+                    "currency": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "price_unit": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "privacy_radius": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "photos": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicAssetPhoto"
+                        },
+                        "readOnly": true,
+                        "maxItems": 10
+                    }
+                },
+                "required": [
+                    "category_name",
+                    "category_slug",
+                    "currency",
+                    "description",
+                    "photos",
+                    "price",
+                    "price_unit",
+                    "privacy_radius",
                     "title"
                 ]
             },
@@ -1301,6 +1547,29 @@
                 "required": [
                     "incomplete",
                     "results"
+                ]
+            },
+            "PublicAssetPhoto": {
+                "type": "object",
+                "properties": {
+                    "public_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "width": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "height": {
+                        "type": "integer",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "height",
+                    "public_id",
+                    "width"
                 ]
             },
             "RegistrationError": {

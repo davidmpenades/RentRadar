@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { headerText, statusText } from "./header";
+import { headerText, selectionText, statusText } from "./header";
 
 describe("headerText", () => {
   it("dice «1 bien» en singular con la lista completa", () => {
@@ -30,6 +30,16 @@ describe("headerText", () => {
   });
 });
 
+describe("selectionText", () => {
+  it("dice «1 bien en este punto» en singular", () => {
+    expect(selectionText(1)).toBe("1 bien en este punto");
+  });
+
+  it.each([2, 5, 24])("dice «%d bienes en este punto»", (count) => {
+    expect(selectionText(count)).toBe(`${count} bienes en este punto`);
+  });
+});
+
 describe("statusText", () => {
   const card = {
     public_id: "3f0c1f2e-5b7a-4c1d-9e8f-0a1b2c3d4e5f",
@@ -42,12 +52,15 @@ describe("statusText", () => {
     privacy_radius: 500,
     latitude: 39.46,
     longitude: -0.37,
+    photo_id: null,
   } as const;
 
   it.each([
     [{ kind: "loading" }, "Buscando bienes…"],
     [{ kind: "results", cards: [card], incomplete: false, filtered: false }, "1 bien en esta zona"],
     [{ kind: "results", cards: [card], incomplete: true, filtered: false }, "Mostrando 1 bien. Puede haber más: acerca el mapa para verlos todos"],
+    [{ kind: "selection", cards: [card] }, "1 bien en este punto"],
+    [{ kind: "selection", cards: [card, card] }, "2 bienes en este punto"],
     [{ kind: "empty", canReset: true, filtered: false }, "No hay bienes en esta zona"],
     [{ kind: "zoomIn", canReset: false }, "Acerca el mapa para ver los bienes"],
     [{ kind: "error", failure: "network" }, "No hay conexión. Comprueba tu red y vuelve a intentarlo."],

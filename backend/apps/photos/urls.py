@@ -4,6 +4,7 @@ from apps.photos.views import (
     AssetPhotoListView,
     AssetPhotoPreviewView,
     AssetPhotoView,
+    PublicAssetPhotoView,
 )
 
 urlpatterns = [
@@ -22,5 +23,10 @@ urlpatterns = [
         "assets/<str:asset_id>/photos/<str:photo_id>/",
         AssetPhotoView.as_view(),
         name="asset-photo",
+    ),
+    path(
+        "public/assets/<str:asset_id>/photos/<str:photo_id>/<str:size>/",
+        PublicAssetPhotoView.as_view(),
+        name="public-asset-photo",
     ),
 ]

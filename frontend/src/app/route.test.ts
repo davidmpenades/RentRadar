@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveRoute } from "./route";
+import {
+  assetIdOf,
+  assetPath,
+  isAssetId,
+  movesFocusToZone,
+  redirectTarget,
+  resolveRoute,
+} from "./route";
+
+const ID = "6f0c1d52-8c1a-4b7e-9f55-2f6c2f0b7a10";
 
 describe("resolveRoute", () => {
   it("muestra la página de inicio en la raíz, sin redirigir", () => {
@@ -86,4 +95,137 @@ describe("resolveRoute", () => {
       expect(resolveRoute(pathname)).toBe("notFound");
     },
   );
+});
+
+describe("la ficha de un bien", () => {
+  it("se muestra en /map/assets/<uuid> y normaliza la barra final", () => {
+    expect(resolveRoute(`/map/assets/${ID}`)).toBe("assetDetail");
+    expect(resolveRoute(`/map/assets/${ID}/`)).toBe("redirectToAssetDetail");
+  });
+
+  it.each(["no-es-un-uuid", ID.toUpperCase(), "123", "%E0%A4%A", "a".repeat(500)])(
+    "cualquier segmento no vacío (%j) resuelve a la ficha, que dirá «no disponible»",
+    (segment) => {
+      expect(resolveRoute(`/map/assets/${segment}`)).toBe("assetDetail");
+      expect(resolveRoute(`/map/assets/${segment}/`)).toBe("redirectToAssetDetail");
+    },
+  );
+
+  it.each([
+    "/map/assets",
+    "/map/assets/",
+    "/map/assets//",
+    `/map/assets/${ID}//`,
+    `/map/assets/${ID}/x`,
+    "/map/assets/a/b",
+    `//map/assets/${ID}`,
+    `/MAP/assets/${ID}`,
+    `/map/Assets/${ID}`,
+    `/map/asset/${ID}`,
+    `/map/${ID}`,
+    "/map/x",
+    `/assets/${ID}`,
+  ])("muestra la página no encontrada en %j", (pathname) => {
+    expect(resolveRoute(pathname)).toBe("notFound");
+  });
+
+  it("no cambia las rutas que ya existían", () => {
+    expect(resolveRoute("/map")).toBe("map");
+    expect(resolveRoute("/map/")).toBe("redirectToMap");
+  });
+});
+
+describe("assetIdOf", () => {
+  it("devuelve el segmento de la ficha, con o sin barra final", () => {
+    expect(assetIdOf(`/map/assets/${ID}`)).toBe(ID);
+    expect(assetIdOf(`/map/assets/${ID}/`)).toBe(ID);
+    expect(assetIdOf("/map/assets/no-es-un-uuid")).toBe("no-es-un-uuid");
+  });
+
+  it.each(["/map", "/", "/map/assets/", "/map/assets", "/profile", `/map/assets/${ID}/x`, ""])(
+    "devuelve null en %j",
+    (pathname) => {
+      expect(assetIdOf(pathname)).toBeNull();
+    },
+  );
+});
+
+describe("assetPath", () => {
+  it("construye la dirección de la ficha y resuelve de vuelta al mismo id", () => {
+    expect(assetPath(ID)).toBe(`/map/assets/${ID}`);
+    expect(resolveRoute(assetPath(ID))).toBe("assetDetail");
+    expect(assetIdOf(assetPath(ID))).toBe(ID);
+  });
+});
+
+describe("isAssetId", () => {
+  it("admite solo el UUID v4 en minúsculas con guiones", () => {
+    expect(isAssetId(ID)).toBe(true);
+    expect(isAssetId("00000000-0000-4000-8000-000000000000")).toBe(true);
+  });
+
+  it.each([
+    "",
+    "no-es-un-uuid",
+    ID.toUpperCase(),
+    ID.replaceAll("-", ""),
+    `{${ID}}`,
+    ` ${ID}`,
+    `${ID} `,
+    `${ID}\n`,
+    `${ID}0`,
+    ID.slice(1),
+    "6f0c1d52-8c1a-1b7e-9f55-2f6c2f0b7a10",
+    "6f0c1d52-8c1a-4b7e-cf55-2f6c2f0b7a10",
+    "../me/assets",
+  ])("rechaza %j", (id) => {
+    expect(isAssetId(id)).toBe(false);
+  });
+});
+
+describe("redirectTarget", () => {
+  it.each([
+    ["/map/", "/map"],
+    ["/register/", "/register"],
+    ["/login/", "/login"],
+    ["/legal/", "/legal"],
+    ["/privacy/", "/privacy"],
+    ["/profile/", "/profile"],
+    [`/map/assets/${ID}/`, `/map/assets/${ID}`],
+    ["/map/assets/no-es-un-uuid/", "/map/assets/no-es-un-uuid"],
+  ])("normaliza %j a %j", (pathname, target) => {
+    expect(redirectTarget(pathname)).toBe(target);
+  });
+
+  it.each(["/", "/map", "/register", "/profile", `/map/assets/${ID}`, "/otra", "/map/assets/"])(
+    "no redirige %j",
+    (pathname) => {
+      expect(redirectTarget(pathname)).toBeNull();
+    },
+  );
+});
+
+describe("movesFocusToZone", () => {
+  it("no lleva el foco a la zona entre el mapa y la ficha, en ningún sentido", () => {
+    expect(movesFocusToZone("/map", `/map/assets/${ID}`)).toBe(false);
+    expect(movesFocusToZone(`/map/assets/${ID}`, "/map")).toBe(false);
+    expect(movesFocusToZone(`/map/assets/${ID}`, "/map/assets/no-es-un-uuid")).toBe(false);
+  });
+
+  it("no lo lleva si la dirección no cambia", () => {
+    expect(movesFocusToZone("/profile", "/profile")).toBe(false);
+    expect(movesFocusToZone("/map", "/map")).toBe(false);
+  });
+
+  it.each([
+    ["/", "/map"],
+    ["/map", "/profile"],
+    ["/profile", "/map"],
+    [`/map/assets/${ID}`, "/profile"],
+    ["/login", `/map/assets/${ID}`],
+    ["/map", "/otra"],
+    ["/otra", "/map"],
+  ])("sí lo lleva al ir de %j a %j", (previous, next) => {
+    expect(movesFocusToZone(previous, next)).toBe(true);
+  });
 });

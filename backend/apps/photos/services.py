@@ -1,7 +1,7 @@
 import logging
 import secrets
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from threading import BoundedSemaphore
 
 from django.core.files.base import ContentFile
@@ -21,16 +21,16 @@ from apps.photos.errors import (
 from apps.photos.imaging import PREVIEW_FORMATS, identify, render_photo, render_preview
 from apps.photos.models import Photo, PhotoUploadWindow
 from apps.photos.rules import (
+    MAX_PHOTOS_PER_ASSET,
     check_crop,
     parse_crop_fields,
     parse_preview_size,
     parse_public_id,
+    whole_image_crop,
     window_decision,
 )
 from apps.photos.selectors import photo_count
 from apps.photos.storage import file_names
-
-MAX_PHOTOS_PER_ASSET = 10
 
 logger = logging.getLogger("apps.photos")
 
@@ -168,6 +168,49 @@ def _render_form(form, decode_slots):
             return _guarded(render_photo, identified, crop, shape)
     finally:
         identified.image.close()
+
+
+def render_whole_photo(data):
+    # Sin hueco de descodificación: es un proceso de consola, no una petición
+    identified = _guarded(identify, data)
+    try:
+        crop = whole_image_crop(identified.oriented_size)
+        shape = _guarded(check_crop, crop, identified.oriented_size)
+        return _guarded(render_photo, identified, crop, shape)
+    finally:
+        identified.image.close()
+
+
+def add_photos_if_none(*, asset_id, rendered, now, storage) -> bool:
+    names = [file_names(secrets.token_hex(16)) for _ in rendered]
+    confirming = False
+    try:
+        for (large_name, thumbnail_name), photo in zip(names, rendered, strict=True):
+            storage.save(large_name, ContentFile(photo.large))
+            storage.save(thumbnail_name, ContentFile(photo.thumbnail))
+        with transaction.atomic(durable=True):
+            lock_asset_row(asset_id=asset_id)
+            # Con el bien bloqueado, nadie puede haberle dado fotos entre medias
+            if photo_count(asset_id=asset_id) > 0:
+                return False
+            for index, ((large_name, _), photo) in enumerate(
+                zip(names, rendered, strict=True)
+            ):
+                Photo.objects.create(
+                    asset_id=asset_id,
+                    storage_key=large_name.removesuffix("-large.webp"),
+                    width=photo.width,
+                    height=photo.height,
+                    created_at=now + timedelta(microseconds=index),
+                )
+            # Desde aquí lo que falle es la confirmación de la transacción
+            confirming = True
+            return True
+    finally:
+        # Un huérfano es mejor que un registro sin ficheros si falla la confirmación
+        if not confirming:
+            for pair in names:
+                _discard(storage, pair)
 
 
 def _save_photo(*, asset_id, rendered, storage, now):

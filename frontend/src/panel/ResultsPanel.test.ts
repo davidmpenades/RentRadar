@@ -23,6 +23,7 @@ function asset(n: number, overrides: Partial<PublicAsset> = {}): PublicAsset {
     privacy_radius: 500,
     latitude: 39.45,
     longitude: -0.37,
+    photo_id: null,
     ...overrides,
   };
 }
@@ -33,8 +34,18 @@ const HOSTILE = ["<img src=x onerror=alert(1)>", "<script>alert(1)</script>", '"
 const noop = () => {};
 const NBSP = String.fromCharCode(160);
 const panel = (view: ViewState, folded = false) =>
-  renderToStaticMarkup(createElement(ResultsPanel, { view, folded, onRetry: noop, onReset: noop, onClearFilters: noop }));
-const card = (item: PublicAsset) => renderToStaticMarkup(createElement("ul", null, createElement(AssetCard, { asset: item })));
+  renderToStaticMarkup(
+    createElement(ResultsPanel, {
+      view,
+      folded,
+      onRetry: noop,
+      onReset: noop,
+      onClearFilters: noop,
+      onClearSelection: noop,
+      onOpenAsset: noop,
+    }),
+  );
+const card = (item: PublicAsset) => renderToStaticMarkup(createElement("ul", null, createElement(AssetCard, { asset: item, onOpen: noop })));
 const imgTags = (html: string) => html.match(/<img\b[^>]*>/g) ?? [];
 const asideTag = (html: string) => html.match(/<aside\b[^>]*>/)?.[0] ?? "";
 
@@ -56,10 +67,21 @@ describe("AssetCard: el texto del anuncio es texto", () => {
     expect(html).toContain(escape(category_name));
   });
 
-  it("no es interactiva: sin enlaces, botones ni tabindex", () => {
-    const html = card(asset(1));
-    expect(html).not.toMatch(/<(a|button|input|select|textarea)\b/);
+  it("es un único enlace a la ficha del bien, de 44 px como mínimo, sin botones ni tabindex", () => {
+    const item = asset(1);
+    const html = card(item);
+    const links = html.match(/<a\b[^>]*>/g) ?? [];
+    expect(links).toHaveLength(1);
+    expect(links[0]).toContain(`href="/map/assets/${item.public_id}"`);
+    expect(classesOf(links[0] ?? "")).toContain("min-h-11");
+    expect(html).not.toMatch(/<(button|input|select|textarea)\b/);
     expect(html).not.toContain("tabindex");
+  });
+
+  it("el nombre del enlace es el texto de la tarjeta: título, categoría, zona y precio", () => {
+    const html = card(asset(1, { title: "Kayak doble", price: "12.50" })).replaceAll(NBSP, " ");
+    const inside = html.match(/<a\b[^>]*>([\s\S]*)<\/a>/)?.[1] ?? "";
+    for (const part of ["Kayak doble", "Kayak", "Zona de unos 500 m", "12,50 €", "día"]) expect(inside).toContain(part);
   });
 
   it("lleva una sola imagen decorativa, con alt vacío", () => {
@@ -254,6 +276,51 @@ describe("ResultsPanel", () => {
       expect(buttons.length).toBeGreaterThan(0);
       for (const button of buttons) expect(classesOf(button)).toEqual(expect.arrayContaining(["btn", "btn-primary"]));
     }
+  });
+});
+
+describe("ResultsPanel con selección", () => {
+  const selection = (count: number): ViewState => ({
+    kind: "selection",
+    cards: Array.from({ length: count }, (_, index) => asset(index + 1)),
+  });
+
+  it("pinta una tarjeta por bien de la selección y la cabecera del punto", () => {
+    const html = panel(selection(2));
+    expect(html.match(/<li\b/g)).toHaveLength(2);
+    expect(html).toContain("2 bienes en este punto");
+    expect(html).not.toMatch(/\d bienes? en esta zona/);
+  });
+
+  // Rojo si: falta «Ver todos», sale fuera de la cabecera o no es un botón principal
+  it("ofrece «Ver todos» como botón principal dentro de la cabecera y antes de la lista", () => {
+    const html = panel(selection(2));
+    const buttons = html.match(/<button\b[^>]*>/g) ?? [];
+    expect(buttons).toHaveLength(1);
+    expect(classesOf(buttons[0] ?? "")).toEqual(expect.arrayContaining(["btn", "btn-primary"]));
+    expect(html).toContain(">Ver todos<");
+    expect(html.indexOf("Ver todos")).toBeGreaterThan(html.indexOf('role="status"'));
+    expect(html.indexOf("Ver todos")).toBeLessThan(html.indexOf("<ul"));
+  });
+
+  it("la cabecera sigue siendo un h2 dentro de la región de estado y es enfocable", () => {
+    const html = panel(selection(1));
+    expect(html).toMatch(/<div role="status" aria-live="polite"><h2\b[^>]*>1 bien en este punto<\/h2>/);
+    expect(html.match(/tabindex="-1"/g)).toHaveLength(1);
+  });
+
+  it.each<[string, ViewState]>([
+    ["resultados", { kind: "results", cards: [asset(1)], incomplete: false, filtered: false }],
+    ["vacío", { kind: "empty", canReset: true, filtered: true }],
+    ["error", { kind: "error", failure: "network" }],
+  ])("no ofrece «Ver todos» en %s", (_name, view) => {
+    expect(panel(view)).not.toContain("Ver todos");
+  });
+
+  it("plegado no monta lista ni botón, pero conserva la región de estado con su texto", () => {
+    const html = panel(selection(2), true);
+    expect(html).not.toMatch(/<(ul|li|img|button|a)\b/);
+    expect(html).toContain("2 bienes en este punto");
   });
 });
 

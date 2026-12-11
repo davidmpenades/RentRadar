@@ -1,27 +1,19 @@
 import type { OwnAsset } from "../api/ownAssets";
 import { es } from "../i18n/es";
 import { formatPrice } from "../i18n/format";
-import { categoryImage } from "../panel/categoryImage";
+import { CategoryImage } from "../ui/CategoryImage";
 
 // El texto del anuncio es de la cuenta pero se pinta siempre como texto de React, nunca como HTML
 export function OwnAssetCard({ asset }: { asset: OwnAsset }) {
   const price = formatPrice(asset.price, asset.price_unit);
   return (
     <li className="flex gap-3 border-b border-ink/10 py-3 last:border-b-0">
-      <img
-        src={categoryImage(asset.category_slug)}
-        alt=""
+      <CategoryImage
+        slug={asset.category_slug}
         width={72}
         height={72}
         loading="lazy"
         decoding="async"
-        // Chrome pinta el icono de imagen rota aunque alt sea "" si la imagen tiene width y height: se oculta sin perder el hueco
-        onError={(event) => {
-          event.currentTarget.style.visibility = "hidden";
-        }}
-        onLoad={(event) => {
-          event.currentTarget.style.visibility = "visible";
-        }}
         className="size-18 shrink-0 rounded-2xl object-cover"
       />
       <div className="grid min-w-0 content-center justify-items-start gap-0.5">

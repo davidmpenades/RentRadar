@@ -1,16 +1,28 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createNavigator, isPlainLeftClick } from "./navigation";
+import { closeDetailAction, createNavigator, FROM_MAP_STATE, isPlainLeftClick } from "./navigation";
 
-function fakeBrowser(initialPath: string) {
+function fakeBrowser(initialPath: string, initialState: unknown = null) {
   let path = initialPath;
+  let state = initialState;
   let popStateListener: (() => void) | null = null;
   const history = {
-    pushState: vi.fn((_data: unknown, _unused: string, url: string) => {
+    get state() {
+      return state;
+    },
+    pushState: vi.fn((data: unknown, _unused: string, url: string) => {
+      state = data;
       path = url;
     }),
-    replaceState: vi.fn((_data: unknown, _unused: string, url: string) => {
+    replaceState: vi.fn((data: unknown, _unused: string, url: string) => {
+      state = data;
       path = url;
+    }),
+    // Atrás: el navegador vuelve a la entrada anterior y emite popstate
+    back: vi.fn(() => {
+      path = "/map";
+      state = null;
+      popStateListener?.();
     }),
   };
   const navigator = createNavigator({
@@ -129,5 +141,87 @@ describe("isPlainLeftClick", () => {
     ["un evento ya cancelado", { defaultPrevented: true }],
   ])("con %s no lo es: el enlace sigue abriéndose como el navegador decida", (_label, change) => {
     expect(isPlainLeftClick({ ...plain, ...change })).toBe(false);
+  });
+});
+
+describe("el estado de la entrada del historial", () => {
+  it("navigate con estado lo guarda en la entrada nueva", () => {
+    const { history, navigator } = fakeBrowser("/map");
+
+    navigator.navigate("/map/assets/x", FROM_MAP_STATE);
+
+    expect(history.pushState).toHaveBeenCalledExactlyOnceWith(FROM_MAP_STATE, "", "/map/assets/x");
+    expect(navigator.getState()).toEqual({ fromMap: true });
+  });
+
+  it("navigate sin estado guarda null, como hasta ahora", () => {
+    const { history, navigator } = fakeBrowser("/map", { fromMap: true });
+
+    navigator.navigate("/profile");
+
+    expect(history.pushState).toHaveBeenCalledExactlyOnceWith(null, "", "/profile");
+    expect(navigator.getState()).toBeNull();
+  });
+
+  it("navigate a la dirección actual no cambia el estado", () => {
+    const { history, navigator } = fakeBrowser("/map/assets/x", FROM_MAP_STATE);
+
+    navigator.navigate("/map/assets/x");
+
+    expect(history.pushState).not.toHaveBeenCalled();
+    expect(navigator.getState()).toEqual({ fromMap: true });
+  });
+
+  it("replace deja el estado en null", () => {
+    const { history, navigator } = fakeBrowser("/map/assets/x", FROM_MAP_STATE);
+
+    navigator.replace("/map");
+
+    expect(history.replaceState).toHaveBeenCalledExactlyOnceWith(null, "", "/map");
+    expect(navigator.getState()).toBeNull();
+  });
+
+  it("getState lee el estado de la entrada actual, también al cargar la página", () => {
+    const { navigator } = fakeBrowser("/map/assets/x", { fromMap: true });
+    expect(navigator.getState()).toEqual({ fromMap: true });
+  });
+});
+
+describe("back", () => {
+  it("vuelve atrás en el historial y avisa a quien escucha por popstate", () => {
+    const { history, navigator } = fakeBrowser("/map/assets/x", FROM_MAP_STATE);
+    const listener = vi.fn();
+    navigator.subscribe(listener);
+
+    navigator.back();
+
+    expect(history.back).toHaveBeenCalledTimes(1);
+    expect(navigator.getPath()).toBe("/map");
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(history.pushState).not.toHaveBeenCalled();
+    expect(history.replaceState).not.toHaveBeenCalled();
+  });
+});
+
+describe("closeDetailAction", () => {
+  it("vuelve atrás solo con el estado de haber llegado desde el mapa", () => {
+    expect(closeDetailAction({ fromMap: true })).toBe("back");
+    expect(closeDetailAction(FROM_MAP_STATE)).toBe("back");
+  });
+
+  it.each([
+    null,
+    undefined,
+    {},
+    { fromMap: false },
+    { fromMap: "true" },
+    { fromMap: 1 },
+    { other: true },
+    true,
+    "fromMap",
+    ["fromMap"],
+    0,
+  ])("va al mapa con el estado %j", (state) => {
+    expect(closeDetailAction(state)).toBe("toMap");
   });
 });

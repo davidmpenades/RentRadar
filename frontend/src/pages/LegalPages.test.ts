@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import credits from "../assets/landing/credits.json";
+import demoCredits from "../legal/demoPhotoCredits.json";
 import { es } from "../i18n/es";
 import { LegalSections } from "../legal/LegalSections";
 import { PhotoCredits } from "../legal/PhotoCredits";
@@ -12,8 +13,8 @@ import { PrivacyPage } from "./PrivacyPage";
 
 const legal = () => renderToStaticMarkup(createElement(LegalPage));
 const privacy = () => renderToStaticMarkup(createElement(PrivacyPage));
-const credited = (list: Parameters<typeof PhotoCredits>[0]["credits"]) =>
-  renderToStaticMarkup(createElement(PhotoCredits, { credits: list }));
+const credited = (list: Parameters<typeof PhotoCredits>[0]["groups"][number]["credits"]) =>
+  renderToStaticMarkup(createElement(PhotoCredits, { groups: [{ intro: es.legal.credits.intro, credits: list }] }));
 const attributesOf = (tag: string) =>
   Object.fromEntries([...tag.matchAll(/\s([\w-]+)="([^"]*)"/g)].map((match): [string, string] => [match[1]!, match[2]!]));
 const headings = (html: string, level: number) =>
@@ -75,7 +76,7 @@ describe("créditos de las fotos", () => {
   it("cada entrada de credits.json sale una vez, con el autor como enlace a su página", () => {
     const html = legal();
     const links = anchors(html);
-    expect(links).toHaveLength(credits.length);
+    expect(links).toHaveLength(credits.length + demoCredits.length);
     for (const entry of credits) {
       const matching = links.filter((link) => attributesOf(link).href === entry.page);
       expect(matching, entry.file).toHaveLength(1);
@@ -111,6 +112,46 @@ describe("créditos de las fotos", () => {
     expect(html).not.toContain("<i>");
     expect(html).toContain("&lt;b&gt;Mala&lt;/b&gt; &amp; &lt;img src=x&gt;");
     expect(html).toContain("(&lt;i&gt;L&lt;/i&gt;)");
+  });
+});
+
+describe("créditos de las fotos de demostración", () => {
+  const section = () => sectionOf(legal(), es.legal.credits.title);
+
+  it("llevan su propia presentación, después de la de la portada y de sus enlaces", () => {
+    expect(es.legal.credits.demoIntro).toBe(
+      "Las fotos de los bienes de demostración son de estos autores. Se citan por cortesía.",
+    );
+    const html = section();
+    const landingIntro = html.indexOf(es.legal.credits.intro);
+    const demoIntro = html.indexOf(es.legal.credits.demoIntro);
+    expect(landingIntro).toBeGreaterThan(-1);
+    expect(demoIntro).toBeGreaterThan(landingIntro);
+    for (const entry of credits) expect(html.indexOf(entry.page)).toBeLessThan(demoIntro);
+    for (const entry of demoCredits) expect(html.indexOf(entry.page)).toBeGreaterThan(demoIntro);
+  });
+
+  it("cada foto sale una vez, con su autor como enlace y su licencia, a 44 px y con noreferrer", () => {
+    const html = legal();
+    for (const entry of demoCredits) {
+      const matching = anchors(html).filter((link) => attributesOf(link).href === entry.page);
+      expect(matching, entry.file).toHaveLength(1);
+      const link = matching[0] ?? "";
+      expect(textOf(link)).toBe(entry.author);
+      expect(attributesOf(link).rel).toContain("noreferrer");
+      expect(classesOf(link)).toContain("min-h-11");
+      expect(html).toContain(`${entry.author}</a> (${entry.license})`);
+    }
+  });
+
+  it("son catorce enlaces en total y sigue habiendo tres h2 y el de los créditos va el último", () => {
+    expect(anchors(legal())).toHaveLength(14);
+    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.terms, es.legal.credits.title]);
+  });
+
+  it("cada grupo es una lista con su propia presentación y no hay más secciones", () => {
+    expect(section().match(/<ul\b/g)).toHaveLength(2);
+    expect(section().match(/<h2\b/g)).toHaveLength(1);
   });
 });
 

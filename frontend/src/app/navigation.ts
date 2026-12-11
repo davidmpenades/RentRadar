@@ -1,4 +1,6 @@
 type HistoryLike = {
+  readonly state: unknown;
+  back(): void;
   pushState(data: unknown, unused: string, url: string): void;
   replaceState(data: unknown, unused: string, url: string): void;
 };
@@ -9,10 +11,20 @@ type NavigatorOptions = {
   addPopStateListener: (listener: () => void) => void;
 };
 
+// Estado de la entrada de la ficha abierta desde el mapa: cerrar puede volver atrás
+export const FROM_MAP_STATE = { fromMap: true } as const;
+
+export function closeDetailAction(state: unknown): "back" | "toMap" {
+  const fromMap = typeof state === "object" && state !== null && "fromMap" in state && state.fromMap === true;
+  return fromMap ? "back" : "toMap";
+}
+
 export type AppNavigator = {
   getPath(): string;
-  navigate(path: string): void;
+  navigate(path: string, state?: unknown): void;
   replace(path: string): void;
+  back(): void;
+  getState(): unknown;
   subscribe(listener: () => void): () => void;
 };
 
@@ -35,10 +47,17 @@ export function createNavigator({ history, getPathname, addPopStateListener }: N
 
   return {
     getPath: getPathname,
-    navigate(path) {
+    navigate(path, state = null) {
       if (path === getPathname()) return;
-      history.pushState(null, "", path);
+      history.pushState(state, "", path);
       notify();
+    },
+    // popstate avisa a quien escucha; aquí no hay que notificar
+    back() {
+      history.back();
+    },
+    getState() {
+      return history.state;
     },
     replace(path) {
       history.replaceState(null, "", path);

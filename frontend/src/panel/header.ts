@@ -8,6 +8,10 @@ export function headerText(count: number, incomplete: boolean, filtered: boolean
   return es.panel[key].replace("{count}", String(count));
 }
 
+export function selectionText(count: number): string {
+  return es.panel[count === 1 ? "selectionOne" : "selectionMany"].replace("{count}", String(count));
+}
+
 // Lo que la región de estado anuncia; con el estilo fallido anuncia el mapa y no el panel
 export function statusText(view: ViewState): string {
   switch (view.kind) {
@@ -15,6 +19,8 @@ export function statusText(view: ViewState): string {
       return es.panel.searching;
     case "results":
       return headerText(view.cards.length, view.incomplete, view.filtered);
+    case "selection":
+      return selectionText(view.cards.length);
     case "empty":
       return view.filtered ? es.panel.emptyFiltered : es.panel.empty;
     case "zoomIn":

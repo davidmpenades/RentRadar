@@ -22,6 +22,7 @@ function asset(overrides: Json = {}): Json {
     privacy_radius: 1000,
     latitude: 39.469912,
     longitude: -0.376288,
+    photo_id: null,
     ...overrides,
   };
 }
@@ -94,6 +95,15 @@ describe("validateResponse: respuestas válidas", () => {
   });
 });
 
+describe("validateResponse: la primera foto del bien", () => {
+  it("acepta el identificador de una foto o nulo", () => {
+    const photo = crypto.randomUUID();
+
+    expect(validateResponse(list([asset({ photo_id: photo })])).results[0]?.photo_id).toBe(photo);
+    expect(validateResponse(list([asset({ photo_id: null })])).results[0]?.photo_id).toBeNull();
+  });
+});
+
 describe("validateResponse: respuestas inválidas", () => {
   const invalid: [string, unknown][] = [
     ["null", null],
@@ -107,6 +117,10 @@ describe("validateResponse: respuestas inválidas", () => {
     ["campo de más en la raíz", list([], { total: 0 })],
     ["campo de más en un bien", list([asset({ owner: 1 })])],
     ["bien sin un campo", list([withoutKey(asset(), "price")])],
+    ["bien sin photo_id", list([withoutKey(asset(), "photo_id")])],
+    ["photo_id que no es un UUID", list([asset({ photo_id: "no-es-un-uuid" })])],
+    ["photo_id vacío", list([asset({ photo_id: "" })])],
+    ["photo_id numérico", list([asset({ photo_id: 7 })])],
     ["bien que no es objeto", list(["x"])],
     ["radio 1500", list([asset({ privacy_radius: 1500 })])],
     ["radio como cadena", list([asset({ privacy_radius: "1000" })])],

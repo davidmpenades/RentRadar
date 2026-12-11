@@ -17,6 +17,7 @@ const base = {
   price_unit: "day",
   privacy_radius: 500,
   longitude: -0.375,
+  photo_id: null,
 } as const;
 const INSIDE = { ...base, public_id: "3f0c1f2e-5b7a-4c1d-9e8f-0a1b2c3d4e01", title: "Dentro", latitude: 39.45 };
 // 1,5 km al norte del borde visible, con un círculo de 500 m: cabe en el cuadro pedido y no toca la zona visible
@@ -47,7 +48,7 @@ describe("la zona de las tarjetas y la de los círculos", () => {
     });
     if (!outcome) throw new Error("no se ha reportado nada");
 
-    const view = viewState({ styleFailed: false, request: outcome, atInitialView: true, filtersActive: false });
+    const view = viewState({ styleFailed: false, request: outcome, atInitialView: true, filtersActive: false, selection: null });
     expect(view.kind).toBe("results");
     expect(view.kind === "results" ? view.cards.map((card) => card.title) : []).toEqual(["Dentro"]);
 

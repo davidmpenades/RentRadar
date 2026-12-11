@@ -29,6 +29,7 @@ from apps.assets.views import (
 )
 from apps.core.api import ERROR_CODES
 from apps.core.tests.helpers import MALFORMED_SESSION_VALUES, raw_cookie_header
+from apps.photos.models import Photo
 from apps.users.models import User
 
 pytestmark = pytest.mark.django_db
@@ -53,6 +54,7 @@ ASSET_KEYS = {
     "privacy_radius",
     "latitude",
     "longitude",
+    "photo_id",
 }
 ROOT_KEYS = {"results", "incomplete"}
 PLANNED_CODES = {
@@ -243,6 +245,32 @@ def test_the_root_and_every_asset_have_exactly_the_planned_keys(client, visible_
     assert len(body["results"]) == 2
     for item in body["results"]:
         assert set(item) == ASSET_KEYS
+
+
+def test_the_body_names_the_first_photo_of_each_asset_or_null(client, visible_asset):
+    with_photos = visible_asset(title="Con fotos")
+    visible_asset(title="Sin fotos")
+    first = Photo.objects.create(
+        asset_id=with_photos.pk,
+        storage_key="a" * 32,
+        width=1600,
+        height=1200,
+        created_at=NOW,
+    )
+    Photo.objects.create(
+        asset_id=with_photos.pk,
+        storage_key="b" * 32,
+        width=1600,
+        height=1200,
+        created_at=NOW + timedelta(seconds=1),
+    )
+
+    results = fetch(client).json()["results"]
+
+    assert {item["title"]: item["photo_id"] for item in results} == {
+        "Con fotos": str(first.public_id),
+        "Sin fotos": None,
+    }
 
 
 def test_the_body_never_contains_the_exact_location(client, visible_asset):
@@ -1096,4 +1124,7 @@ def test_the_description_only_requires_what_the_server_always_sends(tmp_path):
     assert set(schemas["ApiError"]["properties"]) == {"code", "params", "retry_after"}
     assert set(schemas["ApiError"]["required"]) == {"code"}
     assert set(schemas["PublicAsset"]["required"]) == ASSET_KEYS
+    photo_id = schemas["PublicAsset"]["properties"]["photo_id"]
+    assert photo_id["format"] == "uuid"
+    assert photo_id["nullable"] is True
     assert set(schemas["PublicAssetList"]["required"]) == ROOT_KEYS

@@ -8,6 +8,7 @@ from typing import Literal
 
 from apps.photos.errors import PhotoInputError
 
+MAX_PHOTOS_PER_ASSET = 10
 UPLOADS_PER_WINDOW = 30
 UPLOAD_WINDOW = timedelta(hours=1)
 
@@ -118,6 +119,20 @@ def _crop_shape(crop: CropBox) -> CropShape | None:
     if abs(3 * crop.height - 4 * crop.width) <= 3:
         return "vertical"
     return None
+
+
+def whole_image_crop(oriented_size: tuple[int, int]) -> CropBox:
+    # El mayor 4:3 (u 3:4 en una vertical) centrado: la foto entera salvo los bordes
+    width, height = oriented_size
+    if width >= height:
+        crop_height = min(height, width * 3 // 4)
+        crop_width = crop_height * 4 // 3
+    else:
+        crop_width = min(width, height * 3 // 4)
+        crop_height = crop_width * 4 // 3
+    return CropBox(
+        (width - crop_width) // 2, (height - crop_height) // 2, crop_width, crop_height
+    )
 
 
 def canvas_size(crop: CropBox, shape: CropShape) -> tuple[int, int]:
@@ -255,6 +270,14 @@ def parse_preview_size(values: Sequence[str]) -> int:
     if len(values) > 1 or values[0] not in allowed:
         raise PhotoInputError("size", "size_invalid")
     return int(values[0])
+
+
+# Las dos versiones que se guardan y que la ruta pública puede pedir
+PHOTO_SIZES = ("large", "thumb")
+
+
+def parse_photo_size(value: str) -> str | None:
+    return value if value in PHOTO_SIZES else None
 
 
 def check_declared_size(size: tuple[int, int]) -> None:
