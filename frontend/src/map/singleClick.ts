@@ -1,5 +1,5 @@
 // Un doble clic para acercar emite dos clics antes del dblclick: el primero espera a ver si llega el segundo
-export const SINGLE_CLICK_DELAY_MS = 250;
+export const SINGLE_CLICK_DELAY_MS = 350;
 
 type SingleClickOptions<Handle, Point> = {
   delayMs: number;
