@@ -1,11 +1,9 @@
-from django.db.models import OuterRef, Q, Subquery
+from django.db.models import OuterRef, Subquery
 
-from apps.assets.models import AssetStatus
+from apps.assets.visibility import visible_asset_condition
 from apps.photos.models import Photo
 
-# La única definición de qué fotos ve el público: las de un bien activo de un
-# propietario activo
-_VISIBLE = Q(asset__status=AssetStatus.ACTIVE, asset__owner__is_active=True)
+_VISIBLE = visible_asset_condition("asset__")
 
 
 def first_photo_public_id() -> Subquery:

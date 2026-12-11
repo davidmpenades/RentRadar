@@ -6,7 +6,8 @@ from django.db.models import FloatField, Func, Q
 from django.db.models.functions import Cast
 
 from apps.assets.filters import NO_FILTERS, Filters
-from apps.assets.models import Asset, AssetStatus
+from apps.assets.models import Asset
+from apps.assets.visibility import visible_asset_condition
 from apps.assets.zone import Zone
 from apps.photos.selectors import first_photo_public_id
 
@@ -55,9 +56,7 @@ DETAIL_FIELDS = (
 def visible_asset_detail(*, public_id) -> dict | None:
     # Pausado, de propietario desactivado e inexistente son lo mismo: None
     return (
-        Asset.objects.filter(
-            public_id=public_id, status=AssetStatus.ACTIVE, owner__is_active=True
-        )
+        Asset.objects.filter(visible_asset_condition(), public_id=public_id)
         .values(*DETAIL_FIELDS)
         .first()
     )
@@ -81,7 +80,7 @@ def visible_assets_in_zone(
     # Mismo cast a geometry que el CHECK del modelo, para comparar en grados
     geometry = Cast("public_location", GeometryField())
     queryset = (
-        Asset.objects.filter(status="active", owner__is_active=True)
+        Asset.objects.filter(visible_asset_condition())
         .annotate(
             longitude=Func(geometry, function="ST_X", output_field=FloatField()),
             latitude=Func(geometry, function="ST_Y", output_field=FloatField()),
@@ -120,9 +119,7 @@ def asset_access(*, public_id, user_id) -> AssetAccess:
     # Un bien inexistente y uno ajeno y pausado no dejan ningún rastro distinto
     row = (
         Asset.objects.filter(public_id=public_id)
-        .filter(
-            Q(owner_id=user_id) | Q(status=AssetStatus.ACTIVE, owner__is_active=True)
-        )
+        .filter(Q(owner_id=user_id) | visible_asset_condition())
         .values_list("pk", "owner_id")
         .first()
     )
