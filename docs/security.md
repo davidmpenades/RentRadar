@@ -15,7 +15,7 @@ Hecho en la 019 (evidencia en `specs/019-supply-chain/validation.md`):
 - Imágenes del backend, de la base de datos, de la regeneración de locks y del analizador de secretos fijadas por digest del índice; acciones de la integración continua por SHA de commit; permisos de solo lectura por trabajo. El trabajo `pin-check` lo comprueba en cada ejecución.
 - `pip-audit` (producción bloquea, con excepciones fechadas) y `npm audit` (producción bloquea) en trabajos propios que no esperan a los tests; las dependencias de desarrollo informan.
 - Dependabot semanal con cinco ecosistemas, un grupo por ecosistema y una espera de 7 días.
-- Analizador de secretos por digest, sin red y de solo lectura: en el gancho de commit y en la integración continua sobre el rango del cambio. Tres huellas ignoradas, por hallazgo concreto.
+- Analizador de secretos por digest, sin red y de solo lectura: en el gancho de commit y en la integración continua sobre el rango del cambio. Cinco huellas ignoradas, por hallazgo concreto.
 - Pasada única del historial y dependencias de desarrollo de Python solo desde ruedas.
 
 Falta:
