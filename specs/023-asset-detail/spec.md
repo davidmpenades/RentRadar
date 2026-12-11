@@ -1,5 +1,5 @@
 # Spec 023 — Ficha de un bien
-Estado: en curso
+Estado: implementada
 Depende de: spec 005 (el bien, su estado y la privacidad de la ubicación), spec 006 (mapa y lista públicos), spec 010 (fotos de los bienes), spec 016 (sistema visual), spec 017 (imágenes de categoría), spec 027 (páginas legales y créditos de las fotos).
 Relacionada con: spec 007 (interacción entre mapa y lista), spec 021 (editor de recorte y subida de fotos), spec 028 (perfil con sus bienes), spec 011 (despliegue).
 

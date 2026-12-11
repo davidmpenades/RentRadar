@@ -1,7 +1,7 @@
 # Validación — 023-asset-detail
 Rama: `feature/023-asset-detail` (último commit al empezar la validación, `7afc41a`) · Entorno: backend y base de datos en Docker Compose (arriba, sin tocarlos), frontend en el host (Vite de desarrollo, puerto 5173) y Chrome DevTools MCP con `emulate` de viewport.
 
-Fecha: 2026-12-10 · T1 a T11 hechas. Esta validación cierra la spec: cada RF contra su criterio y su «Prueba», a 375 × 667, 667 × 375 y 1280 × 800, con la consola abierta.
+Fecha: 2026-12-10 (vuelta 3 de correcciones: 2026-12-11) · T1 a T11 hechas. Esta validación cierra la spec: cada RF contra su criterio y su «Prueba», a 375 × 667, 667 × 375 y 1280 × 800, con la consola abierta.
 
 Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo probar como dice el RF, descrita en «Límites registrados») y **sin probar**.
 
@@ -11,7 +11,7 @@ Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo proba
 | Vite de desarrollo | Puerto 5173, ya levantado. |
 | Stack de Docker Compose | `backend` y `db` arriba. No se ejecutó `up`, `build` ni `restart`. `exec` solo para pytest (la suite y las mutaciones) y para el comando de fotos de demostración; el contrato y ruff, con `run --rm --no-deps`. |
 | Base de datos de desarrollo | Ninguna orden la consultó. Escribió en ella una sola vez el comando de fotos de demostración, con orden expresa del responsable, para dar fotos a la piscina y a la barbacoa. No hay migración nueva. |
-| Pruebas automáticas | Backend: `pytest` 4 858 pasadas y 58 omitidas (antes de la spec eran 4 655 y 58), ejecutado entero antes de escribir esta validación; `ruff check` y `ruff format --check` limpios. Frontend: `vitest` 2 427 pruebas (antes, 2 113); `eslint .` limpio; `npm run build`, `npm run api:gen` y `npm run api:check` correctos. Regenerar `backend/openapi.json` con `spectacular --validate --fail-on-warn` no cambia nada: no hay desfase con el contrato versionado ni con `schema.gen.ts`. |
+| Pruebas automáticas | Backend: `pytest` 4 861 pasadas y 58 omitidas (antes de la spec eran 4 655 y 58; al empezar la vuelta 3, 4 858), ejecutado entero antes de escribir esta validación; `ruff check` y `ruff format --check` limpios. Frontend: `vitest` 2 426 pruebas (antes, 2 113; al empezar la vuelta 3, 2 427); `eslint .` limpio; `npm run build`, `npm run api:gen` y `npm run api:check` correctos. Regenerar `backend/openapi.json` con `spectacular --validate --fail-on-warn` no cambia nada tras la vuelta 3, que solo añadió el 503 de la foto pública: no hay desfase con el contrato versionado ni con `schema.gen.ts`. |
 | `git diff dev...HEAD` | Toca `backend/apps/assets`, `backend/apps/photos`, `backend/apps/core` (solo `throttling.py` y su test), `backend/openapi.json`, `frontend/src`, `docs/architecture.md`, `specs/005-assets-and-location-privacy/spec.md` (el pausado, D-4) y `specs/023-asset-detail/`. No toca `specs/006-*`, `apps/users` ni `config`. |
 | Dependencias y variables | Ninguna dependencia nueva ni variable de entorno nueva. |
 
@@ -23,7 +23,7 @@ Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo proba
 - **Medidas:** `getBoundingClientRect` y `scrollWidth > clientWidth` del documento y de la ficha.
 - **Fotos:** tamaños decodificados con `createImageBitmap`; bloques del contenedor WebP leídos a mano.
 - **Contexto aislado** (`sin-sesion-023`) para todo lo que debe verse sin sesión; el perfil normal solo para la sesión y las cookies.
-- **Capturas:** guardadas fuera del repositorio, en la carpeta de capturas de la 023 del responsable: `t6-*` (ficha), `t7-*` (carrusel), `t8-*` (selección), `t9-*` (créditos), `t10-*` (esta validación), `t11-*` (miniatura de la tarjeta) y `023-*` (mapa y lista de partida).
+- **Capturas:** guardadas fuera del repositorio, en la carpeta de capturas de la 023 del responsable: `t6-*` (ficha), `t7-*` (carrusel), `t8-*` (selección), `t9-*` (créditos), `t10-*` (esta validación), `t11-*` (miniatura de la tarjeta), `v3-7-*` (la vuelta 3) y `023-*` (mapa y lista de partida).
 
 ## Resumen por RF
 | RF | Veredicto | Verificación |
@@ -60,7 +60,7 @@ Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo proba
 - En los extremos, «anterior» y «siguiente» quedan con `aria-disabled="true"` y siguen en el orden de tabulación.
 - Las fotos nuevas piden la miniatura de 400 px a 375 px de ancho con densidad 1; las que Chrome ya tiene cargadas en grande se reutilizan.
 - Una sola foto (respuesta sustituida): sin botones ni indicador, una diapositiva. Sin fotos: la caja de la categoría, sin carrusel, con la respuesta sustituida y con un bien real sin fotos (el kayak). Una foto rota entre dos buenas (identificador que no existe): en su lugar sale la imagen de la categoría con el texto para lectores «Foto 2 de 3 no disponible» y las otras dos siguen. Todas, sin icono de imagen rota y sin hueco.
-- **Movimiento reducido:** no se pudo observar. El navegador de pruebas ya pide reducir el movimiento a nivel de sistema y ni `scrollTo` suave anima. La decisión (instantáneo con movimiento reducido, suave si no) está en `scrollBehaviorFor`, con test (límite 1).
+- **Movimiento reducido:** en el navegador de pruebas no se puede observar: con `prefers-reduced-motion: no-preference` emulado, `scrollTo` suave salta a la posición final en menos de 40 ms. Dos clics en «Foto siguiente» con 0, 60, 150 y 300 ms entre ellos dan «Foto 3 de 4» con la foto 3 visible (es el caso instantáneo). El responsable lo probó en su navegador con la animación activa (piscina, foto 1, dos clics rápidos): la foto se desliza rápido y lo da por bueno; no anotó la foto ni el texto que vio. La decisión (instantáneo con movimiento reducido, suave si no) está en `scrollBehaviorFor`, con test. Pendiente de una prueba con gesto táctil en un móvil real (límite 1).
 - **Deslizar con el dedo:** comprobado con `scrollTo` sobre el desplazamiento, no con un gesto táctil real (límite 1).
 
 ## Estados de la carga (RF-9, RF-13)
@@ -82,7 +82,7 @@ Se lista aparte porque cambia el contrato de la lista, aunque vaya dentro de RF-
 - **Pulsación real** (1280 × 800, centro del mapa): «6 bienes en este punto», con «Ver todos» de 44 px.
 - **Resto de pulsaciones:** eventos de ratón sobre el lienzo, que omiten lo que tapa el panel (límite 3). Cubren el círculo único (abre la ficha), el punto en varios círculos (selección en el panel) y el punto fuera de todo círculo (no cambia nada). Capturas `t8-375x667-seleccion`, `t8-1280x800-seleccion` y `t8-667x375-seleccion`.
 - **Filtros:** son de elección única; cambiar de categoría deshace una selección sin bienes de la nueva (`pruneSelection`, con pruebas).
-- **Doble clic real** (1280 × 800, sobre un círculo único): al principio abría la ficha con el primer clic y no acercaba. Se corrigió en un commit aparte: el clic sencillo espera 250 ms y un segundo clic lo anula. Ahora el lienzo recibe dos `click` y un `dblclick`, el mapa acerca y no se abre la ficha; un clic sencillo real abre la ficha 250,6 ms después. Coste: un retraso fijo de 250 ms al abrir una ficha o fijar una selección desde el mapa; un doble clic más lento que 250 ms abre la ficha y no acerca; un triple clic acerca y abre la ficha 250 ms después del tercer clic.
+- **Doble clic real** (1280 × 800, sobre un círculo único): al principio abría la ficha con el primer clic y no acercaba. Se corrigió en un commit aparte: el clic sencillo espera 250 ms y un segundo clic lo anula. Ahora el lienzo recibe dos `click` y un `dblclick`, el mapa acerca y no se abre la ficha; un clic sencillo real abre la ficha 250,6 ms después. En la vuelta 3, el responsable vio que un doble clic normal sobre un círculo suelto seguía abriendo la ficha, y la espera pasó a 350 ms (mutación 18b). Con 350 ms no se volvió a medir con clic real. Coste: un retraso fijo de 350 ms al abrir una ficha o fijar una selección desde el mapa; un doble clic más lento que 350 ms abre la ficha y no acerca; un triple clic acerca y abre la ficha 350 ms después del tercer clic.
 - **Caso de las tres bicicletas** (la ficha de 28 € que se vio en lugar de la de 8 €): no es un fallo. La urbana (8 €) y la plegable (6,50 €) comparten centro y radio (1 000 m) y se dibujan como un solo círculo; la de montaña (28 €) tiene 500 m y su centro está a 1 276 m, así que solo el 14 % de su círculo cae dentro del de la urbana. Con el filtro «Bicicleta eléctrica», el 86 % restante del círculo de la montaña abre su ficha. Clics reales: centro de la urbana, panel con 2; zona común, panel con 3; centro de la montaña, su ficha, que es la de su tarjeta. El cálculo coincide con lo dibujado: comparado con los píxeles reales del lienzo (32 000 puntos a zoom 11, 12, 14 y 15), las diferencias están a menos de 1,5 px del borde.
 
 ## Servidor: petición real de una foto (RF-7)
@@ -126,20 +126,32 @@ Cada una se aplicó sobre un fichero ya commiteado, con `sha256` antes, tras mut
 | 16 | Escribir antes de procesarlo todo | 8 |
 | 17 y 17b | Subconsulta de la lista sin `_VISIBLE` / con el orden invertido | 2 y 3 |
 | 18 | `singleClick`: el segundo clic no corta y el primero se atiende | 2 |
+| 18b | La misma, con la espera de 350 ms (vuelta 3) | 2 |
 | 19 | Un fichero acreditado que no está en `DEMO_PHOTOS` | 1 |
+| 20 | `visible_asset_condition` sin el propietario activo | 19: lista 11 (`test_public_list_api.py` 7 y `test_selectors.py` 4), ficha 4 (`test_detail_selector.py` 1 y `test_public_detail_api.py` 3) y fotos 4 (`test_public_selectors.py` 3 y `test_public_photo_api.py` 1) |
+| 21 | `THUMB_WIDTH` de 400 a 500 en el cliente | 3: el nuevo test que lee `THUMB_SIZE` del backend y los dos de `photoSources` que fijan «400w» |
+| 22 | El registro del 503 de la foto lleva la excepción entera y no solo su clase | 3 (una por clase de error) |
+
+## Vuelta 3 de correcciones (2026-12-11)
+- **Doble clic:** un doble clic normal sobre un círculo suelto abría la ficha; la espera del clic sencillo pasa de 250 a 350 ms (mutación 18b).
+- **Tests de solo clases:** se quitaron 2 de `AssetDetailView.test.ts` (cabecera fija y columnas); en `PhotoCarousel.test.ts` ninguno era solo de clases, porque todos comprueban también roles, `aria-*` o `tabindex`.
+- **Ancho de la miniatura:** `THUMB_WIDTH` se exporta y un test lo compara con `THUMB_SIZE` leído de `rules.py` (mutación 21).
+- **Foto que existe pero no se puede leer:** `FileNotFoundError` sigue dando 404; cualquier otro `OSError` da 503 `service_busy`, `no-store`, sin cookies, y el registro lleva solo la clase de la excepción (mutación 22). Probado con una excepción simulada (`PermissionError`, `IsADirectoryError` y `OSError`), no en el navegador. Solo cambia el contrato en ese 503 de la foto pública (`openapi.json` regenerado con el comando del proyecto y `schema.gen.ts`).
+- **Visibilidad en un solo sitio:** `visible_asset_condition` (módulo `assets/visibility.py`, que solo importa de `assets.models` y Django) la usan la lista, la ficha, el acceso del propietario y las fotos con el prefijo `asset__` (mutación 20).
+- **Imágenes:** `CategoryImage` pasa a `ui/` y la usan la ficha, el carrusel y la tarjeta del perfil; `hideOnError` y `showOnLoad` se comparten con la tarjeta de la lista. Navegador a 375 × 667 y 1280 × 800, sin errores de consola salvo los 404 que se provocan: tarjeta con foto (piscina y barbacoa), sin foto (22 con la imagen de su categoría), con la foto de la piscina sustituida por un UUID v4 que no existe (la petición de la imagen devuelve un 404 real, y la tarjeta enseña la imagen de la categoría a 72 × 72), tarjeta del perfil (25, todas visibles, 72 × 72, `loading="lazy"`), ficha con la foto 1 rota (404 real de `large`, texto «Foto 1 de 4 no disponible» y la foto 2 carga) y ficha sin fotos (caja 4:3 y miniatura de 48 px). Capturas `v3-7-*`.
 
 ## Lo simulado
-- **Una sola foto, foto rota y texto largo:** respuesta de la ficha sustituida en el navegador (fotos con identificador inexistente para la foto rota). El bien sin fotos, el pausado, el inexistente, el que no es un UUID y la falta de red **no** son simulados.
-- **Pulsaciones sobre círculos del mapa:** eventos de ratón sobre el lienzo (omiten lo que tapa el panel) o `jumpTo` y pulsación real del centro. Son reales la pulsación del centro, el doble clic y el clic sencillo de la medida de los 250 ms.
+- **Una sola foto, foto rota y texto largo:** respuesta de la ficha sustituida en el navegador. En la foto rota solo se sustituyó el JSON (un UUID v4 que no existe): la petición de la imagen y su 404 son reales. El bien sin fotos, el pausado, el inexistente, el que no es un UUID y la falta de red **no** son simulados.
+- **Pulsaciones sobre círculos del mapa:** eventos de ratón sobre el lienzo (omiten lo que tapa el panel) o `jumpTo` y pulsación real del centro. Son reales la pulsación del centro, el doble clic y el clic sencillo de la medida de los 250 ms (la espera actual es de 350 ms y no se remidió).
 - **Colocar el mapa:** arrastres simulados y `jumpTo`, para poner un círculo concreto en el centro donde pulsa la herramienta.
 - **Deslizar con el dedo:** `scrollTo` sobre el desplazamiento.
-- **Movimiento reducido:** no observable en este navegador.
-- **Foto de la tarjeta que falla:** se cambió el origen de la imagen a una foto inexistente.
+- **Movimiento reducido:** no observable en el navegador de pruebas; el responsable vio deslizar la foto en el suyo.
+- **Foto de la tarjeta que falla:** en la vuelta 3 se sustituyó el JSON de la lista (`photo_id` por un UUID v4 que no existe) y el 404 de la imagen es real.
 
 ## Límites registrados
-1. **Movimiento reducido y gesto táctil (RF-4).** Ver arriba: la función está probada y el gesto se probó con `scrollTo`; no se pudo observar la animación ni usar un dedo.
+1. **Gesto táctil (RF-4).** El gesto se probó con `scrollTo`, no con un dedo; el movimiento reducido está probado como función y la animación la vio el responsable en su navegador. Revisar en un móvil real.
 2. **Botones del carrusel fuera de la vista a 667 × 375 (RF-4).** Bajo la barra quedan 319 px y el carrusel mide 280, así que «anterior» y «siguiente» quedan por debajo del borde y se alcanzan desplazando la ficha. No se cambió el diseño.
-3. **Pulsaciones sobre el mapa (RF-2).** La mayoría con eventos sobre el lienzo y no con un ratón real; el doble clic más lento que 250 ms abre la ficha; el triple clic acerca y abre la ficha.
+3. **Pulsaciones sobre el mapa (RF-2).** La mayoría con eventos sobre el lienzo y no con un ratón real; el doble clic más lento que 350 ms abre la ficha; el triple clic acerca y abre la ficha.
 4. **Foto vertical recortada (RF-4).** La foto de 2 000 × 3 000 pierde unos 334 px arriba y abajo en el recorte 3:4 que hace la subida de la 010; es lo aceptado.
 5. **Límite de peticiones y errores del servidor no provocados en el navegador (RF-10, RF-13).** Los cubren los tests; saturar el límite real habría exigido más de 60 peticiones por minuto.
 6. **Fotos de demostración (nota menor).** Las dos fotos de barbacoa pueden no ser de una barbacoa de obra (también existen); no se corrige. Las de piscina y barbacoa son de Pexels, con los autores y enlaces de `/legal`.
