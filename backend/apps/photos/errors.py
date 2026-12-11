@@ -36,3 +36,8 @@ class ServiceBusy(Exception):
 
 class InternalPhotoError(Exception):
     pass
+
+
+class PhotoStorageUnavailable(Exception):
+    # El almacén no pudo leer un fichero que sí existe: permisos, disco o ruta
+    pass

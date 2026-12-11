@@ -2,6 +2,7 @@ import uuid
 
 import pytest
 from django.contrib.sessions.models import Session
+from django.core.files.storage import FileSystemStorage
 from django.test import Client
 from PIL import Image
 
@@ -230,6 +231,29 @@ def test_a_missing_file_is_a_404_and_the_log_has_no_path(
 
     assert response.status_code == 404
     assert response.json() == {"code": "not_found"}
+    assert str(storage_root) not in caplog.text
+    assert KEY not in caplog.text
+
+
+@pytest.mark.parametrize("error", [PermissionError, IsADirectoryError, OSError])
+def test_an_unreadable_file_is_a_503_without_cookies_and_the_log_has_only_the_class(
+    client, active_asset, stored, storage_root, caplog, monkeypatch, error
+):
+    def broken_open(self, name, mode="rb"):
+        # Sin errno: con uno, OSError se convertiría solo en PermissionError
+        raise error(f"denied {storage_root / name}")
+
+    monkeypatch.setattr(FileSystemStorage, "open", broken_open)
+
+    with caplog.at_level("INFO", logger="apps.photos"):
+        response = fetch(client, active_asset.public_id, stored["photo"].public_id)
+
+    assert response.status_code == 503
+    assert response.json() == {"code": "service_busy"}
+    assert "no-store" in directives(response)
+    assert "Set-Cookie" not in response.headers
+    assert not response.cookies
+    assert error.__name__ in caplog.text
     assert str(storage_root) not in caplog.text
     assert KEY not in caplog.text
 

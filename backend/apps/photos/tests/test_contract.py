@@ -396,7 +396,7 @@ def test_the_public_photo_200_is_a_binary_webp_and_nothing_else(spec):
 def test_every_public_photo_error_status_is_documented_with_a_code(spec):
     responses = spec["paths"][PUBLIC_PHOTO_PATH]["get"]["responses"]
 
-    assert set(responses) == {"200", "400", "404", "405", "429"}
-    for status in ("400", "404", "405", "429"):
+    assert set(responses) == {"200", "400", "404", "405", "429", "503"}
+    for status in ("400", "404", "405", "429", "503"):
         schema = responses[status]["content"]["application/json"]["schema"]
         assert schema == {"$ref": "#/components/schemas/ApiError"}

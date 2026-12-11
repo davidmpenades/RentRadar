@@ -3,6 +3,8 @@ import logging
 from django.conf import settings
 from django.core.files.storage import FileSystemStorage
 
+from apps.photos.errors import PhotoStorageUnavailable
+
 logger = logging.getLogger("apps.photos")
 
 
@@ -30,3 +32,7 @@ def read_photo(storage, storage_key, size):
         # Solo el tipo: ni la ruta ni la clave llegan al registro
         logger.warning("Falta el fichero de una foto (%s)", type(error).__name__)
         return None
+    except OSError as error:
+        logger.error("No se pudo leer un fichero de foto (%s)", type(error).__name__)
+        # Sin encadenar: el mensaje del error lleva la ruta del fichero
+        raise PhotoStorageUnavailable from None

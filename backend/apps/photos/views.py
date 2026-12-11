@@ -21,6 +21,7 @@ from apps.photos.errors import (
     PhotoInputError,
     PhotoLimitReached,
     PhotoNotFound,
+    PhotoStorageUnavailable,
     ServiceBusy,
     UploadWindowExceeded,
 )
@@ -294,6 +295,7 @@ class PublicAssetPhotoView(APIView):
             404: ApiErrorSerializer,
             405: ApiErrorSerializer,
             429: ApiErrorSerializer,
+            503: ApiErrorSerializer,
         },
     )
     def get(self, request, asset_id, photo_id, size):
@@ -311,7 +313,10 @@ class PublicAssetPhotoView(APIView):
         )
         if key is None:
             raise NotFound()
-        data = read_photo(photo_storage(), key, version)
+        try:
+            data = read_photo(photo_storage(), key, version)
+        except PhotoStorageUnavailable:
+            raise ApiError("service_busy") from None
         if data is None:
             raise NotFound()
         # Bytes y no FileResponse: este pondría el nombre del fichero (la clave)
