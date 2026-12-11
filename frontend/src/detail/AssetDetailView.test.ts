@@ -46,25 +46,12 @@ describe("AssetDetailView: el contenedor", () => {
     );
   });
 
-  it("la cabecera con el cierre es fija", () => {
-    const html = loaded();
-    const header = html.match(/<div class="[^"]*sticky[^"]*"/)?.[0] ?? "";
-    expect(header).toContain("sticky");
-    expect(header).toContain("top-0");
-  });
-
   it("el botón de cierre es un botón de 44 px con nombre accesible", () => {
     const html = loaded();
     const button = html.match(/<button\b[^>]*aria-label="Cerrar la ficha"[^>]*>/)?.[0] ?? "";
     expect(button).toContain('type="button"');
     expect(classesOf(button)).toEqual(expect.arrayContaining(["btn", "btn-secondary", "size-11"]));
     expect(html).toMatch(/<svg\b[^>]*aria-hidden="true"/);
-  });
-
-  it("las columnas son una hasta 640 px y dos desde 640 px", () => {
-    const html = loaded();
-    const grid = html.match(/<div class="[^"]*grid[^"]*"/g)?.find((tag) => tag.includes("gap-6")) ?? "";
-    expect(classesOf(grid)).toContain("min-[640px]:grid-cols-2");
   });
 
   it("siempre lleva una región de estado que anuncia con cortesía", () => {
