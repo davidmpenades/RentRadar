@@ -15,6 +15,7 @@ Alcance decidido por el responsable: «mensajería». Es la primera funcionalida
 - **La cuenta solo tiene correo** (la 004 dejó fuera nombre, teléfono y avatar). Una cuenta pendiente de aprobación (027) está inactiva, no tiene sesión y no puede autenticar; una cuenta desactivada con sesión abierta deja de autenticar.
 - **El bien tiene dos estados** (activo y pausado) y la visibilidad pública exige además propietario activo. **El borrado de bienes no existe** (un bien con fotos tampoco se puede borrar): «eliminado» es un estado que hoy no se alcanza y que esta spec solo prevé.
 - **Todo el servidor responde por HTTP síncrono**: no existe ningún canal de tiempo real ni ningún servicio de apoyo (caché compartida, cola) en el entorno de desarrollo.
+- **La entrada (015) siempre lleva al mapa** y no admite destino de vuelta (lo excluyó a propósito para evitar redirecciones abiertas). RF-1 y RF-3 piden volver a la ficha o a la dirección de mensajería: esta spec cambia solo eso de la 015, con una entrega interna de un solo uso y validada; sin entrega, la 015 se comporta como hoy.
 - **La barra con sesión** tiene el logo y el botón de avatar con su menú (028). La campana de esta spec se añade a la barra.
 - **No existe aún la maqueta de la interfaz en el repositorio**: esta spec fija la estructura (RF-4, RF-5, RF-7, RF-13) y los textos y el aspecto se concretan en el plan con los estilos del repositorio.
 
