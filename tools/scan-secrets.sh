@@ -35,9 +35,24 @@ bad=$(grep -nvE '^[0-9a-f]{40}:[^:]+:[a-z0-9-]+:[0-9]+$' "$root/.gitleaksignore"
 docker info >/dev/null 2>&1 || fail "Docker no responde: arráncalo y repite (no uses --no-verify)."
 docker image inspect "$image" >/dev/null 2>&1 || fail "Falta la imagen del analizador: ejecuta docker pull $image"
 
+# Con «git commit <ruta>» o «-a» git usa un índice temporal y lo anuncia en GIT_INDEX_FILE: se analiza ese
+staged_index() {
+  [ -n "${GIT_INDEX_FILE:-}" ] || return 0
+  case $GIT_INDEX_FILE in
+    /*) index=$GIT_INDEX_FILE ;;
+    *) index=$PWD/$GIT_INDEX_FILE ;;
+  esac
+  [ -f "$index" ] || fail "No se puede leer el índice de este commit: prepara con git add y repite sin rutas."
+  index="$(cd "$(dirname "$index")" && pwd -P)/$(basename "$index")"
+  case $index in
+    "$root"/.git/*) GIT_INDEX_FILE="/repo/${index#"$root"/}" ;;
+    *) fail "El índice de este commit está fuera del repositorio: prepara con git add y repite sin rutas." ;;
+  esac
+}
+
 scan() {
   docker run --rm --pull never --network none --read-only --tmpfs /tmp --cap-drop ALL \
-    --security-opt no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/tmp \
+    --security-opt no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/tmp -e GIT_INDEX_FILE \
     -v "$root:/repo:ro" "$image" \
     git --redact --no-banner --no-color --ignore-gitleaks-allow -v \
     --gitleaks-ignore-path /repo/.gitleaksignore "$@" /repo
@@ -45,9 +60,11 @@ scan() {
 
 case $mode in
   staged)
+    staged_index
     scan --pre-commit --staged || fail "Commit rechazado: el análisis de secretos no ha pasado."
     ;;
   range)
+    unset GIT_INDEX_FILE
     base=${2:?falta la base del rango}
     head=${3:?falta la cabeza del rango}
     case $base$head in
