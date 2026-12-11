@@ -1,0 +1,2 @@
+# Regenerar desde la raíz del repo: docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/tools/pip-audit:/src" -w /src python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 sh -c "pip install -q --user pip-tools==7.6.1 && python -m piptools compile --generate-hashes --strip-extras -o requirements.txt requirements.in"
+pip-audit==2.10.1

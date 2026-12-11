@@ -1,4 +1,4 @@
-FROM python:3.13-slim-trixie AS runtime
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -37,6 +37,6 @@ FROM runtime AS dev
 USER root
 
 COPY requirements-dev.txt /tmp/requirements-dev.txt
-RUN pip install --require-hashes -r /tmp/requirements-dev.txt
+RUN pip install --require-hashes --only-binary=:all: -r /tmp/requirements-dev.txt
 
 USER 10001

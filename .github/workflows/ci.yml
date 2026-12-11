@@ -7,21 +7,23 @@ on:
     branches: [dev]
     types: [opened, synchronize, reopened]
 
-permissions:
-  contents: read
+# Cada trabajo declara su permiso; el flujo no concede ninguno
+permissions: {}
 
-# Se agrupa por ref: el push y la PR de una rama no se cancelan entre sí
+# Solo se cancelan las ejecuciones de una PR; cada push tiene su grupo, porque GitHub descarta la ejecución pendiente de un grupo y su rango quedaría sin analizar
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend-quality:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -51,18 +53,20 @@ jobs:
 
   frontend-quality:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/.nvmrc
           cache: npm
@@ -83,5 +87,102 @@ jobs:
       - name: API types drift
         run: npm run api:check
 
-      - name: Audit
-        run: npm audit --omit=dev
+  # Los trabajos de comprobación no dependen de ningún otro: un test roto no los oculta
+  pin-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check pins
+        run: sh tools/check-pins.sh .
+
+  python-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      # El auditor se instala de su propio lock, con hashes y solo ruedas
+      - name: Install auditor
+        run: |
+          python -m venv "$RUNNER_TEMP/audit-venv"
+          "$RUNNER_TEMP/audit-venv/bin/python" -m pip install --require-hashes --only-binary=:all: -r tools/pip-audit/requirements.txt
+
+      - name: Audit Python locks
+        run: |
+          PATH="$RUNNER_TEMP/audit-venv/bin:$PATH" AUDIT_TODAY="$(date -u +%F)" sh tools/audit-python.sh .
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Solo lee el lockfile y no instala nada; nivel y registro van en la orden porque un .npmrc del cambio los rebajaría
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=low --registry=https://registry.npmjs.org/
+
+      # Las de desarrollo informan y no bloquean
+      - name: Audit development dependencies
+        continue-on-error: true
+        run: npm audit --audit-level=low --registry=https://registry.npmjs.org/
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      # Historial completo: el rango del cambio necesita la base y la cabeza
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Pull analyzer
+        run: docker pull "$(sh tools/scan-secrets.sh image)"
+
+      - name: Scan the commits of the change
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_HEAD: ${{ github.sha }}
+        run: |
+          case "$EVENT_NAME" in
+            pull_request) base="$PR_BASE"; head="$PR_HEAD" ;;
+            push)
+              head="$PUSH_HEAD"
+              if [ "$REF_NAME" = dev ]; then base="$PUSH_BEFORE"; else base=origin/dev; fi ;;
+            *) echo "Evento no previsto: $EVENT_NAME"; exit 1 ;;
+          esac
+          sh tools/scan-secrets.sh range "$base" "$head"
