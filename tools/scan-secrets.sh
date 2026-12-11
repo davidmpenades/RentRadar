@@ -74,6 +74,11 @@ case $mode in
     case $head in -*) fail "Rango no válido." ;; esac
     count=$(git -C "$root" rev-list --count "$base..$head" 2>/dev/null) ||
       fail "El rango $base..$head no se puede resolver: falta historial o una referencia."
+    # Una huella del propio cambio podría tapar un secreto del mismo cambio: solo valen las de commits anteriores a la base
+    while IFS= read -r fingerprint; do
+      git -C "$root" merge-base --is-ancestor "${fingerprint%%:*}" "$base" 2>/dev/null ||
+        fail "Huella de un commit que no es anterior a la base del rango: $fingerprint"
+    done <"$root/.gitleaksignore"
     echo "Commits analizados: $count"
     [ "$count" -gt 0 ] || fail "El rango $base..$head está vacío: no hay nada que analizar."
     scan --log-opts="$base..$head" || fail "El análisis de secretos no ha pasado."
