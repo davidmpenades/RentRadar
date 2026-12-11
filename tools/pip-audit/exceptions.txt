@@ -1,0 +1,2 @@
+# Excepciones de la auditoría de producción de Python, una por línea: ID|AAAA-MM-DD|motivo
+# La fecha es el último día en que vale; pasada, o con la línea mal formada, falla el trabajo.

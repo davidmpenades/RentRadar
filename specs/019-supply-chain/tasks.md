@@ -61,7 +61,7 @@ Reglas para todas las tareas:
     - `pin-check` existe, sin `needs` ni `name:`, con `contents: read` y checkout por SHA;
     - `actionlint` sin hallazgos y recuento de trabajos igual al de `contents: read`;
     - M16 a M24 hechas, con `FROM runtime AS dev` sin marcar.
-- [ ] **T5. Auditoría de Python con excepciones fechadas.** RF-5, RF-7, RF-8 — **seguridad**
+- [x] **T5. Auditoría de Python con excepciones fechadas.** RF-5, RF-7, RF-8 — **seguridad**
   - Depende de: T4 (y de T2, por la receta fijada).
   - Commit: `ci: audit the Python locks with pip-audit`
   - Hecho cuando:
