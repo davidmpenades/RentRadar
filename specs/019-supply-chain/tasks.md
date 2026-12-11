@@ -104,7 +104,7 @@ Reglas para todas las tareas:
     - los recuentos de `grep` del plan cuadran;
     - las claves están contrastadas con la documentación de Dependabot;
     - la activación y las propuestas quedan en la lista de GitHub.
-- [ ] **T9. Guía de la cadena de suministro y plan de seguridad.** RF-15 (y la parte documental de RF-2) — **seguridad**
+- [x] **T9. Guía de la cadena de suministro y plan de seguridad.** RF-15 (y la parte documental de RF-2) — **seguridad**
   - Depende de: T1 a T8.
   - Commit: `docs: document the supply chain procedures`
   - Hecho cuando:

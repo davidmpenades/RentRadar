@@ -6,15 +6,23 @@ OWASP ASVS nivel 2, verificado, más detección y recuperación.
 
 ## Proceso
 - Cada spec lleva una sección «Amenazas», que revisa el subagente de seguridad.
-- Al cerrar una spec sensible, `/security-review` sobre todo el módulo, no solo sobre el diff.
+- Al cerrar una spec sensible se declara el alcance de la revisión de seguridad: la revisión automática solo ve el diff, así que no promete cubrir el módulo entero; lo que se quiera revisar entero se nombra.
 
 ## Cadena de suministro
-Spec siguiente a la 015 y a la /sdd-change de la 009.
-- Dependabot, `pip-audit` y `npm audit`.
-- pip con `--require-hashes`.
-- Actions de GitHub fijadas por SHA.
-- gitleaks en pre-commit y en la CI.
-- Protección de ramas y aprobación de los workflows de forks.
+Procedimientos en `docs/supply-chain.md`.
+
+Hecho en la 019 (evidencia en `specs/019-supply-chain/validation.md`):
+- Imágenes del backend, de la base de datos, de la regeneración de locks y del analizador de secretos fijadas por digest del índice; acciones de la integración continua por SHA de commit; permisos de solo lectura por trabajo. El trabajo `pin-check` lo comprueba en cada ejecución.
+- `pip-audit` (producción bloquea, con excepciones fechadas) y `npm audit` (producción bloquea) en trabajos propios que no esperan a los tests; las dependencias de desarrollo informan.
+- Dependabot semanal con cinco ecosistemas, un grupo por ecosistema y una espera de 7 días.
+- Analizador de secretos por digest, sin red y de solo lectura: en el gancho de commit y en la integración continua sobre el rango del cambio. Tres huellas ignoradas, por hallazgo concreto.
+- Pasada única del historial y dependencias de desarrollo de Python solo desde ruedas.
+
+Falta:
+- Ajustes del repositorio remoto del propietario: protección de `dev` con las comprobaciones obligatorias por nombre, aprobación de los flujos de copias ajenas y bloqueo de envíos con secretos.
+- Comprobar en GitHub lo que no se puede en local: construcción con los digests, ejecución real de los seis trabajos, Dependabot y la prueba del analizador con el flujo real en un repositorio privado desechable.
+- Riesgos aceptados: bibliotecas de sistema de las imágenes sin fijar, herramienta de bloqueo de locks sin hashes, SHA no contrastado con el repositorio oficial, avisos de seguridad que no esperan los 7 días, mensajes de commit sin analizar, dependencias de desarrollo que informan pero no fallan.
+- Complementos del arnés (MCP y extensiones del asistente de código) sin fijar ni auditar: ejecutan código con los permisos del desarrollador. Se lleva a la spec del arnés.
 
 ## Despliegue (011)
 - `check --deploy` en la CI y `DEBUG=False` fijado por un test.
@@ -102,8 +110,9 @@ Pendiente:
 
 ## Cadencia
 - En cada PR: la CI.
+- Cada semana: las propuestas de Dependabot, leídas y revisadas.
 - Cada mes: dependencias y alertas.
-- Cada trimestre: prueba de restauración, rotación de claves y OWASP ZAP.
+- Cada trimestre: prueba de restauración, rotación de claves, OWASP ZAP y la pasada del historial con el analizador de secretos.
 
 ## Riesgo conocido: IP compartida
 Con `NUM_PROXIES=0`, detrás de un proxy todas las peticiones llegan con la IP del proxy, así que los límites por IP la comparten todos los usuarios. Hoy solo lo acota no desplegar antes de la 011.
