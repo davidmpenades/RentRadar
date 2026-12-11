@@ -21,7 +21,7 @@ Hecho en la 019 (evidencia en `specs/019-supply-chain/validation.md`):
 Falta:
 - Ajustes del repositorio remoto del propietario: protección de `dev` con las comprobaciones obligatorias por nombre, aprobación de los flujos de copias ajenas y bloqueo de envíos con secretos.
 - Comprobar en GitHub lo que no se puede en local: construcción con los digests, ejecución real de los seis trabajos, Dependabot y la prueba del analizador con el flujo real en un repositorio privado desechable.
-- Riesgos aceptados: bibliotecas de sistema de las imágenes sin fijar, herramienta de bloqueo de locks sin hashes, SHA no contrastado con el repositorio oficial, avisos de seguridad que no esperan los 7 días, mensajes de commit sin analizar, dependencias de desarrollo que informan pero no fallan.
+- Riesgos aceptados: bibliotecas de sistema de las imágenes sin fijar, herramienta de bloqueo de locks sin hashes, SHA no contrastado con el repositorio oficial, avisos de seguridad que no esperan los 7 días (y Dependabot no da avisos de seguridad para `docker-compose`), mensajes de commit sin analizar, dependencias de desarrollo que informan pero no fallan.
 - Complementos del arnés (MCP y extensiones del asistente de código) sin fijar ni auditar: ejecutan código con los permisos del desarrollador. Se lleva a la spec del arnés.
 
 ## Despliegue (011)

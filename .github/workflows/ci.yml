@@ -87,7 +87,6 @@ jobs:
       - name: API types drift
         run: npm run api:check
 
-
   # Los trabajos de comprobación no dependen de ningún otro: un test roto no los oculta
   pin-check:
     runs-on: ubuntu-latest

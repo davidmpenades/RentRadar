@@ -22,34 +22,34 @@ El contenedor del backend no se reconstruyó: las suites prueban la imagen anter
 ## Pasada del historial (RF-13)
 - Orden de la guía: imagen por digest, sin red, repositorio de solo lectura, `--redact`, sin informe, `--log-opts=--all`.
 - Primera pasada, antes de añadir nada (642 commits): 5 hallazgos `generic-api-key`. Segunda, con el repositorio terminado (652 commits): 2 hallazgos sin ignorar; los otros 3 están en `.gitleaksignore`.
-- Decisión de cada hallazgo (sin valores):
+- Los cinco hallazgos son de la regla `generic-api-key`. Decisión de cada uno (sin valores):
 | Commit | Fichero:línea | Qué es | Decisión |
 |---|---|---|---|
 | `14b536e` | `backend/apps/core/tests/helpers.py:2` | Constante de prueba de una clave de sesión bien formada y sin fila en la base de datos | Falso positivo; ignorado por su huella (orden del responsable) |
 | `55a659d` | `specs/009-auth/tasks.md:118` | Cita de esa constante en la tarea | Falso positivo; ignorado por su huella |
 | `37cadc9` | `specs/009-auth/plan.md:644` | Cita de esa constante en el plan | Falso positivo; ignorado por su huella |
-| `6cfb929` | `backend/apps/photos/tests/test_cleanup_command.py:24` | Clave de almacén de prueba: el patrón `0123456789abcdef` repetido | Falso positivo; **no ignorado**: la lista del responsable solo lleva tres huellas. Sigue saliendo en la pasada completa |
-| `83e88f9` | `backend/apps/photos/tests/test_models.py:33` | Íd. | Íd. |
+| `6cfb929` | `backend/apps/photos/tests/test_cleanup_command.py:24` (huella `6cfb929147cf3e9405380273b92778781d5c470f:backend/apps/photos/tests/test_cleanup_command.py:generic-api-key:24`) | Clave de almacén de prueba: el patrón `0123456789abcdef` repetido | Falso positivo; **no ignorado**: la lista del responsable solo lleva tres huellas. Sigue saliendo en la pasada completa |
+| `83e88f9` | `backend/apps/photos/tests/test_models.py:33` (huella `83e88f9f304614c3e6e8dbc5c3e632b4dfec4c55:backend/apps/photos/tests/test_models.py:generic-api-key:33`) | Íd. | Íd. |
 - Ningún secreto real: no hubo rotación. Los dos últimos no afectan a los rangos de la integración continua (esos commits ya están en `dev`). **Decisión pendiente del responsable**: añadir esas dos huellas o aceptar que la pasada trimestral sale con 2 hallazgos conocidos.
 
 ## Resultado por RF
 | RF | Evidencia | Estado |
 |---|---|---|
-| RF-1 | `sh tools/check-pins.sh .` sale con 0 (15 referencias). Digest del índice en `backend/Dockerfile:1`, `docker-compose.yml:3`, línea 1 de los tres `.in` y `tools/gitleaks/Dockerfile`; M19 a M22. Construcción de las imágenes: en GitHub | Cumplido en local |
+| RF-1 | `sh tools/check-pins.sh .` sale con 0 (15 referencias). Digest del índice en `backend/Dockerfile:1`, `docker-compose.yml:3`, línea 1 de los tres `.in` y `tools/gitleaks/Dockerfile`; M19 a M22. Los tres digests son de índice: un `HEAD` del manifiesto en el registro devuelve `application/vnd.oci.image.index.v1+json` para `python:3.13-slim-trixie`, `postgis/postgis:18-3.6` y `gitleaks:v8.30.1`, con el mismo digest que está escrito. Construcción de las imágenes: en GitHub | Cumplido en local |
 | RF-2 | Ajustes del repositorio remoto: documentados con su consulta de solo lectura en `docs/supply-chain.md` | Pendiente en GitHub |
 | RF-3 | Tres acciones por SHA con `# vX.Y.Z`; los SHA coinciden con `git ls-remote` de su etiqueta (ligeras: sin línea `^{}`); `permissions: {}` en el flujo y `contents: read` en los 6 trabajos; `actionlint` sin hallazgos; `zizmor` sin hallazgos; M15 | Cumplido |
-| RF-4 | `pin-check` en el flujo, sin `needs`; M16 a M24 | Cumplido en local; independencia real en GitHub |
+| RF-4 | `pin-check` en el flujo, sin `needs`; M16 a M24 | Hallazgo abierto 1 (patrones sin anclar); independencia real en GitHub |
 | RF-5 | `python-audit` sin hallazgos en producción ni desarrollo; M25 y M26 | Cumplido |
-| RF-6 | `npm-audit` propio; `npm audit --omit=dev` da 0; `frontend-quality` ya no lo ejecuta; M33 y M34 | Cumplido |
+| RF-6 | `npm-audit` propio; `npm audit --omit=dev` da 0; `frontend-quality` ya no lo ejecuta; M33 y M34 | Hallazgo abierto 4 (`.npmrc`) |
 | RF-7 | M27 (con caché vacía), M28, M29 y M35 | Cumplido |
 | RF-8 | M30, M31, control con excepciones válidas (hoy y futura) | Cumplido |
 | RF-9 | `dependabot.yml` validado contra el esquema público (y una clave inventada lo rompe): 5 ecosistemas, 5 `interval: weekly`, 5 `default-days: 7`, 5 grupos, sin `target-branch`. Activación y propuestas: en GitHub | Cumplido en local |
-| RF-10 | Rango limpio (cuenta commits), M1 a M4; la lógica por evento del flujo probada con un script de sustitución para `pull_request`, push a `dev`, push a otra rama y evento no previsto. Flujo real: en GitHub | Cumplido en local |
-| RF-11 | M5 a M9 y controles C3 | Cumplido |
-| RF-12 | `.gitleaksignore` con las 3 huellas; M10, M11, M12 y control con huella completa | Cumplido |
+| RF-10 | Rango limpio (cuenta commits), M1 a M4; la lógica por evento del flujo probada con un script de sustitución para `pull_request`, push a `dev`, push a otra rama y evento no previsto. Flujo real: en GitHub | Hallazgo abierto 3 (huellas del propio cambio) |
+| RF-11 | M5 a M9 y controles C3 | Hallazgo abierto 2 (`git commit <ruta>`) |
+| RF-12 | `.gitleaksignore` con las 3 huellas; M10, M11, M12 y control con huella completa | Hallazgo abierto 3 |
 | RF-13 | Pasada hecha y registrada (sección anterior) | Cumplido, con 2 hallazgos sin ignorar a decidir |
 | RF-14 | `--only-binary=:all:` en `backend/Dockerfile:25` y `:40`; resolución en seco de dev solo con ruedas (C4); M13 y M14 | Cumplido en local |
-| RF-15 | `docs/supply-chain.md` y `docs/security.md`; `grep` de cada punto | Cumplido |
+| RF-15 | `docs/supply-chain.md` y `docs/security.md`; `grep` de cada punto | Hallazgo abierto 5 (consultas de los ajustes) |
 
 ## Pruebas de fallo (mutaciones)
 Cada una falla por la causa esperada (la línea que lo prueba) y los originales no cambiaron. `base` es la huella de los ficheros de control antes de la prueba.
@@ -66,7 +66,7 @@ Cada una falla por la causa esperada (la línea que lo prueba) y los originales 
 | C3 | Commit limpio con el secreto solo en el árbol sin preparar | Aceptado (2 → 3 commits) | íd. |
 | M7 | Docker inaccesible (`DOCKER_HOST` inexistente) | 1; salida de 1 línea | íd. |
 | M8 | Digest sin descargar en el Dockerfile del analizador | 1; 1 línea que nombra `docker pull` | `ed1a2d864f9d` → `4486af53d0ab` → — |
-| M9 | Opciones de aislamiento con `--entrypoint sh` | Solo la interfaz `lo`; escribir en `/repo` y en `/` falla (solo lectura); `/tmp` escribible; `CapEff` a cero | íd. |
+| M9 | Opciones de aislamiento con `--entrypoint sh` (copia literal de las opciones del script) | Solo la interfaz `lo`; escribir en `/repo` y en `/` falla (solo lectura); `/tmp` escribible; `CapEff` a cero | íd. |
 | M10 | Huella sin commit en `.gitleaksignore` | 1; «la línea 4 no es una huella completa» | `ed1a2d864f9d` → `e78ffec075e8` → — |
 | M11 | `gitleaks:allow` en la línea del secreto | 1; se detecta igual | íd. a `ed1a2d864f9d` |
 | M12 | `.gitleaks.toml` con una lista blanca; después `.gitleaks.yml` | 1 y 1; «Configuración propia… no admitida» | íd. |
@@ -98,6 +98,17 @@ Cada una falla por la causa esperada (la línea que lo prueba) y los originales 
 
 ## Análisis estático de los flujos
 `actionlint` 1.7.12 sin hallazgos sobre `ci.yml` y `zizmor` 1.33.1 sin hallazgos (algunos suprimidos por la herramienta, de baja confianza o de estilo). Los seis trabajos no llevan `needs:` ni `name:`, y ninguna orden `run:` contiene `${{ }}`.
+
+## Vuelta 1 de /sdd-validate (calidad, seguridad y documentación)
+Veredicto de calidad y de seguridad: cambios necesarios; documentación: aprobado. Por orden del responsable, esta vuelta corrigió solo lo que no es un RF incumplido ni un fallo de lógica o de seguridad (los fallos se le entregan con la corrección exacta).
+- Corregido: evidencia del digest del índice (RF-1); regla y huella completa de los hallazgos sin ignorar (RF-13); nota de la copia de opciones en M9; redacción de la guía (marcas en línea, límite del gancho con las huellas, rango vacío, `date` de GNU, versión de la herramienta de bloqueo); línea sobre `docker-compose` en los avisos de seguridad; dos riesgos residuales nuevos en la spec; una línea en blanco de más en el flujo; el comentario de Dependabot a una línea; el estado de la spec a «en curso».
+- **Pendiente, bloquea el cierre** (corrección exacta propuesta por el revisor):
+  1. `tools/check-pins.sh`: los patrones de `uses:` y de `image:` no están anclados al prefijo de `grep -Hn`; una línea sin fijar con un comentario que imite una fijada pasa en verde (también `- {uses: …}` en estilo de flujo, y la receta de los `.in`). Anclar los tres patrones y añadir dos mutaciones.
+  2. `tools/scan-secrets.sh` (modo `staged`): ignora `GIT_INDEX_FILE`, así que `git commit <ruta>` analiza un índice sin esos cambios. Resolver el índice y rechazar el commit con rutas, o pasar la variable al contenedor.
+  3. `.gitleaksignore` + `tools/scan-secrets.sh` (modo `range`): un commit del propio cambio puede añadir la huella del commit anterior que lleva el secreto. Exigir que el commit de cada huella sea ancestro de la base.
+  4. `npm-audit`: `frontend/.npmrc` puede rebajar el nivel o cambiar el registro. Fijar `--audit-level=low --registry=https://registry.npmjs.org/` en la orden y añadir `frontend/.npmrc` a los controles de la guía.
+  5. `docs/supply-chain.md` (RF-15): dar la consulta de solo lectura de cada ajuste del repositorio remoto (contrastando los nombres de los endpoints con la documentación de GitHub) y que el paso 9 de esta lista remita a la guía.
+- Opcional, sin hacer: `cancel-in-progress` desactivado en `dev`; `setup-node` para fijar el `npm` de `npm-audit`; modo desconocido de `scan-secrets.sh` validado antes de llamar a Docker; `--pids-limit` y `--memory`; excepciones de pip-audit limitadas a 90 días; `-m` en `--log-opts` por las fusiones; ampliar `pin-check` (`COPY --from`, `container:`, `Containerfile`, `# syntax=`); comparar el digest de Python entre el `Dockerfile` y los `.in`.
 
 ## Pendiente en GitHub (lista del responsable, un paso por línea)
 1. La PR de la rama hacia `dev`: los seis trabajos (`backend-quality`, `frontend-quality`, `pin-check`, `python-audit`, `npm-audit`, `secret-scan`) en verde, con el enlace a la ejecución.

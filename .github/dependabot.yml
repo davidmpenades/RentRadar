@@ -1,7 +1,6 @@
 version: 2
 
-# Semanal, un grupo por ecosistema. La espera de 7 días desde que se publica una versión
-# evita traer una versión comprometida antes de que se detecte; los avisos de seguridad no la respetan.
+# La espera de 7 días evita traer una versión comprometida antes de que se detecte; los avisos de seguridad no la respetan.
 updates:
   - package-ecosystem: pip
     directories:

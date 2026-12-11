@@ -1,5 +1,5 @@
 # Spec 019 — Cadena de suministro
-Estado: aprobada
+Estado: en curso
 Depende de: spec 002 (integración continua mínima), cuyo flujo se amplía; spec 006, que añadió a esa integración continua las comprobaciones del frontend y la auditoría de npm; y el plan de seguridad del proyecto, cuya sección de cadena de suministro se actualiza.
 Relacionada con: spec 011 (despliegue), que hereda las imágenes fijadas y los ajustes del repositorio remoto.
 
@@ -104,6 +104,8 @@ Riesgos residuales aceptados:
 - Las propuestas automáticas por un aviso de seguridad no respetan la espera de 7 días.
 - Una vulnerabilidad sin aviso publicado no se detecta. Las dependencias de desarrollo (vite, eslint, vitest, ruff, pytest) generan el bundle y corren en el equipo y en la integración continua: un aviso en ellas informa pero no falla; es una decisión registrada, no un detalle.
 - La pasada del historial solo ve las referencias del clon local: no ve propuestas cerradas, ramas borradas ni commits huérfanos publicados. Se repite cada trimestre.
+- Las reglas por defecto del analizador excluyen rutas y extensiones conocidas (carpetas de dependencias, algunos formatos de imagen): un secreto ahí no se ve.
+- Un trabajo vaciado conservando su nombre cumple la comprobación obligatoria por nombre: solo lo detiene la revisión humana de los controles.
 - GitHub, los registros de imágenes y el actualizador son terceros de confianza.
 
 ## Casos límite
