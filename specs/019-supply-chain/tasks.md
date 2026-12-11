@@ -85,7 +85,7 @@ Reglas para todas las tareas:
     - en local, `npm audit --omit=dev` da 0;
     - `actionlint` sin hallazgos y `check-pins` en 0;
     - M33 a M35 hechas.
-- [ ] **T7. Análisis de secretos del rango en la integración continua.** RF-10 — **seguridad**
+- [x] **T7. Análisis de secretos del rango en la integración continua.** RF-10 — **seguridad**
   - Depende de: T1 y T3.
   - Commit: `ci: scan the commits of each change for secrets`
   - Hecho cuando:
