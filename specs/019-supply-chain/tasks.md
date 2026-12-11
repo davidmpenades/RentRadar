@@ -11,7 +11,7 @@ Reglas para todas las tareas:
 - Sin `docker build` ni `docker compose`, salvo `exec` de las suites. Solo `docker run` del analizador. pip-audit, npm audit, pip-tools y actionlint, en el entorno desechable.
 - Lo que solo se comprueba en GitHub va a la lista del plan. Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
 
-- [ ] **T1. Analizador de secretos, huellas y gancho.** RF-1 (analizador), RF-10 (script), RF-11, RF-12 — **seguridad**
+- [x] **T1. Analizador de secretos, huellas y gancho.** RF-1 (analizador), RF-10 (script), RF-11, RF-12 — **seguridad**
   - Depende de: el commit de la spec.
   - Commit: `feat(tools): scan staged changes and commit ranges for secrets`
   - Requisitos previos (si fallan, se para y se consulta):
