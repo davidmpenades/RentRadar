@@ -82,7 +82,8 @@ Reglas para todas las tareas:
     - la reconexión es creciente, acotada y aleatoria, no reintenta con la pestaña oculta ni con un 44xx, y avisa al reconectar;
     - los avisos inválidos se ignoran;
     - `/messages` y `/messages/<id>` resuelven y su barra final se normaliza;
-    - el destino de vuelta solo acepta la ficha, la bandeja y la conversación, y rechaza `//`, `\`, `%`, `?`, `#` y esquemas;
+    - `validReturnPath` y `loginPathFor` aceptan una ruta relativa de una sola barra y rechazan `//evil.example`, `https://evil.example`, `/\evil.example`, `javascript:alert(1)` y caracteres de control, con test de rechazo;
+    - mutación: quitar la validación del destino hace caer el test;
     - vitest, build y eslint en verde;
     - mutaciones M6 y M7 hechas.
 
@@ -123,14 +124,14 @@ Reglas para todas las tareas:
 
 - [ ] **T9. «Contactar» en la ficha y vuelta tras entrar.** RF-1, RF-3, RF-10, RF-11
   - Commit: `feat(detail): contact the owner from the asset detail`
-  - Requiere: decisión previa del responsable sobre D-L (texto de la home).
+  - Requiere: D-L resuelta por el responsable: si «ni se contacta con nadie» habla de usuarios que se escriben, se corrige en este commit y se anota como desviación; si habla de servidores de terceros, no se toca.
   - Toca seguridad (destino de vuelta).
   - Hecho cuando:
     - «Contactar» abre o reabre y lleva a la conversación;
     - sin sesión lleva a entrar y, tras entrar, vuelve a la ficha sin abrir nada;
     - con la sesión por comprobar espera;
     - el bien propio, el no disponible, el límite y los fallos se dicen en castellano, anunciados y con reintento;
-    - sin entrega, entrar sigue llevando a `/map`, y la entrega se descarta al salir de `/login`;
+    - sin `next` o con uno no válido, entrar sigue llevando a `/map`; con uno válido, vuelve a la ficha;
     - vitest, build y eslint en verde;
     - navegador a tres anchos: Contactar sin sesión y con sesión, reapertura, dos pestañas a la vez, bien propio y consola sin errores.
 

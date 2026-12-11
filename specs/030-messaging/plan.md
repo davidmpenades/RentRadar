@@ -61,7 +61,7 @@ Ideas que sostienen el plan:
   - cada aviso es una pista que se resuelve pidiendo por REST;
   - las respuestas se validan con Zod estricto;
   - la lógica va en `.ts` puros probados con vitest (`environment: "node"`).
-- **Vuelta tras entrar:** una entrega en memoria de un solo uso, validada con `resolveRoute` contra una lista blanca de rutas internas (la ficha, la bandeja y la conversación). Sin entrega, la 015 se comporta como hoy.
+- **Vuelta tras entrar** (cambio de la 015 aprobado por el responsable): la dirección de entrada admite `?next=<ruta>`; tras entrar se vuelve a ella si es una ruta relativa que empieza por una sola barra, sin esquema, host, barra invertida ni caracteres de control; si no, `/map` como hoy. Solo frontend: el backend no interviene.
 
 ## Archivos y responsabilidades
 | Archivo | Crea/Modifica | Responsabilidad | RF |
@@ -104,14 +104,14 @@ Ideas que sostienen el plan:
 | `frontend/src/messaging/reconnect.ts` y su test | C (T5) | Puras: `reconnectDelay`, `closeAction(code)` y `shouldReconnectNow` | RF-9, RF-12 |
 | `frontend/src/messaging/realtimeClient.ts` y su test | C (T5) | `createRealtimeClient({ createSocket, setTimer, clearTimer, random, isHidden, onNotice, onStatus, onRejected })`: estado `connecting`, `open`, `down`, `rejected` u `off`; valida el aviso con Zod | RF-8, RF-9, RF-12 |
 | `frontend/src/app/route.ts` y `route.test.ts` | M (T5) | `messages`, `redirectToMessages`, `conversation`, `redirectToConversation`, `conversationIdOf` y `conversationPath`; `movesFocusToZone` no mueve el foco dentro de la mensajería | RF-3, RF-13 |
-| `frontend/src/app/returnAfterLogin.ts` y su test | C (T5) | `returnPathFor(path)` (lista blanca con `resolveRoute`) y `createReturnHandoff()` (`offer`, `take`, `discard`) | RF-1, RF-3 |
+| `frontend/src/app/returnAfterLogin.ts` y su test | C (T5) | `validReturnPath(raw)` (regla del responsable) y `loginPathFor(path)` (construye `/login?next=…` codificado) | RF-1, RF-3 |
 | `frontend/src/messaging/MessagingProvider.tsx` | C (T6) | Bajo `SessionProvider`: un socket con sesión, cerrado sin ella; contador agrupado (D-K); suscripción a avisos; estado del canal; al reconectar, refresca | RF-7 a RF-9, RF-12 |
 | `frontend/src/messaging/unread.ts` y su test | C (T6) | `bellBadge(count)`, `bellLabel(count)`, `bellAnnouncement(prev, next)` y `createCoalescer(run)` | RF-7, RF-8 |
 | `frontend/src/app/NotificationBell.tsx` y su test | C (T6) | Enlace a `/messages` de 44 × 44 con la insignia y su región `polite` | RF-7 |
 | `frontend/src/app/ConnectionNotice.tsx` | C (T6) | Franja discreta en el flujo bajo la barra, `role="status"` | RF-9 |
 | `frontend/src/app/TopBar.tsx` y `TopBar.test.ts` | M (T6) | Con sesión, la campana y el avatar en un grupo `flex items-center gap-2` | RF-7 |
 | `frontend/src/main.tsx` | M (T6, T9) | `MessagingProvider` dentro de `SessionProvider` (T6); `createReturnHandoff()` pasado a `AppShell` (T9) | RF-1, RF-8 |
-| `frontend/src/app/AppShell.tsx` | M (T6, T7, T9) | `ConnectionNotice` (T6); rutas de mensajería (T7); `leaveAfterLogin` y descarte de la entrega (T9) | RF-1, RF-3, RF-9, RF-13 |
+| `frontend/src/app/AppShell.tsx` | M (T6, T7, T9) | `ConnectionNotice` (T6); rutas de mensajería (T7); `leaveAfterLogin` lee `next` de la dirección de entrada (T9) | RF-1, RF-3, RF-9, RF-13 |
 | `frontend/src/messaging/messagingAccess.ts` y su test | C (T7) | `messagingAccess(status)` (`wait`, `leave` o `show`) y `messagingLayout(route, wide)` | RF-3, RF-13 |
 | `frontend/src/messaging/inboxState.ts` y su test | C (T7) | `inboxView(outcome)`, `mergeInboxPages`, `refreshFirstPage` y `inboxStatusText` | RF-4 |
 | `frontend/src/messaging/time.ts` y su test | C (T7) | `formatInboxTime`, `dayKey`, `formatDayLabel` y `formatMessageTime`, con `Intl` y `timeZone: "Europe/Madrid"` | RF-4, RF-5 |
@@ -421,8 +421,8 @@ Después, en `frontend/`: `npm run api:gen` y `npm run api:check`.
   - `composerReducer`: el `clientId` se genera al primer envío de un texto (`crypto.randomUUID()` inyectado), se conserva en los reintentos de ese texto y cambia si se edita; ante un fallo conserva el texto; tras el éxito lo vacía.
   - `composerKeyAction`: Intro sin Mayús y sin `isComposing` → `"send"`; Mayús+Intro → `"newline"`.
 - **`returnAfterLogin.ts`.**
-  - `returnPathFor(path)`: devuelve `path` solo si es una cadena que empieza por una sola `/`, no lleva `\`, `%`, `?`, `#` ni caracteres de control, y `resolveRoute(path)` es `assetDetail`, `messages` o `conversation`. Si no, `null`.
-  - `createReturnHandoff()`: `offer(path)` (ignora un path no válido), `take()` (lo consume) y `discard()`.
+  - `validReturnPath(raw)`: devuelve `raw` solo si es una cadena que empieza por una sola `/` (no `//`), no lleva `\`, esquema, host ni caracteres de control; si no, `null`. Casos de rechazo obligatorios: `//evil.example`, `https://evil.example`, `/\evil.example`, `javascript:alert(1)`.
+  - `loginPathFor(path)`: `/login?next=<path codificado>`, o `/login` si `path` no es válido.
 
 ## Interfaz
 **Rutas.**
@@ -432,7 +432,7 @@ Después, en `frontend/`: `npm run api:gen` y `npm run api:check`.
 
 **Acceso.** `messagingAccess(status)`:
 - `unknown` → no pinta ni pide nada;
-- `anonymous` → `handoff.offer(path)` y `replace("/login")`;
+- `anonymous` → `replace(loginPathFor(path))`;
 - `authenticated` → muestra.
 
 Un 401 en cualquier petición → `session.expire()` y después lo mismo que `anonymous`.
@@ -501,7 +501,7 @@ Un 401 en cualquier petición → `session.expire()` y después lo mismo que `an
 **Contactar** (ficha, `Loaded`).
 - `btn btn-primary` de 44 px, «Contactar», bajo el precio.
 - Con la sesión por comprobar lleva `aria-disabled`.
-- Sin sesión: `handoff.offer(assetPath(id))` y `navigate("/login")`.
+- Sin sesión: `navigate(loginPathFor(assetPath(id)))`.
 - Con sesión: `openConversation` y después `navigate(conversationPath(id))`.
 - Errores en una región `role="status"` junto al botón:
 
@@ -528,7 +528,7 @@ Un 401 en cualquier petición → `session.expire()` y después lo mismo que `an
 | D-P1 Servidor ASGI | a) Uvicorn con `websockets`; b) Daphne; c) Hypercorn | a | b: `daphne` se mete en `runserver` desde `INSTALLED_APPS` y arrastra Twisted. c: árbol mayor y menos usado con Channels | Uvicorn no acepta y cierra por nosotros: los rechazos se hacen a mano (D-E) |
 | D-P2 Reparto | a) Redis 8 por digest; b) Valkey; c) `InMemoryChannelLayer` en desarrollo | a (lo decidió el coordinador) | c: no cruza procesos (`runserver` y Uvicorn son dos). b: alternativa anotada | Licencia tripartita de Redis 8 (riesgo); otro servicio en Compose |
 | D-P3 Proceso del canal | a) Segundo proceso en el contenedor `backend` con `dev-start.sh`; b) servicio `realtime` aparte; c) todo en ASGI | a | b: no cabe en los comandos permitidos. c: D5 | Un script que vigila dos procesos; el contenedor muere si cae uno |
-| D-P4 Vuelta tras entrar | a) Entrega en memoria de un solo uso validada con `resolveRoute`; b) `?next=`; c) `sessionStorage` | a | b: redirección abierta, que la 015 excluyó. c: escribe en el navegador | Una recarga en `/login` pierde el destino (se va a `/map`) |
+| D-P4 Vuelta tras entrar | a) Entrega en memoria; b) `?next=` validado; c) `sessionStorage` | b (decidida por el responsable el 11-12-2026) | a: una recarga en `/login` pierde el destino. c: escribe en el navegador | El destino viaja en la dirección: la validación es la única defensa y tiene mutación obligatoria |
 | D-P5 Tests asíncronos | a) `async_to_sync` por escenario con `WebsocketCommunicator` y dependencias inyectadas; b) `pytest-asyncio` | a | b: una dependencia más y bucles por test | Cada escenario es una función `async` envuelta |
 | D-P6 BD en los tests del consumer | a) Resolutor inyectado (D-A); b) `transaction=True` | a | b: segunda conexión bloqueada y `close_old_connections` | El resolutor real tiene sus propios tests síncronos |
 | D-P7 Orden de los mensajes | a) `id` con el reloj leído dentro del bloqueo; b) `created_at` | a (D-D) | b: horas invertidas entre transacciones | El cursor resuelve un UUID a su `id` |
@@ -667,6 +667,30 @@ Procedimiento de D-I:
 | `Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid" })` en Node 22 da los nombres de los días en castellano y respeta el cambio de hora | vitest de T7 | T7 |
 | Chrome no pierde el foco del `textarea` al pulsar un botón con `aria-disabled` | Navegador | T8 |
 | Un `initScript` del MCP puede sustituir `WebSocket` para simular la caída | Navegador | T10 |
+
+## Maqueta aprobada (D7)
+Llegó por mensaje del responsable, no por fichero. Se aplica con los estilos del repositorio; las diferencias se anotan en `validation.md`.
+- **Campana:** a la derecha de la cabecera, junto a lo que ya haya. Insignia roja en su esquina superior derecha, de 18 px de alto como mínimo y texto de 11 px; «9+» desde 10; `aria-label` con el número.
+- **Fila de la bandeja:**
+  - miniatura de 44 × 44 con radio 8 (icono si no hay foto);
+  - nombre de la otra parte (con más peso si hay no leídos) y la hora a la derecha;
+  - debajo, el título del bien en gris;
+  - debajo, la vista previa en una línea, con «Tú: » si es propia, y una píldora con los no leídos.
+- **Conversación:**
+  - cabecera con flecha de atrás (solo en una columna), nombre de la otra parte y título del bien;
+  - burbujas de 75 % como máximo: las propias a la derecha en tono de acento, las ajenas a la izquierda en gris; hora pequeña dentro, abajo a la derecha;
+  - separador de día centrado.
+- **Bien en pausa:** franja de aviso bajo la cabecera de la conversación: «Este bien está en pausa. Podéis seguir escribiéndoos.»
+- **Sin conexión:** franja bajo la cabecera de la página: «Reconectando… los mensajes nuevos pueden tardar».
+- **Redactor:** textarea de una línea que crece, `maxlength` 2000, marcador «Escribe un mensaje», botón con icono y `aria-label` «Enviar». Error debajo, en rojo:
+  - vacío: «Escribe algo antes de enviar.»;
+  - límite: «Has enviado muchos mensajes seguidos. Espera un minuto.»
+- **Desde 900 px:** bandeja de 340 px a la izquierda; sin conversación elegida, «Elige una conversación» centrado.
+- Donde esta descripción y los textos del plan difieren, manda esta descripción.
+
+## Autorizaciones de operación del responsable (11-12-2026)
+- `docker compose exec backend python manage.py migrate` sobre la BD de desarrollo, solo para las migraciones de `messaging`, y solo si crean tablas o índices nuevos (si alteran o borran algo existente, se para). Antes de ejecutarlo se anota la orden de vuelta atrás (`migrate messaging zero`). La validación en navegador va sobre la BD de desarrollo.
+- Añadir `REDIS_HOST` y `REDIS_PORT` al `.env` (solo añadir líneas) y las mismas claves, sin valores secretos, a `.env.example`.
 
 ## Skills que aplican
 - `sdd`: flujo, plantillas, una tarea cada vez y validación.

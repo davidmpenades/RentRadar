@@ -15,9 +15,9 @@ Alcance decidido por el responsable: «mensajería». Es la primera funcionalida
 - **La cuenta solo tiene correo** (la 004 dejó fuera nombre, teléfono y avatar). Una cuenta pendiente de aprobación (027) está inactiva, no tiene sesión y no puede autenticar; una cuenta desactivada con sesión abierta deja de autenticar.
 - **El bien tiene dos estados** (activo y pausado) y la visibilidad pública exige además propietario activo. **El borrado de bienes no existe** (un bien con fotos tampoco se puede borrar): «eliminado» es un estado que hoy no se alcanza y que esta spec solo prevé.
 - **Todo el servidor responde por HTTP síncrono**: no existe ningún canal de tiempo real ni ningún servicio de apoyo (caché compartida, cola) en el entorno de desarrollo.
-- **La entrada (015) siempre lleva al mapa** y no admite destino de vuelta (lo excluyó a propósito para evitar redirecciones abiertas). RF-1 y RF-3 piden volver a la ficha o a la dirección de mensajería: esta spec cambia solo eso de la 015, con una entrega interna de un solo uso y validada; sin entrega, la 015 se comporta como hoy.
+- **La entrada (015) siempre lleva al mapa** y no admite destino de vuelta (lo excluyó a propósito para evitar redirecciones abiertas). RF-1 y RF-3 piden volver a la ficha o a la dirección de mensajería: esta spec cambia solo eso de la 015 (cambio aprobado por el responsable el 11-12-2026): tras iniciar sesión, si la dirección de entrada trae un destino interno válido, se vuelve a él; si no, al destino actual. Destino válido: ruta relativa que empieza por una sola barra, sin esquema, sin host, sin barra invertida y sin caracteres de control; cualquier otro valor se ignora.
 - **La barra con sesión** tiene el logo y el botón de avatar con su menú (028). La campana de esta spec se añade a la barra.
-- **No existe aún la maqueta de la interfaz en el repositorio**: esta spec fija la estructura (RF-4, RF-5, RF-7, RF-13) y los textos y el aspecto se concretan en el plan con los estilos del repositorio.
+- **La maqueta de la interfaz (D7) no está en el repositorio**: el responsable la dio por mensaje, y su descripción está en el plan («Maqueta aprobada»). Esta spec fija la estructura (RF-4, RF-5, RF-7, RF-13) y el aspecto sigue esa descripción con los estilos del repositorio.
 
 ## Usuarios
 - **Visitante** (sin sesión): no tiene conversaciones; al pulsar «Contactar» se le lleva a entrar y se le devuelve a la ficha.
@@ -51,7 +51,7 @@ Alcance decidido por el responsable: «mensajería». Es la primera funcionalida
 - RF-1: CUANDO una persona con sesión pulsa «Contactar» en la ficha de un bien, EL SISTEMA abre su conversación con el propietario de ese bien, o la reabre si ya existía, y la muestra lista para escribir.
   - Solo el interesado abre: el propietario nunca crea conversaciones. Una conversación recién abierta y sin mensajes solo la ve el interesado; el propietario la ve en su bandeja desde el primer mensaje (así «Contactar» sin escribir no ensucia su bandeja).
   - SI el bien es del propio usuario, ENTONCES EL SISTEMA no abre nada y se lo dice en castellano; el propietario no puede escribirse a sí mismo.
-  - SI quien pulsa no tiene sesión, ENTONCES EL SISTEMA lo lleva a entrar y, tras entrar, lo devuelve a la ficha de ese bien (no abre la conversación solo, hace falta pulsar de nuevo). El destino de vuelta es siempre una dirección interna válida, nunca una externa. Una cuenta recién registrada queda pendiente (027) y no vuelve a ningún sitio.
+  - SI quien pulsa no tiene sesión, ENTONCES EL SISTEMA lo lleva a entrar y, tras entrar, lo devuelve a la ficha de ese bien (no abre la conversación solo, hace falta pulsar de nuevo). El destino de vuelta viaja en la dirección de la entrada y solo se acepta si es interno y válido (hecho de la 015); cualquier otro valor se ignora y se va al mapa. Una cuenta recién registrada queda pendiente (027) y no vuelve a ningún sitio.
   - SI el bien no existe, no es visible para el usuario o no está disponible (RF-10) y no hay conversación previa, ENTONCES EL SISTEMA responde igual en los tres casos y no revela cuál es.
   - SI abrir falla (sin conexión, tiempo agotado, error del servidor, sesión caducada o límite de RF-11), ENTONCES EL SISTEMA lo dice en castellano, anunciado, y permite reintentar.
   - Dos pulsaciones a la vez o dos pestañas dan una sola conversación.
@@ -246,6 +246,7 @@ Tomadas por el responsable (11-12-2026), con la opción elegida y lo que evita.
 | D14 estado del bien | El propietario ve «Pausado»; el interesado, «No disponible»; abrir sobre un bien no disponible sin conversación previa da la respuesta de un bien inexistente | Revelar que un bien existe o que su propietario está inactivo |
 | D15 texto | Se guarda recortado, normalizado y con lista cerrada de caracteres prohibidos; cada intento de envío lleva su identificador | Texto invisible, duplicados por reintento y mensajes que rompen la base de datos |
 | D16 leído | «Leído hasta el mensaje X», con la pestaña visible y el final a la vista | Marcar como leído un mensaje que no se ha visto |
+| D18 vuelta tras entrar | Destino en la dirección de la entrada, validado: ruta relativa de una sola barra, sin esquema, host ni barra invertida; si no vale, se ignora | Una redirección abierta y perder la ficha al entrar |
 | D17 tamaño | Se mantiene en 14 RF y una sola spec; el reparto en 030 y 031 se descarta | Dos specs con un canal que no se puede probar sin la mensajería |
 
 ## Riesgos aceptados
@@ -256,7 +257,6 @@ Tomadas por el responsable (11-12-2026), con la opción elegida y lo que evita.
 - Un mensaje enviado a una cuenta que luego se desactiva queda guardado sin entregarse.
 - El texto de `/privacy` queda pendiente de revisión legal.
 - Las dependencias nuevas (servidor ASGI, canales, cliente de Redis) y el servicio Redis los nombra el plan; D6 los aprueba como grupo y el responsable los revisa en el plan.
-- La maqueta aprobada no está en el repositorio: la interfaz sigue la estructura de esta spec con los estilos del repositorio y las diferencias con la maqueta se registran en la validación.
 
 - Un interesado puede seguir escribiendo a un propietario inactivo hasta el límite por minuto; los mensajes se acumulan sin entregarse.
 - Diez conversaciones al día permiten contactar con diez propietarios distintos al día; sin moderación, hasta que haya bloqueo y denuncia.
