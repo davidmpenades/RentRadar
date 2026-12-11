@@ -87,8 +87,6 @@ jobs:
       - name: API types drift
         run: npm run api:check
 
-      - name: Audit
-        run: npm audit --omit=dev
 
   # Los trabajos de comprobación no dependen de ningún otro: un test roto no los oculta
   pin-check:
@@ -132,3 +130,26 @@ jobs:
       - name: Audit Python locks
         run: |
           PATH="$RUNNER_TEMP/audit-venv/bin:$PATH" AUDIT_TODAY="$(date -u +%F)" sh tools/audit-python.sh .
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Solo lee el lockfile: no instala nada
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+
+      # Las de desarrollo informan y no bloquean
+      - name: Audit development dependencies
+        continue-on-error: true
+        run: npm audit

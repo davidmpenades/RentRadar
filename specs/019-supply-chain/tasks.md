@@ -74,7 +74,7 @@ Reglas para todas las tareas:
     - `python-audit` existe, con setup-python por SHA y Python 3.13, sin caché, sin `needs` ni `name:`;
     - `check-pins` sigue en 0 y `actionlint` sin hallazgos;
     - M25 a M32 hechas, más el control positivo de la excepción válida.
-- [ ] **T6. Auditoría de npm en un trabajo propio.** RF-6, RF-7 — **seguridad**
+- [x] **T6. Auditoría de npm en un trabajo propio.** RF-6, RF-7 — **seguridad**
   - Depende de: T3.
   - Commit: `ci: run npm audit in its own job`
   - Hecho cuando:
