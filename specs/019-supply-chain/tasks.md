@@ -1,0 +1,121 @@
+# Tareas 019 — Cadena de suministro
+Plan: specs/019-supply-chain/plan.md · Spec: specs/019-supply-chain/spec.md (aprobada)
+
+Reglas para todas las tareas:
+- Antes de T1, la spec, el plan y las tareas entran en un commit: `docs(spec): add spec 019 with its plan and tasks`.
+- Cada tarea termina con las comprobaciones de su «Hecho cuando», un commit y `git log --oneline -3`. La casilla se marca en el commit de su tarea.
+- Ninguna tarea cambia código del backend ni del frontend. Las suites (`docker compose exec backend pytest -q`, ruff, `npx vitest run` y `npm run build`) se ejecutan en T2, que toca `backend/`, y al cerrar.
+- Todas son de **seguridad**. Las mutaciones del plan se hacen sobre copias fuera del repositorio, con `sha256sum` antes, durante y después, y los originales sin cambios. De cada una se registra la línea de salida que prueba la causa.
+- Desde T1, antes de cada commit, `sh tools/scan-secrets.sh staged`, y después, `sh tools/scan-secrets.sh range origin/dev HEAD`, los dos en verde. Si saltan, se reescribe la línea. Nunca se añade una huella sin el responsable.
+- Regla de redacción: ningún hex de 10 caracteres o más en la misma línea que key, token, secret o «secreto», credential, creds, auth, access, password, passwd o api, también dentro de otra palabra.
+- Sin `docker build` ni `docker compose`, salvo `exec` de las suites. Solo `docker run` del analizador. pip-audit, npm audit, pip-tools y actionlint, en el entorno desechable.
+- Lo que solo se comprueba en GitHub va a la lista del plan. Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
+
+- [ ] **T1. Analizador de secretos, huellas y gancho.** RF-1 (analizador), RF-10 (script), RF-11, RF-12 — **seguridad**
+  - Depende de: el commit de la spec.
+  - Commit: `feat(tools): scan staged changes and commit ranges for secrets`
+  - Requisitos previos (si fallan, se para y se consulta):
+    - la imagen del analizador está descargada (`docker image inspect`);
+    - trae `sh`.
+  - Hecho cuando:
+    - `tools/gitleaks/Dockerfile` tiene una sola línea `FROM` con la etiqueta v8.30.1 y su digest;
+    - `.gitleaksignore` tiene exactamente las tres huellas de D-4, sin comentarios ni líneas vacías; su motivo queda anotado para la guía (T9);
+    - `.githooks/pre-commit` tiene dos líneas y modo 100755 (`git ls-files -s`);
+    - `tools/scan-secrets.sh` (POSIX sh) cumple «Lógica» del plan:
+      - modos `staged`, `range` e `image`;
+      - rechaza la configuración propia y las líneas que no son huella completa (N-1);
+      - da los mensajes de una línea;
+      - cuenta los commits;
+      - ejecuta `docker run` con todas las opciones de aislamiento, con redacción y sin informe;
+    - en un repositorio de usar y tirar fuera de este, con un secreto sintético que no parece real:
+      - controles positivos (rango limpio con su recuento, commit limpio, secreto solo en el árbol de trabajo, huella completa);
+      - M1 a M12 hechas, cada una con su línea de salida;
+      - el valor no aparece en ninguna salida ni en ningún fichero nuevo;
+    - `sh tools/scan-secrets.sh range origin/dev HEAD` en verde (cubre el commit de la spec).
+- [ ] **T2. Imágenes por digest y desarrollo solo desde ruedas.** RF-1, RF-14 — **seguridad**
+  - Depende de: T1.
+  - Commit: `build: pin external images by digest and install dev wheels only`
+  - Hecho cuando:
+    - `backend/Dockerfile:1`, `docker-compose.yml:3` y la línea 1 de `backend/requirements.in` y de `backend/requirements-dev.in` llevan la etiqueta y el digest del índice del plan;
+    - `backend/Dockerfile:40` lleva `--only-binary=:all:`;
+    - los locks no cambian (`git diff --stat`);
+    - en el entorno desechable, la resolución en seco de `requirements-dev.txt` solo con ruedas y hashes da 0;
+    - M13 y M14 hechas;
+    - pytest y ruff en verde con `exec` (el contenedor no se reconstruye);
+    - la construcción real queda en la lista de GitHub.
+- [ ] **T3. Acciones por SHA y permisos por trabajo.** RF-3 — **seguridad**
+  - Depende de: T1.
+  - Commit: `ci: pin actions by commit SHA and scope permissions per job`
+  - Hecho cuando:
+    - cada `uses:` lleva el SHA del plan y el comentario de versión;
+    - los tres SHA coinciden con la línea `^{}` de `git ls-remote` de su etiqueta oficial (o con la única, si la etiqueta es ligera);
+    - `permissions: {}` a nivel de flujo y `contents: read` en `backend-quality` y `frontend-quality`;
+    - `actionlint` sin hallazgos;
+    - M15 hecha.
+- [ ] **T4. Comprobación de fijación y trabajo `pin-check`.** RF-4 (y la vigilancia de RF-1 y RF-3) — **seguridad**
+  - Depende de: T1, T2 y T3.
+  - Commit: `ci: fail when an action or image is not pinned`
+  - Hecho cuando:
+    - `tools/check-pins.sh` cumple «Lógica» del plan, falla cerrado sin ficheros y da `fichero:línea: motivo`;
+    - en el repositorio sale con 0;
+    - `pin-check` existe, sin `needs` ni `name:`, con `contents: read` y checkout por SHA;
+    - `actionlint` sin hallazgos y recuento de trabajos igual al de `contents: read`;
+    - M16 a M24 hechas, con `FROM runtime AS dev` sin marcar.
+- [ ] **T5. Auditoría de Python con excepciones fechadas.** RF-5, RF-7, RF-8 — **seguridad**
+  - Depende de: T4 (y de T2, por la receta fijada).
+  - Commit: `ci: audit the Python locks with pip-audit`
+  - Hecho cuando:
+    - `tools/pip-audit/requirements.in` fija `pip-audit==2.10.1` (con la receta fijada en la línea 1);
+    - su lock, con hashes, está generado con pip-tools 7.6.1 y Python 3.13 en el entorno desechable, y su diff está revisado;
+    - la instalación en seco con `--require-hashes` y `--only-binary=:all:` da 0;
+    - `exceptions.txt` nace sin entradas, con el formato en su cabecera comentada;
+    - `tools/audit-python.sh` cumple «Lógica» del plan;
+    - en el repositorio, producción sale con 0 y desarrollo informa;
+    - `python-audit` existe, con setup-python por SHA y Python 3.13, sin caché, sin `needs` ni `name:`;
+    - `check-pins` sigue en 0 y `actionlint` sin hallazgos;
+    - M25 a M32 hechas, más el control positivo de la excepción válida.
+- [ ] **T6. Auditoría de npm en un trabajo propio.** RF-6, RF-7 — **seguridad**
+  - Depende de: T3.
+  - Commit: `ci: run npm audit in its own job`
+  - Hecho cuando:
+    - `npm-audit` existe, sin setup-node ni instalación, sin `needs` ni `name:`;
+    - `npm audit --omit=dev` bloquea y `npm audit` completo informa con `continue-on-error`;
+    - `frontend-quality` ya no tiene el paso `Audit`;
+    - `docs/architecture.md`, en «Puertas de CI», lo dice;
+    - en local, `npm audit --omit=dev` da 0;
+    - `actionlint` sin hallazgos y `check-pins` en 0;
+    - M33 a M35 hechas.
+- [ ] **T7. Análisis de secretos del rango en la integración continua.** RF-10 — **seguridad**
+  - Depende de: T1 y T3.
+  - Commit: `ci: scan the commits of each change for secrets`
+  - Hecho cuando:
+    - `secret-scan` existe, con checkout por SHA, `fetch-depth: 0` y `persist-credentials: false`;
+    - tiene un paso `docker pull "$(sh tools/scan-secrets.sh image)"` y el paso `Scan` del plan, con el rango por `env:` y ningún `${{ }}` dentro de `run:` (`grep`);
+    - no lleva `needs` ni `name:`;
+    - `actionlint` sin hallazgos y `check-pins` en 0;
+    - en local, `range origin/dev HEAD` imprime el número de commits de la rama;
+    - el resto queda en la lista de GitHub.
+- [ ] **T8. Propuestas de actualización semanales.** RF-9 — **seguridad**
+  - Depende de: T1, T2 y T5 (los directorios que vigila).
+  - Commit: `ci: propose weekly dependency updates with Dependabot`
+  - Hecho cuando:
+    - `.github/dependabot.yml` tiene cinco entradas: pip (`/backend` y `/tools/pip-audit`), npm (`/frontend`), docker (`/backend` y `/tools/gitleaks`), docker-compose (`/`) y github-actions (`/`);
+    - cada una es semanal, con un grupo `*` y `cooldown: default-days: 7`, sin `target-branch`;
+    - los recuentos de `grep` del plan cuadran;
+    - las claves están contrastadas con la documentación de Dependabot;
+    - la activación y las propuestas quedan en la lista de GitHub.
+- [ ] **T9. Guía de la cadena de suministro y plan de seguridad.** RF-15 (y la parte documental de RF-2) — **seguridad**
+  - Depende de: T1 a T8.
+  - Commit: `docs: document the supply chain procedures`
+  - Hecho cuando:
+    - `docs/supply-chain.md` recoge lo que pide el plan («Documentación»), incluida la tabla de las tres huellas con su motivo y la orden de la pasada del historial;
+    - `docs/security.md` corrige «Proceso» (alcance declarado; la revisión automática solo ve el diff), separa hecho y pendiente en «Cadena de suministro», amplía «Cadencia» y anota el riesgo de los complementos del arnés;
+    - `docs/architecture.md` remite a la guía;
+    - los `git grep` de RF-15 del plan encuentran cada punto;
+    - ningún fichero añadido lleva rutas del equipo ni nombres de usuario.
+
+Al cerrar (no son tareas):
+- La pasada única del historial (RF-13) con la orden de la guía.
+- `specs/019-supply-chain/validation.md` con RF-1 a RF-15, M1 a M35 y la lista de GitHub.
+- Las suites en verde.
+- El commit `docs(spec): validate spec 019`.
