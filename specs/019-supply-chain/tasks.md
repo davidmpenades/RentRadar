@@ -52,7 +52,7 @@ Reglas para todas las tareas:
     - `permissions: {}` a nivel de flujo y `contents: read` en `backend-quality` y `frontend-quality`;
     - `actionlint` sin hallazgos;
     - M15 hecha.
-- [ ] **T4. Comprobación de fijación y trabajo `pin-check`.** RF-4 (y la vigilancia de RF-1 y RF-3) — **seguridad**
+- [x] **T4. Comprobación de fijación y trabajo `pin-check`.** RF-4 (y la vigilancia de RF-1 y RF-3) — **seguridad**
   - Depende de: T1, T2 y T3.
   - Commit: `ci: fail when an action or image is not pinned`
   - Hecho cuando:
