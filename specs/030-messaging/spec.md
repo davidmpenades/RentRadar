@@ -1,5 +1,5 @@
 # Spec 030 — Mensajería entre interesado y propietario
-Estado: aprobada
+Estado: implementada
 Depende de: spec 005 (propietario, estado y visibilidad del bien), spec 009 (sesión y salida), spec 015 (entrada y vuelta a la página de origen), spec 016 (sistema visual y barra superior), spec 023 (ficha del bien), spec 027 (cuentas aprobadas), spec 028 (menú de la cuenta en la barra).
 Relacionada con: spec 013 (correo de aviso), spec 014 (cuenta, borrado y revisión legal), spec 021 (adjuntos), spec 011 (despliegue).
 
@@ -200,7 +200,7 @@ El orden de las comprobaciones es: sesión válida, participante (404), validez 
 - Servidor de avisos no disponible al enviar un mensaje: el mensaje se guarda y el envío no falla (RF-8); el destinatario lo verá al abrir o al reconectar.
 - Bien pausado con conversación: sigue; el estado se ve (RF-10).
 - Conversación abierta sin mensajes y sin enviar nada: no cuenta como mensaje ni genera no leídos, y no sale en la bandeja de nadie.
-- Ráfaga de mensajes de otra persona (hasta el límite de RF-11): los avisos se agrupan y la bandeja y la conversación del receptor no reciben 429 de lectura por ello (RF-8, RF-11).
+- Ráfaga de mensajes de otra persona (hasta el límite de RF-11): los avisos se agrupan y, con una pestaña abierta, la bandeja y la conversación del receptor no reciben 429 de lectura por ello (RF-8, RF-11).
 - Lista de 100 conversaciones o más (RF-4), historial de más de una página (RF-5).
 - Respuesta con un campo de más, de menos o de otro tipo: se trata como inválida.
 - Sesión aún por comprobar al abrir una dirección de mensajería: no se aplica el rechazo ni se muestran datos hasta saber si hay sesión.
