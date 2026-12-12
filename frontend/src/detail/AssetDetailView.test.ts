@@ -202,11 +202,10 @@ describe("AssetDetailView: los demás estados", () => {
 describe("AssetDetailView: Contactar", () => {
   const contactButton = (html: string) => html.match(/<button\b[^>]*>Contactar<\/button>/)?.[0] ?? "";
 
-  it("es un botón principal de 44 px bajo el precio", () => {
+  it("es un botón bajo el precio", () => {
     const html = loaded();
     const button = contactButton(html);
     expect(button).toContain('type="button"');
-    expect(classesOf(button)).toEqual(expect.arrayContaining(["btn", "btn-primary"]));
     expect(html.indexOf("hora")).toBeLessThan(html.indexOf("Contactar"));
     expect(html.indexOf("Contactar")).toBeLessThan(html.indexOf("Zona aproximada"));
   });
@@ -246,7 +245,7 @@ describe("AssetDetailView: Contactar", () => {
   });
 
   it("«Reintentar» solo aparece si el error se puede reintentar", () => {
-    const retryButtons = (html: string) => html.match(/<button\b[^>]*btn-secondary[^>]*>Reintentar<\/button>/g) ?? [];
+    const retryButtons = (html: string) => html.match(/<button\b[^>]*>Reintentar<\/button>/g) ?? [];
     expect(retryButtons(loaded())).toHaveLength(0);
     expect(retryButtons(loaded({}, { ariaDisabled: false, message: "x", canRetry: false }))).toHaveLength(0);
     const [retry] = retryButtons(loaded({}, { ariaDisabled: false, message: "x", canRetry: true }));

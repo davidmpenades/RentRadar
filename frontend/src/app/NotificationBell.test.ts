@@ -7,6 +7,8 @@ import { NotificationBell } from "./NotificationBell";
 const render = (count: number | null, announcement = "") =>
   renderToStaticMarkup(createElement(NotificationBell, { count, announcement, onNavigate: () => {} }));
 
+const statusOf = (html: string) => html.match(/<div\b[^>]*role="status"[^>]*>(.*?)<\/div>/)?.[1] ?? null;
+
 const badgeOf = (html: string) => html.match(/<span\b[^>]*>(.*?)<\/span>/)?.[0] ?? "";
 
 describe("NotificationBell", () => {
@@ -26,9 +28,9 @@ describe("NotificationBell", () => {
   });
 
   it("la región de anuncios está siempre montada y lleva el texto recibido", () => {
-    expect(render(null)).toContain('<div role="status" class="sr-only"></div>');
-    expect(render(2, "Tienes mensajes sin leer en 2 conversaciones.")).toContain(
-      '<div role="status" class="sr-only">Tienes mensajes sin leer en 2 conversaciones.</div>',
+    expect(statusOf(render(null))).toBe("");
+    expect(statusOf(render(2, "Tienes mensajes sin leer en 2 conversaciones."))).toBe(
+      "Tienes mensajes sin leer en 2 conversaciones.",
     );
   });
 });
