@@ -8,6 +8,7 @@ import { HomePage } from "../pages/HomePage";
 import { LegalPage } from "../pages/LegalPage";
 import { LoginPage } from "../pages/LoginPage";
 import { MapPage } from "../pages/MapPage";
+import { MessagesPage } from "../pages/MessagesPage";
 import { PrivacyPage } from "../pages/PrivacyPage";
 import { ProfilePage } from "../pages/ProfilePage";
 import { RegisterPage } from "../pages/RegisterPage";
@@ -17,6 +18,7 @@ import { ConnectionNotice } from "./ConnectionNotice";
 import { LogoutNotice } from "./LogoutNotice";
 import { closeDetailAction, FROM_MAP_STATE, type AppNavigator } from "./navigation";
 import { NotFoundPage } from "./NotFoundPage";
+import { loginPathFor } from "./returnAfterLogin";
 import { assetIdOf, assetPath, movesFocusToZone, resolveRoute, type Route } from "./route";
 import { launchSearch, type SearchHandoff } from "./searchHandoff";
 import { TopBar } from "./TopBar";
@@ -28,24 +30,28 @@ type AppShellProps = {
 
 type PageProps = {
   route: Route;
+  path: string;
   detailId: string | null;
   handoff: SearchHandoff;
   onOpenAsset: (id: string) => void;
   onCloseAsset: () => void;
   onLeaveToMap: () => void;
   onLeaveToLogin: () => void;
+  onLeaveToLoginFrom: (from: string) => void;
   onNavigate: (path: string) => void;
   onSearch: (search: HomeSearch) => void;
 };
 
 function Page({
   route,
+  path,
   detailId,
   handoff,
   onOpenAsset,
   onCloseAsset,
   onLeaveToMap,
   onLeaveToLogin,
+  onLeaveToLoginFrom,
   onNavigate,
   onSearch,
 }: PageProps) {
@@ -56,6 +62,12 @@ function Page({
   if (route === "legal" || route === "redirectToLegal") return <LegalPage />;
   if (route === "privacy" || route === "redirectToPrivacy") return <PrivacyPage />;
   if (route === "profile" || route === "redirectToProfile") return <ProfilePage onLeave={onLeaveToLogin} />;
+  if (route === "messages" || route === "redirectToMessages") {
+    return <MessagesPage route="messages" path={path} onLeaveToLogin={onLeaveToLoginFrom} onNavigate={onNavigate} />;
+  }
+  if (route === "conversation" || route === "redirectToConversation") {
+    return <MessagesPage route="conversation" path={path} onLeaveToLogin={onLeaveToLoginFrom} onNavigate={onNavigate} />;
+  }
   return <MapPage handoff={handoff} detailId={detailId} onOpenAsset={onOpenAsset} onCloseAsset={onCloseAsset} />;
 }
 
@@ -70,6 +82,8 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
   // replace y no navigate: Atrás no debe volver al formulario
   const leaveToMap = useCallback(() => navigator.replace("/map"), [navigator]);
   const leaveToLogin = useCallback(() => navigator.replace("/login"), [navigator]);
+  // La mensajería recuerda a dónde volver: el destino viaja en la dirección de entrada
+  const leaveToLoginFrom = useCallback((from: string) => navigator.replace(loginPathFor(from)), [navigator]);
   // El estado marca que se llegó desde el mapa: cerrar puede volver atrás sin añadir entradas
   const openAsset = useCallback((id: string) => navigator.navigate(assetPath(id), FROM_MAP_STATE), [navigator]);
   const closeAsset = useCallback(() => {
@@ -113,12 +127,14 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
         <LogoutNotice notice={session.notice} onRetry={session.logout} onDismiss={session.dismissNotice} />
         <Page
           route={route}
+          path={path}
           detailId={route === "assetDetail" || route === "redirectToAssetDetail" ? assetIdOf(path) : null}
           handoff={handoff}
           onOpenAsset={openAsset}
           onCloseAsset={closeAsset}
           onLeaveToMap={leaveToMap}
           onLeaveToLogin={leaveToLogin}
+          onLeaveToLoginFrom={leaveToLoginFrom}
           onNavigate={navigator.navigate}
           onSearch={search}
         />

@@ -16,17 +16,19 @@ type AppLinkProps = {
   onNavigate: (path: string) => void;
   className?: string;
   ariaLabel?: string;
+  ariaCurrent?: "page";
   ref?: Ref<HTMLAnchorElement>;
   children: ReactNode;
 };
 
-export function AppLink({ to, onNavigate, className, ariaLabel, ref, children }: AppLinkProps) {
+export function AppLink({ to, onNavigate, className, ariaLabel, ariaCurrent, ref, children }: AppLinkProps) {
   return (
     <a
       ref={ref}
       href={to}
       onClick={(event) => followAppLink(event, to, onNavigate)}
       aria-label={ariaLabel}
+      aria-current={ariaCurrent}
       className={className}
     >
       {children}

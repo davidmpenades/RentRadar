@@ -89,6 +89,45 @@ export const es = {
   },
   messaging: {
     reconnecting: "Reconectando… los mensajes nuevos pueden tardar",
+    title: "Mensajes",
+    party: {
+      owner: "Propietario",
+      interested: "Interesado",
+    },
+    assetStatus: {
+      paused: "Pausado",
+      unavailable: "No disponible",
+    },
+    day: {
+      today: "Hoy",
+      yesterday: "Ayer",
+    },
+    inbox: {
+      loading: "Cargando las conversaciones…",
+      loadingMore: "Cargando más conversaciones…",
+      empty: "Aún no tienes conversaciones.",
+      countOne: "1 conversación",
+      countMany: "{count} conversaciones",
+      countMore: "{count} conversaciones cargadas. Hay más.",
+      noMessages: "Sin mensajes",
+      youPrefix: "Tú: ",
+      unread: "{count} sin leer",
+      loadMore: "Cargar más",
+      retry: "Reintentar",
+      pick: "Elige una conversación",
+      errors: {
+        network: "No hay conexión. Comprueba tu red y vuelve a intentarlo.",
+        timeout: "El servidor tarda demasiado en responder.",
+        server: "Ha habido un problema en el servidor.",
+        throttled: "Demasiadas peticiones seguidas. Espera un momento y vuelve a intentarlo.",
+        invalid: "No se han podido leer las conversaciones.",
+        unexpected: "Ha ocurrido un error inesperado. Vuelve a intentarlo.",
+      },
+    },
+    conversation: {
+      notFound: "Conversación no encontrada",
+      placeholder: "La conversación se mostrará aquí.",
+    },
   },
   session: {
     loggedOut: "Has salido",

@@ -97,7 +97,7 @@ Reglas para todas las tareas:
     - vitest, build y eslint en verde;
     - navegador a 375 × 667, 667 × 375 y 1280 × 800: la campana de 44 × 44 no tapa el logo ni el avatar; teclado; dos pestañas actualizan la campana; consola sin errores.
 
-- [ ] **T7. Bandeja de entrada y disposición de la mensajería.** RF-3, RF-4, RF-13
+- [x] **T7. Bandeja de entrada y disposición de la mensajería.** RF-3, RF-4, RF-13
   - Commit: `feat(messaging): add the inbox page`
   - Hecho cuando:
     - `/messages` espera con la sesión por comprobar y sin sesión lleva a entrar y vuelve;

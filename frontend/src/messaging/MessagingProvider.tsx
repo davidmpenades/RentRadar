@@ -5,6 +5,7 @@ import type { WhoAmIResult } from "../api/session";
 import { useSession } from "../session/SessionProvider";
 import { settleUnexpected } from "../session/sessionState";
 import { channelWanted, rejectionFollowUp, sessionAfterCheck } from "./channelLifecycle";
+import { createNoticeBus } from "./noticeBus";
 import { createRealtimeClient, realtimeUrl, type RealtimeStatus } from "./realtimeClient";
 import { createCoalescer, INITIAL_UNREAD, unreadReducer } from "./unread";
 
@@ -13,6 +14,8 @@ export type MessagingContextValue = {
   unreadCount: number | null;
   unreadAnnouncement: string;
   connection: RealtimeStatus;
+  // Las pantallas piden de nuevo lo suyo cuando llega un aviso o se recupera el canal; el aviso no trae datos
+  subscribeNotices: (listener: () => void) => () => void;
 };
 
 const MessagingContext = createContext<MessagingContextValue | null>(null);
@@ -29,6 +32,7 @@ export function MessagingProvider({ client, whoAmI, logError, children }: Messag
   const { status, expire } = useSession();
   const [unread, dispatch] = useReducer(unreadReducer, INITIAL_UNREAD);
   const [connection, setConnection] = useState<RealtimeStatus>("off");
+  const [notices] = useState(createNoticeBus);
   const wanted = channelWanted(status);
 
   useEffect(() => {
@@ -65,12 +69,18 @@ export function MessagingProvider({ client, whoAmI, logError, children }: Messag
       random: Math.random,
       isHidden: () => document.hidden,
       isOnline: () => navigator.onLine,
-      onNotice: () => void reloadUnread(),
+      onNotice: () => {
+        void reloadUnread();
+        notices.publish();
+      },
       onStatus: setConnection,
       onRejected: (code) => {
         if (rejectionFollowUp(code) === "checkSession") checkSession();
       },
-      onReconnected: () => void reloadUnread(),
+      onReconnected: () => {
+        void reloadUnread();
+        notices.publish();
+      },
     });
     const onVisibility = () => realtime.visibilityChanged();
     const onOnline = () => realtime.networkOnline();
@@ -87,11 +97,16 @@ export function MessagingProvider({ client, whoAmI, logError, children }: Messag
       realtime.stop();
       dispatch({ type: "reset" });
     };
-  }, [wanted, client, whoAmI, expire, logError]);
+  }, [wanted, client, whoAmI, expire, logError, notices]);
 
   const value = useMemo(
-    () => ({ unreadCount: unread.count, unreadAnnouncement: unread.announcement, connection }),
-    [unread.count, unread.announcement, connection],
+    () => ({
+      unreadCount: unread.count,
+      unreadAnnouncement: unread.announcement,
+      connection,
+      subscribeNotices: notices.subscribe,
+    }),
+    [unread.count, unread.announcement, connection, notices],
   );
 
   return <MessagingContext.Provider value={value}>{children}</MessagingContext.Provider>;
