@@ -15,6 +15,7 @@ from apps.messaging.selectors import (
     participant_condition,
     recent_message_count,
     unread_conversation_count,
+    unread_counts,
 )
 from apps.messaging.tests.conftest import NOW
 
@@ -271,3 +272,40 @@ def test_the_unread_count_is_one_query_whatever_the_number_of_conversations(
 
     assert queries() == one == 1
     assert Message.objects.count() == 6
+
+
+def test_the_counts_of_several_accounts_come_from_one_query(
+    conversation,
+    make_asset,
+    make_conversation,
+    owner,
+    interested,
+    stranger,
+    make_message,
+):
+    make_message(sender=owner)
+    second = make_conversation(the_asset=make_asset(title="Martillo"))
+    make_message(the_conversation=second, sender=interested)
+    make_message(the_conversation=second, sender=interested)
+
+    with CaptureQueriesContext(connection) as captured:
+        counts = unread_counts(user_ids=[interested.pk, owner.pk, stranger.pk])
+
+    assert counts == {interested.pk: 1, owner.pk: 1, stranger.pk: 0}
+    assert len(captured.captured_queries) == 1
+
+
+def test_the_counts_agree_with_the_count_of_one_account(
+    conversation, make_asset, make_conversation, owner, interested, make_message
+):
+    make_message(sender=owner, read_at=NOW)
+    make_message(sender=owner)
+    other = make_conversation(the_asset=make_asset(title="Martillo"))
+    make_message(the_conversation=other, sender=owner)
+
+    counts = unread_counts(user_ids={interested.pk, owner.pk})
+
+    assert counts == {
+        user.pk: unread_conversation_count(user_id=user.pk)
+        for user in (interested, owner)
+    }

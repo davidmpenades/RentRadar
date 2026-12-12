@@ -37,7 +37,8 @@ services:
       context: ./backend
       target: dev
     # 0.0.0.0 dentro del contenedor; fuera solo se publica en 127.0.0.1 (RF-7)
-    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+    # La API (8000) y el canal en tiempo real (8001) corren en el mismo contenedor
+    command: ["sh", "/app/dev-start.sh"]
     environment:
       DJANGO_ENV: ${DJANGO_ENV:?falta DJANGO_ENV en .env (copia .env.example)}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?falta DJANGO_SECRET_KEY en .env (copia .env.example)}
@@ -53,6 +54,7 @@ services:
       RUFF_NO_CACHE: "true"
     ports:
       - "127.0.0.1:8000:8000"
+      - "127.0.0.1:8001:8001"
     volumes:
       - ./backend:/app
       - ./.env.example:/.env.example:ro

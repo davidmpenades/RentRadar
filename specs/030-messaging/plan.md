@@ -78,7 +78,7 @@ Ideas que sostienen el plan:
 | `backend/config/tests/test_settings.py` | M (T1) | Capa de canales por entorno; orígenes exactos; ningún `.dominio` ni comodín; producción sin capa | RF-8, RF-12 |
 | `backend/config/realtime_asgi.py` | C (T4) | `configure_settings_module()` → `django.setup()` → `build_application()`. HTTP recibe siempre un 404 fijo; solo atiende `websocket`. No toca `config/asgi.py` | RF-8, RF-12 |
 | `backend/config/tests/test_entrypoints.py` | M (T4) | `"realtime": [sys.executable, "-c", "import config.realtime_asgi"]` en `ENTRYPOINTS` | RF-12 |
-| `backend/dev-start.sh` | C (T4) | Lanza `runserver 0.0.0.0:8000` y `uvicorn config.realtime_asgi:application --host 0.0.0.0 --port 8001 --ws websockets --ws-max-size 1024 --ws-ping-interval 20 --ws-ping-timeout 20 --no-proxy-headers --no-server-header --lifespan off --reload`. Reenvía TERM e INT, vigila los dos procesos con `kill -0` cada segundo y sale con código distinto de cero si muere uno | RF-8 |
+| `backend/dev-start.sh` | C (T4) | Lanza `runserver 0.0.0.0:8000` y `uvicorn config.realtime_asgi:application --host 0.0.0.0 --port 8001 --ws websockets-sansio --ws-max-size 1024 --ws-ping-interval 20 --ws-ping-timeout 20 --no-proxy-headers --no-server-header --lifespan off --reload`. Reenvía TERM e INT, vigila los dos procesos con `kill -0` cada segundo y sale con código distinto de cero si muere uno | RF-8 |
 | `backend/apps/messaging/__init__.py`, `apps.py` | C (T2) | App `messaging` | — |
 | `backend/apps/messaging/models.py` y `migrations/0001_initial.py` | C (T2) | `Conversation` y `Message` (ver «Modelo de datos») | RF-1 a RF-6, RF-10, RF-11 |
 | `backend/apps/messaging/text.py` | C (T2) | Reglas puras del texto: `normalize_message_text` y `message_text_error` | RF-2 |
@@ -654,7 +654,7 @@ Procedimiento de D-I:
 | `redis:8-alpine` arranca con `user: redis` y `cap_drop: ALL`; sin `protected-mode` acepta conexiones desde la red de Compose | La sesión principal con `up -d --no-deps redis backend` y su healthcheck | T1 |
 | `channels` 4.3 no necesita estar en `INSTALLED_APPS` para la capa ni para el consumer | El implementer, con Context7 y el arranque de T4 | T1, T4 |
 | `get_channel_layer()` devuelve `None` sin `CHANNEL_LAYERS` | Context7 y un test | T4 |
-| Uvicorn de la versión del lock admite `--ws websockets`, `--ws-max-size`, `--ws-ping-*`, `--no-server-header`, `--lifespan off` y `--reload` por sondeo sin `watchfiles` | Context7 y `uvicorn --help` en el contenedor | T4 |
+| Uvicorn de la versión del lock admite `--ws websockets-sansio`, `--ws-max-size`, `--ws-ping-*`, `--no-server-header`, `--lifespan off` y `--reload` por sondeo sin `watchfiles` | Context7 y `uvicorn --help` en el contenedor | T4 |
 | `WebsocketCommunicator.connect()` devuelve `(True, None)` tras aceptar y el cierre posterior llega por `receive_output()` como `websocket.close` con su código | Test de T4 (en rojo primero) | T4 |
 | `async_to_sync` en el hilo de los tests crea su bucle sin `AF_INET` (el `socketpair` de Linux es `AF_UNIX`) y la `InMemoryChannelLayer` funciona dentro de un mismo escenario | Test de T4 | T4 |
 | `SessionStore(key).load()` de una clave inexistente o caducada no escribe | Test con `CaptureQueriesContext` | T4 |

@@ -201,3 +201,27 @@ def unread_conversation_count(*, user_id) -> int:
         .filter(Exists(unread))
         .count()
     )
+
+
+def unread_counts(*, user_ids) -> dict[int, int]:
+    # Lo mismo que unread_conversation_count para varias cuentas, en una consulta
+    ids = set(user_ids)
+
+    def unread_for(user_id):
+        return Exists(
+            Message.objects.filter(
+                conversation_id=OuterRef("pk"), read_at__isnull=True
+            ).exclude(sender_id=user_id)
+        )
+
+    totals = Conversation.objects.filter(
+        Q(interested_id__in=ids) | Q(owner_id__in=ids)
+    ).aggregate(
+        **{
+            f"user_{user_id}": Count(
+                "pk", filter=participant_condition(user_id) & unread_for(user_id)
+            )
+            for user_id in ids
+        }
+    )
+    return {user_id: totals[f"user_{user_id}"] for user_id in ids}

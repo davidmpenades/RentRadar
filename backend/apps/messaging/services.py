@@ -13,6 +13,7 @@ from apps.messaging.errors import (
     ReadMarkInvalid,
 )
 from apps.messaging.models import Conversation, Message
+from apps.messaging.notifications import announce_after_commit
 from apps.messaging.rules import (
     CONVERSATION_WINDOW,
     CONVERSATIONS_PER_WINDOW,
@@ -141,6 +142,10 @@ def send_message(*, user_id, conversation_public_id, client_id, raw_text, clock)
                 Conversation.objects.filter(pk=conversation["pk"]).update(
                     last_message_at=now
                 )
+                announce_after_commit(
+                    user_ids={conversation["interested_id"], conversation["owner_id"]},
+                    conversation_public_id=conversation["public_id"],
+                )
             else:
                 failure = LimitReached(wait)
 
@@ -160,7 +165,15 @@ def mark_read(*, user_id, conversation_public_id, up_to_public_id, clock) -> int
     if up_to is None:
         raise ReadMarkInvalid
     # Solo lo recibido y hasta X: lo que llegó después, o lo propio, no cambia
-    Message.objects.filter(
-        conversation_id=conversation["pk"], id__lte=up_to, read_at__isnull=True
-    ).exclude(sender_id=user_id).update(read_at=_aware(clock()))
+    changed = (
+        Message.objects.filter(
+            conversation_id=conversation["pk"], id__lte=up_to, read_at__isnull=True
+        )
+        .exclude(sender_id=user_id)
+        .update(read_at=_aware(clock()))
+    )
+    if changed:
+        announce_after_commit(
+            user_ids={user_id}, conversation_public_id=conversation["public_id"]
+        )
     return unread_conversation_count(user_id=user_id)

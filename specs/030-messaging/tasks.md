@@ -55,7 +55,7 @@ Reglas para todas las tareas:
     - mutación (a) hecha;
     - petición real de punta a punta: el visitante recibe 401 y una cuenta aprobada, su bandeja vacía.
 
-- [ ] **T4. Canal en tiempo real y publicación de avisos.** RF-8, RF-12
+- [x] **T4. Canal en tiempo real y publicación de avisos.** RF-8, RF-12
   - Commit: `feat(messaging): push change notices over a websocket channel`
   - Requiere: la sesión principal ejecuta `docker compose up -d --no-deps redis backend` (nuevo `command` y puerto 8001); en el host, reiniciar `npm run dev` tras cambiar `vite.config.ts`.
   - Toca seguridad y privacidad.

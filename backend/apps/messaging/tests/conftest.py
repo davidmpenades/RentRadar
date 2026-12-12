@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+from channels.layers import channel_layers, get_channel_layer
 
 from apps.assets.services import create_asset, update_asset
 from apps.categories.models import Category
@@ -122,3 +123,19 @@ def make_message(conversation, interested):
         return message
 
     return build
+
+
+async def _keep_connections(*args, **kwargs):
+    return None
+
+
+@pytest.fixture
+def layer(monkeypatch):
+    # Channels cierra las conexiones de BD en cada evento: aquí no hay BD que cerrar,
+    # y en un test con BD rompería su transacción
+    for module in ("channels.consumer", "channels.generic.websocket"):
+        monkeypatch.setattr(f"{module}.aclose_old_connections", _keep_connections)
+    # La capa en memoria es una sola por proceso: cada test empieza con una vacía
+    channel_layers.backends.clear()
+    yield get_channel_layer()
+    channel_layers.backends.clear()

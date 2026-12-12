@@ -1,5 +1,7 @@
+import functools
 import json
 
+from asgiref.sync import async_to_sync
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
@@ -74,3 +76,12 @@ def use_timer(monkeypatch):
     # staticmethod: una función normal recibiría la instancia como primer argumento
     monkeypatch.setattr(ReadAllowance, "timer", staticmethod(timer))
     return timer
+
+
+def scenario(function):
+    # Un escenario asíncrono por test, sin pytest-asyncio
+    @functools.wraps(function)
+    def wrapper(*args, **kwargs):
+        async_to_sync(function)(*args, **kwargs)
+
+    return wrapper
