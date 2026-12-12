@@ -80,6 +80,15 @@ export const es = {
     logout: "Salir",
     accountMenu: "Menú de la cuenta",
     profile: "Mi perfil",
+    messages: "Mensajes",
+    messagesUnreadOne: "Mensajes: 1 conversación con mensajes sin leer",
+    messagesUnreadMany: "Mensajes: {count} conversaciones con mensajes sin leer",
+    messagesAnnounceNone: "No tienes conversaciones con mensajes sin leer.",
+    messagesAnnounceOne: "Tienes mensajes sin leer en 1 conversación.",
+    messagesAnnounceMany: "Tienes mensajes sin leer en {count} conversaciones.",
+  },
+  messaging: {
+    reconnecting: "Reconectando… los mensajes nuevos pueden tardar",
   },
   session: {
     loggedOut: "Has salido",

@@ -87,7 +87,7 @@ Reglas para todas las tareas:
     - vitest, build y eslint en verde;
     - mutaciones M6 y M7 hechas.
 
-- [ ] **T6. Campana, ciclo de vida del canal y aviso de conexión.** RF-7, RF-8, RF-9, RF-12
+- [x] **T6. Campana, ciclo de vida del canal y aviso de conexión.** RF-7, RF-8, RF-9, RF-12
   - Commit: `feat(app): add the unread bell and the realtime connection`
   - Hecho cuando:
     - con sesión hay un solo socket por pestaña, que se cierra al salir, al caducar y con la sesión por comprobar;

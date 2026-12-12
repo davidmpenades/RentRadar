@@ -11,12 +11,14 @@ import { TopBar } from "./TopBar";
 const noop = () => {};
 const ACTIONS: TopBarAction[] = ["none", "anonymous", "account"];
 
-const bar = (action: TopBarAction, logoutPending = false) =>
+const bar = (action: TopBarAction, logoutPending = false, unreadCount: number | null = null) =>
   renderToStaticMarkup(
     createElement(TopBar, {
       action,
       path: "/map",
       logoutPending,
+      unreadCount,
+      unreadAnnouncement: "",
       onNavigate: noop,
       onLogout: noop,
       accountButtonRef: createRef<HTMLButtonElement>(),
@@ -131,6 +133,31 @@ describe("TopBar", () => {
       expect(es.topBar.profile).toBe("Mi perfil");
       expect(es.topBar.accountMenu).toBe("Menú de la cuenta");
       expect(es.topBar.logout).toBe("Salir");
+    });
+  });
+
+  describe("la campana de mensajes", () => {
+    const bell = (html: string) => links(html).find((tag) => tag.includes('href="/messages"')) ?? "";
+
+    it.each<TopBarAction>(["none", "anonymous"])("con %s la barra no la tiene", (action) => {
+      expect(bar(action, false, 3)).not.toContain("/messages");
+    });
+
+    it("con sesión es un enlace a /messages de 44 × 44 px", () => {
+      const link = bell(bar("account"));
+      expect(link).not.toBe("");
+      expect(classesOf(link)).toEqual(expect.arrayContaining(["btn", "size-11", "px-0"]));
+    });
+
+    it("va antes que el botón de la cuenta, en el mismo grupo a la derecha", () => {
+      const html = bar("account");
+      expect(html.indexOf('href="/messages"')).toBeLessThan(html.indexOf(`aria-label="${es.topBar.accountMenu}"`));
+      const group = html.match(/<div class="flex items-center gap-2">.*?<div class="relative"/s)?.[0] ?? "";
+      expect(group).toContain('href="/messages"');
+    });
+
+    it("su nombre lleva el número de no leídos", () => {
+      expect(bell(bar("account", false, 3))).toContain("Mensajes: 3 conversaciones con mensajes sin leer");
     });
   });
 

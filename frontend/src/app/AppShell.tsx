@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 
 import { useFreeZoneTop } from "../map/useFreeZoneTop";
+import { connectionNoticeVisible } from "../messaging/channelLifecycle";
+import { useMessaging } from "../messaging/MessagingProvider";
 import type { HomeSearch } from "../landing/homeSearch";
 import { HomePage } from "../pages/HomePage";
 import { LegalPage } from "../pages/LegalPage";
@@ -11,6 +13,7 @@ import { ProfilePage } from "../pages/ProfilePage";
 import { RegisterPage } from "../pages/RegisterPage";
 import { useSession } from "../session/SessionProvider";
 import { topBarAction } from "../session/sessionState";
+import { ConnectionNotice } from "./ConnectionNotice";
 import { LogoutNotice } from "./LogoutNotice";
 import { closeDetailAction, FROM_MAP_STATE, type AppNavigator } from "./navigation";
 import { NotFoundPage } from "./NotFoundPage";
@@ -59,6 +62,7 @@ function Page({
 export function AppShell({ navigator, handoff }: AppShellProps) {
   const path = useSyncExternalStore(navigator.subscribe, navigator.getPath);
   const session = useSession();
+  const messaging = useMessaging();
   const loginRef = useRef<HTMLAnchorElement>(null);
   const accountButtonRef = useRef<HTMLButtonElement>(null);
   const zoneRef = useRef<HTMLDivElement>(null);
@@ -96,11 +100,14 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
         action={topBarAction(session.status)}
         path={path}
         logoutPending={session.logoutPending}
+        unreadCount={messaging.unreadCount}
+        unreadAnnouncement={messaging.unreadAnnouncement}
         onNavigate={navigator.navigate}
         onLogout={session.logout}
         loginRef={loginRef}
         accountButtonRef={accountButtonRef}
       />
+      <ConnectionNotice visible={connectionNoticeVisible(messaging.connection)} />
       {/* Recibe el foco por código y no es un control; el ! es necesario porque la regla global :focus-visible no va en una capa */}
       <div ref={zoneRef} tabIndex={-1} className="notice-host relative min-h-0 flex-1 outline-none!">
         <LogoutNotice notice={session.notice} onRetry={session.logout} onDismiss={session.dismissNotice} />
