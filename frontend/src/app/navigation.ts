@@ -8,6 +8,7 @@ type HistoryLike = {
 type NavigatorOptions = {
   history: HistoryLike;
   getPathname: () => string;
+  getSearch: () => string;
   addPopStateListener: (listener: () => void) => void;
 };
 
@@ -29,6 +30,7 @@ export function closeConversationAction(state: unknown): "back" | "toInbox" {
 
 export type AppNavigator = {
   getPath(): string;
+  getSearch(): string;
   navigate(path: string, state?: unknown): void;
   replace(path: string): void;
   back(): void;
@@ -45,7 +47,7 @@ type ClickLike = {
   defaultPrevented: boolean;
 };
 
-export function createNavigator({ history, getPathname, addPopStateListener }: NavigatorOptions): AppNavigator {
+export function createNavigator({ history, getPathname, getSearch, addPopStateListener }: NavigatorOptions): AppNavigator {
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of listeners) listener();
@@ -55,6 +57,7 @@ export function createNavigator({ history, getPathname, addPopStateListener }: N
 
   return {
     getPath: getPathname,
+    getSearch,
     navigate(path, state = null) {
       if (path === getPathname()) return;
       history.pushState(state, "", path);

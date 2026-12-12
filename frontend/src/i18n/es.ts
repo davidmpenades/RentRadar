@@ -9,7 +9,7 @@ export const es = {
     demo: {
       title: "Esto es una demostración",
       intro:
-        "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes son de ejemplo: aquí no se alquila, no se paga ni se contacta con nadie.",
+        "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes son de ejemplo: aquí no se alquila ni se paga, y los mensajes a los bienes de ejemplo no los lee nadie.",
       browse:
         "Sin iniciar sesión puedes ver el mapa y los bienes de ejemplo: busca un municipio y mira los de esa zona. Cada bien aparece en una zona aproximada, no en su dirección exacta.",
       question: "¿Quieres entrar con una cuenta? Crea la tuya: podrás entrar cuando se apruebe.",
@@ -302,6 +302,21 @@ export const es = {
     backToMap: "Volver al mapa",
     retry: "Reintentar",
     approximate: "Zona aproximada de unos {radius}. La ubicación exacta no se publica.",
+    contact: {
+      label: "Contactar",
+      retry: "Reintentar",
+      errors: {
+        own: "Este bien es tuyo: no puedes escribirte a ti mismo.",
+        unavailable: "Este bien no está disponible.",
+        throttled: "Has abierto muchas conversaciones hoy. Inténtalo dentro de {wait}.",
+      },
+      wait: {
+        minute: "1 minuto",
+        minutes: "{count} minutos",
+        hour: "1 hora",
+        hours: "{count} horas",
+      },
+    },
     carousel: {
       label: "Fotos del bien",
       roleDescription: "carrusel",

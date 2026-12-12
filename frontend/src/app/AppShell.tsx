@@ -18,7 +18,7 @@ import { ConnectionNotice } from "./ConnectionNotice";
 import { LogoutNotice } from "./LogoutNotice";
 import { closeConversationAction, closeDetailAction, FROM_MAP_STATE, type AppNavigator } from "./navigation";
 import { NotFoundPage } from "./NotFoundPage";
-import { loginPathFor } from "./returnAfterLogin";
+import { leaveAfterLogin, loginPathFor } from "./returnAfterLogin";
 import { assetIdOf, assetPath, movesFocusToZone, resolveRoute, type Route } from "./route";
 import { launchSearch, type SearchHandoff } from "./searchHandoff";
 import { TopBar } from "./TopBar";
@@ -36,6 +36,7 @@ type PageProps = {
   onOpenAsset: (id: string) => void;
   onCloseAsset: () => void;
   onLeaveToMap: () => void;
+  onLeaveAfterLogin: () => void;
   onLeaveToLogin: () => void;
   onLeaveToLoginFrom: (from: string) => void;
   onCloseConversation: () => void;
@@ -51,6 +52,7 @@ function Page({
   onOpenAsset,
   onCloseAsset,
   onLeaveToMap,
+  onLeaveAfterLogin,
   onLeaveToLogin,
   onLeaveToLoginFrom,
   onCloseConversation,
@@ -60,7 +62,7 @@ function Page({
   if (route === "home") return <HomePage onNavigate={onNavigate} onSearch={onSearch} />;
   if (route === "notFound") return <NotFoundPage />;
   if (route === "register" || route === "redirectToRegister") return <RegisterPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
-  if (route === "login" || route === "redirectToLogin") return <LoginPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
+  if (route === "login" || route === "redirectToLogin") return <LoginPage onLeave={onLeaveAfterLogin} onNavigate={onNavigate} />;
   if (route === "legal" || route === "redirectToLegal") return <LegalPage />;
   if (route === "privacy" || route === "redirectToPrivacy") return <PrivacyPage />;
   if (route === "profile" || route === "redirectToProfile") return <ProfilePage onLeave={onLeaveToLogin} />;
@@ -86,7 +88,15 @@ function Page({
       />
     );
   }
-  return <MapPage handoff={handoff} detailId={detailId} onOpenAsset={onOpenAsset} onCloseAsset={onCloseAsset} />;
+  return (
+    <MapPage
+      handoff={handoff}
+      detailId={detailId}
+      onOpenAsset={onOpenAsset}
+      onCloseAsset={onCloseAsset}
+      onNavigate={onNavigate}
+    />
+  );
 }
 
 export function AppShell({ navigator, handoff }: AppShellProps) {
@@ -99,6 +109,8 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
   const shownPath = useRef(path);
   // replace y no navigate: Atrás no debe volver al formulario
   const leaveToMap = useCallback(() => navigator.replace("/map"), [navigator]);
+  // Tras entrar se vuelve al destino válido de la dirección de entrada; sin él, al mapa
+  const leaveAfterLoginTo = useCallback(() => leaveAfterLogin(navigator), [navigator]);
   const leaveToLogin = useCallback(() => navigator.replace("/login"), [navigator]);
   // La mensajería recuerda a dónde volver: el destino viaja en la dirección de entrada
   const leaveToLoginFrom = useCallback((from: string) => navigator.replace(loginPathFor(from)), [navigator]);
@@ -156,6 +168,7 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
           onOpenAsset={openAsset}
           onCloseAsset={closeAsset}
           onLeaveToMap={leaveToMap}
+          onLeaveAfterLogin={leaveAfterLoginTo}
           onLeaveToLogin={leaveToLogin}
           onLeaveToLoginFrom={leaveToLoginFrom}
           onCloseConversation={closeConversation}

@@ -122,7 +122,7 @@ Reglas para todas las tareas:
     - vitest, build y eslint en verde;
     - navegador a tres anchos con dos cuentas: tiempo real, 2000 caracteres sin espacios, etiquetas como texto, ráfaga de 21 y teclado completo.
 
-- [ ] **T9. «Contactar» en la ficha y vuelta tras entrar.** RF-1, RF-3, RF-10, RF-11
+- [x] **T9. «Contactar» en la ficha y vuelta tras entrar.** RF-1, RF-3, RF-10, RF-11
   - Commit: `feat(detail): contact the owner from the asset detail`
   - Requiere: D-L resuelta por el responsable: si «ni se contacta con nadie» habla de usuarios que se escriben, se corrige en este commit y se anota como desviación; si habla de servidores de terceros, no se toca.
   - Toca seguridad (destino de vuelta).

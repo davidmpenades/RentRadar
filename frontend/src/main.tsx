@@ -20,6 +20,7 @@ if (redirect) window.history.replaceState(null, "", redirect);
 const appNavigator = createNavigator({
   history: window.history,
   getPathname: () => window.location.pathname,
+  getSearch: () => window.location.search,
   addPopStateListener: (listener) => window.addEventListener("popstate", listener),
 });
 const searchHandoff = createSearchHandoff();

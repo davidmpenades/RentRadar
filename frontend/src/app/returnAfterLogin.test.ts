@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loginPathFor, validReturnPath } from "./returnAfterLogin";
+import { leaveAfterLogin, loginPathFor, returnDestination, validReturnPath } from "./returnAfterLogin";
 
 const ID = "6f0c1d52-8c1a-4b7e-9f55-2f6c2f0b7a10";
 
@@ -62,4 +62,90 @@ describe("loginPathFor", () => {
       expect(loginPathFor(path)).toBe("/login");
     },
   );
+});
+
+const asQuery = (next: string) => `?next=${encodeURIComponent(next)}`;
+
+describe("returnDestination", () => {
+  it.each([`/map/assets/${ID}`, `/messages/${ID}`, "/messages", "/map?x=1"])("vuelve a %j si viene en next", (path) => {
+    expect(returnDestination(asQuery(path))).toBe(path);
+  });
+
+  it("acepta next sin codificar, como lo escribiría una persona", () => {
+    expect(returnDestination(`?next=/map/assets/${ID}`)).toBe(`/map/assets/${ID}`);
+  });
+
+  it.each(["", "?", "?next=", "?other=/messages", "?nexts=/messages"])("sin next (%j) el destino es /map", (search) => {
+    expect(returnDestination(search)).toBe("/map");
+  });
+
+  it.each([
+    ["dos barras", "//evil.example"],
+    ["esquema https", "https://evil.example"],
+    ["barra invertida", "/\\evil.example"],
+    ["esquema javascript", "javascript:alert(1)"],
+    ["tabulador", "/\t/evil.example"],
+    ["salto de línea", "/\n/evil.example"],
+    ["nulo", "/map\u0000"],
+  ])("ignora un next con %s y va a /map", (_label, next) => {
+    expect(returnDestination(asQuery(next))).toBe("/map");
+  });
+
+  it.each([
+    ["dos barras codificadas", "?next=%2F%2Fevil.example"],
+    ["dos barras con la barra codificada y la segunda en claro", "?next=%2F/evil.example"],
+    ["barra invertida codificada", "?next=%2F%5Cevil.example"],
+    ["tabulador codificado", "?next=%2F%09%2Fevil.example"],
+    ["salto de línea codificado", "?next=%2F%0A%2Fevil.example"],
+    ["esquema con los dos puntos codificados", "?next=https%3A%2F%2Fevil.example"],
+    ["destino codificado dos veces (no empieza por barra)", "?next=%252F%252Fevil.example"],
+  ])("ignora un next con %s y va a /map", (_label, search) => {
+    expect(returnDestination(search)).toBe("/map");
+  });
+
+  it("con varios next manda el primero, y si no vale no busca otro", () => {
+    expect(returnDestination("?next=%2F%2Fevil.example&next=%2Fmessages")).toBe("/map");
+    expect(returnDestination("?next=%2Fmessages&next=%2F%2Fevil.example")).toBe("/messages");
+  });
+});
+
+describe("leaveAfterLogin", () => {
+  function fakeNavigator(search: string) {
+    const replaced: string[] = [];
+    return {
+      replaced,
+      navigator: { getSearch: () => search, replace: (path: string) => replaced.push(path) },
+    };
+  }
+
+  it("navega con replace al destino de la dirección en el momento de salir", () => {
+    const { navigator, replaced } = fakeNavigator(asQuery(`/map/assets/${ID}`));
+    leaveAfterLogin(navigator);
+    expect(replaced).toEqual([`/map/assets/${ID}`]);
+  });
+
+  it("con una conversación como destino vuelve a ella", () => {
+    const { navigator, replaced } = fakeNavigator(asQuery(`/messages/${ID}`));
+    leaveAfterLogin(navigator);
+    expect(replaced).toEqual([`/messages/${ID}`]);
+  });
+
+  it("sin next el destino sigue siendo /map", () => {
+    const { navigator, replaced } = fakeNavigator("");
+    leaveAfterLogin(navigator);
+    expect(replaced).toEqual(["/map"]);
+  });
+
+  it.each([
+    "//evil.example",
+    "https://evil.example",
+    "/\\evil.example",
+    "javascript:alert(1)",
+    "/\t/evil.example",
+    "/map\u0000",
+  ])("con el destino %j no sale a ningún sitio ajeno: va a /map", (next) => {
+    const { navigator, replaced } = fakeNavigator(asQuery(next));
+    leaveAfterLogin(navigator);
+    expect(replaced).toEqual(["/map"]);
+  });
 });
