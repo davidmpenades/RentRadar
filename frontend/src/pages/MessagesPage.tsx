@@ -143,7 +143,7 @@ export function MessagesPage({ route, path, onLeaveToLogin, onCloseConversation,
     <main className="flex h-full min-h-0">
       {layout.inbox && (
         <Column
-          className={`h-full overflow-y-auto bg-white ${wide ? "w-[340px] shrink-0 border-r border-ink/10" : "w-full"}`}
+          className={`relative h-full overflow-y-auto bg-white ${wide ? "w-[340px] shrink-0 border-r border-ink/10" : "w-full"}`}
         >
           <InboxView
             state={state}
