@@ -1,21 +1,24 @@
-import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 
 import type { MessagingClient } from "../api/messaging";
 import type { WhoAmIResult } from "../api/session";
 import { useSession } from "../session/SessionProvider";
 import { settleUnexpected } from "../session/sessionState";
 import { channelWanted, rejectionFollowUp, sessionAfterCheck } from "./channelLifecycle";
-import { createNoticeBus } from "./noticeBus";
+import { createNoticeBus, type BusEvent } from "./noticeBus";
 import { createRealtimeClient, realtimeUrl, type RealtimeStatus } from "./realtimeClient";
-import { createCoalescer, INITIAL_UNREAD, unreadReducer } from "./unread";
+import { createEchoFilter, createPacedRefresh } from "./refreshPolicy";
+import { INITIAL_UNREAD, unreadReducer } from "./unread";
 
 export type MessagingContextValue = {
   // null mientras no se sabe o si el contador falla: la campana no pinta número
   unreadCount: number | null;
   unreadAnnouncement: string;
   connection: RealtimeStatus;
-  // Las pantallas piden de nuevo lo suyo cuando llega un aviso o se recupera el canal; el aviso no trae datos
-  subscribeNotices: (listener: () => void) => () => void;
+  // Las pantallas piden de nuevo lo suyo cuando llega un aviso o se recupera el canal; el aviso nunca trae contenido
+  subscribeNotices: (listener: (event: BusEvent) => void) => () => void;
+  // Esta pestaña acaba de marcar como leída una conversación: el contador que devolvió la marca sustituye a una lectura y su aviso eco se ignora
+  applyUnreadCount: (conversationId: string, unreadConversations: number) => void;
 };
 
 const MessagingContext = createContext<MessagingContextValue | null>(null);
@@ -33,6 +36,7 @@ export function MessagingProvider({ client, whoAmI, logError, children }: Messag
   const [unread, dispatch] = useReducer(unreadReducer, INITIAL_UNREAD);
   const [connection, setConnection] = useState<RealtimeStatus>("off");
   const [notices] = useState(createNoticeBus);
+  const [echoes] = useState(() => createEchoFilter(Date.now));
   const wanted = channelWanted(status);
 
   useEffect(() => {
@@ -46,7 +50,7 @@ export function MessagingProvider({ client, whoAmI, logError, children }: Messag
     };
 
     // Cada aviso es una pista: el número sale siempre de la petición, nunca del aviso
-    const reloadUnread = createCoalescer(async () => {
+    const reloadUnread = createPacedRefresh(async () => {
       const outcome = await settleUnexpected(() => client.getUnreadCount(signal), report);
       if (signal.aborted) return;
       if (outcome.kind === "loaded") dispatch({ type: "loaded", count: outcome.unreadConversations });
@@ -69,17 +73,18 @@ export function MessagingProvider({ client, whoAmI, logError, children }: Messag
       random: Math.random,
       isHidden: () => document.hidden,
       isOnline: () => navigator.onLine,
-      onNotice: () => {
-        void reloadUnread();
-        notices.publish();
+      onNotice: (notice) => {
+        if (echoes.consume(notice)) return;
+        reloadUnread.request();
+        notices.publish({ kind: "notice", notice });
       },
       onStatus: setConnection,
       onRejected: (code) => {
         if (rejectionFollowUp(code) === "checkSession") checkSession();
       },
       onReconnected: () => {
-        void reloadUnread();
-        notices.publish();
+        reloadUnread.request();
+        notices.publish({ kind: "reconnected" });
       },
     });
     const onVisibility = () => realtime.visibilityChanged();
@@ -88,16 +93,26 @@ export function MessagingProvider({ client, whoAmI, logError, children }: Messag
     window.addEventListener("online", onOnline);
 
     realtime.start();
-    void reloadUnread();
+    reloadUnread.request();
 
     return () => {
       controller.abort();
+      reloadUnread.cancel();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", onOnline);
       realtime.stop();
       dispatch({ type: "reset" });
     };
-  }, [wanted, client, whoAmI, expire, logError, notices]);
+  }, [wanted, client, whoAmI, expire, logError, notices, echoes]);
+
+  const applyUnreadCount = useCallback(
+    (conversationId: string, unreadConversations: number) => {
+      dispatch({ type: "loaded", count: unreadConversations });
+      echoes.expect(conversationId, unreadConversations);
+      notices.publish({ kind: "read", conversationId });
+    },
+    [echoes, notices],
+  );
 
   const value = useMemo(
     () => ({
@@ -105,8 +120,9 @@ export function MessagingProvider({ client, whoAmI, logError, children }: Messag
       unreadAnnouncement: unread.announcement,
       connection,
       subscribeNotices: notices.subscribe,
+      applyUnreadCount,
     }),
-    [unread.count, unread.announcement, connection, notices],
+    [unread.count, unread.announcement, connection, notices, applyUnreadCount],
   );
 
   return <MessagingContext.Provider value={value}>{children}</MessagingContext.Provider>;

@@ -91,6 +91,27 @@ export function readTarget({ visible, atBottom: isAtBottom, messages, lastMarked
   return unmarked.some((message) => !message.from_me) ? last.id : null;
 }
 
+// Una marca en vuelo a la vez: lo que llega mientras tanto se recuerda y, si la marca acierta, se marca después. Un fallo no se repite solo
+export function createReadMarker(send: (upTo: string) => Promise<boolean>): (upTo: string) => void {
+  let inFlight = false;
+  let queued: string | null = null;
+
+  async function run(upTo: string): Promise<void> {
+    inFlight = true;
+    const marked = await send(upTo).finally(() => {
+      inFlight = false;
+    });
+    const next = queued;
+    queued = null;
+    if (marked && next !== null && next !== upTo) await run(next);
+  }
+
+  return (upTo) => {
+    if (inFlight) queued = upTo;
+    else void run(upTo);
+  };
+}
+
 function oneLine(text: string): string {
   const flattened = text.replace(/\s+/g, " ").trim();
   const points = [...flattened];

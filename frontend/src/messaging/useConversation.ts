@@ -7,21 +7,22 @@ import {
   conversationFailure,
   conversationLoadResult,
   conversationReducer,
+  createReadMarker,
   INITIAL_CONVERSATION,
   MESSAGE_PAGE_SIZE,
 } from "./conversationState";
 import { useMessaging } from "./MessagingProvider";
-import { createCoalescer } from "./unread";
+import { createPacedRefresh } from "./refreshPolicy";
 
 // Una conversación abierta: se carga, se refresca cuando llega un aviso y marca lo leído. Se monta con la clave de su id
 export function useConversation(conversationId: string, expire: () => void) {
-  const { subscribeNotices } = useMessaging();
+  const { subscribeNotices, applyUnreadCount } = useMessaging();
   const [state, dispatch] = useReducer(conversationReducer, INITIAL_CONVERSATION);
   const [now, setNow] = useState(() => new Date());
   const [attempt, setAttempt] = useState(0);
   const controllerRef = useRef<AbortController | null>(null);
   const olderInFlight = useRef(false);
-  const markInFlight = useRef(false);
+  const markerRef = useRef<((upTo: string) => void) | null>(null);
 
   useEffect(() => {
     // Al salir o al reintentar, lo que aún vuele no se aplica
@@ -51,7 +52,7 @@ export function useConversation(conversationId: string, expire: () => void) {
     const loaded = load();
 
     // Cada aviso es una pista: se vuelve a pedir la última página y nunca se pinta lo que trae el aviso
-    const refresh = createCoalescer(async () => {
+    const refresh = createPacedRefresh(async () => {
       if (!(await loaded)) return;
       const outcome = await settleUnexpected(
         () => messagingClient.listMessages(conversationId, { limit: MESSAGE_PAGE_SIZE }, signal),
@@ -65,16 +66,30 @@ export function useConversation(conversationId: string, expire: () => void) {
         dispatch({ type: "refreshed", page: outcome.page });
       }
     });
-    const unsubscribe = subscribeNotices(() => void refresh());
+    const unsubscribe = subscribeNotices((event) => {
+      if (event.kind !== "read") refresh.request();
+    });
+
+    // Un fallo no se ve ni se repite solo: el siguiente cambio de la conversación vuelve a intentarlo
+    markerRef.current = createReadMarker(async (upTo) => {
+      const outcome = await settleUnexpected(() => messagingClient.markConversationRead(conversationId, upTo, signal), report);
+      if (signal.aborted) return false;
+      if (outcome.kind === "expired") expire();
+      if (outcome.kind !== "marked") return false;
+      dispatch({ type: "marked", upTo });
+      applyUnreadCount(conversationId, outcome.unreadConversations);
+      return true;
+    });
 
     return () => {
       controller.abort();
+      refresh.cancel();
       unsubscribe();
       controllerRef.current = null;
+      markerRef.current = null;
       olderInFlight.current = false;
-      markInFlight.current = false;
     };
-  }, [conversationId, attempt, expire, subscribeNotices]);
+  }, [conversationId, attempt, expire, subscribeNotices, applyUnreadCount]);
 
   const retry = useCallback(() => {
     dispatch({ type: "retry" });
@@ -121,25 +136,7 @@ export function useConversation(conversationId: string, expire: () => void) {
     [conversationId, expire],
   );
 
-  // Un fallo no se ve ni se repite solo: el siguiente cambio de la conversación vuelve a intentarlo
-  const markRead = useCallback(
-    (upTo: string) => {
-      const controller = controllerRef.current;
-      if (!controller || markInFlight.current) return;
-      const { signal } = controller;
-      markInFlight.current = true;
-      const report = (error: unknown) => {
-        if (!signal.aborted) console.error(error);
-      };
-      void settleUnexpected(() => messagingClient.markConversationRead(conversationId, upTo, signal), report).then((outcome) => {
-        markInFlight.current = false;
-        if (signal.aborted) return;
-        if (outcome.kind === "marked") dispatch({ type: "marked", upTo });
-        else if (outcome.kind === "expired") expire();
-      });
-    },
-    [conversationId, expire],
-  );
+  const markRead = useCallback((upTo: string) => markerRef.current?.(upTo), []);
 
   return { state, now, retry, loadOlder, send, markRead };
 }

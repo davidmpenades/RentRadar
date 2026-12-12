@@ -10,6 +10,7 @@ import {
   conversationLoadResult,
   conversationReducer,
   conversationStatusText,
+  createReadMarker,
   groupByDay,
   incomingAnnouncement,
   INITIAL_CONVERSATION,
@@ -466,5 +467,93 @@ describe("conversationStatusText", () => {
 
   it("sin novedades, vacío", () => {
     expect(conversationStatusText({ ...INITIAL_CONVERSATION, status: "ready", conversation, messages: [msg(1)] })).toBe("");
+  });
+});
+
+describe("createReadMarker", () => {
+  // Cada envío queda abierto hasta que el test lo resuelve
+  function marker() {
+    const sent: string[] = [];
+    const settle: ((marked: boolean) => void)[] = [];
+    const request = createReadMarker((upTo) => {
+      sent.push(upTo);
+      return new Promise<boolean>((resolve) => settle.push(resolve));
+    });
+    const finish = async (marked: boolean) => {
+      settle.shift()?.(marked);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    return { request, sent, finish };
+  }
+
+  it("sin nada en vuelo, marca al momento", () => {
+    const { request, sent } = marker();
+    request(uuid(5));
+    expect(sent).toEqual([uuid(5)]);
+  });
+
+  it("un mensaje que llega con la marca en vuelo se marca al terminar la anterior", async () => {
+    const { request, sent, finish } = marker();
+    request(uuid(5));
+    request(uuid(6));
+    expect(sent).toEqual([uuid(5)]);
+
+    await finish(true);
+
+    expect(sent).toEqual([uuid(5), uuid(6)]);
+  });
+
+  it("de varios mensajes llegados en vuelo solo marca hasta el último", async () => {
+    const { request, sent, finish } = marker();
+    request(uuid(5));
+    request(uuid(6));
+    request(uuid(7));
+
+    await finish(true);
+
+    expect(sent).toEqual([uuid(5), uuid(7)]);
+  });
+
+  it("sin mensaje nuevo, al terminar no vuelve a marcar", async () => {
+    const { request, sent, finish } = marker();
+    request(uuid(5));
+    request(uuid(5));
+
+    await finish(true);
+
+    expect(sent).toEqual([uuid(5)]);
+  });
+
+  it("si la marca falla no se repite sola, ni siquiera lo llegado mientras tanto", async () => {
+    const { request, sent, finish } = marker();
+    request(uuid(5));
+    request(uuid(6));
+
+    await finish(false);
+
+    expect(sent).toEqual([uuid(5)]);
+  });
+
+  it("tras un fallo, la siguiente petición vuelve a marcar", async () => {
+    const { request, sent, finish } = marker();
+    request(uuid(5));
+    await finish(false);
+
+    request(uuid(6));
+
+    expect(sent).toEqual([uuid(5), uuid(6)]);
+  });
+
+  it("una marca encadenada también retiene lo que llega durante ella", async () => {
+    const { request, sent, finish } = marker();
+    request(uuid(5));
+    request(uuid(6));
+    await finish(true);
+    request(uuid(7));
+    expect(sent).toEqual([uuid(5), uuid(6)]);
+
+    await finish(true);
+
+    expect(sent).toEqual([uuid(5), uuid(6), uuid(7)]);
   });
 });

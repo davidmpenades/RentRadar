@@ -19,3 +19,8 @@ export function messagingLayout(route: "messages" | "conversation", wide: boolea
   if (!wide) return route === "messages" ? { inbox: true, pane: "none" } : { inbox: false, pane: "conversation" };
   return { inbox: true, pane: route === "messages" ? "chooser" : "conversation" };
 }
+
+// La bandeja solo se pide si se ve: en una columna, con una conversación abierta no está en pantalla
+export function inboxWanted(access: MessagingAccess, layout: MessagingLayout): boolean {
+  return access === "show" && layout.inbox;
+}

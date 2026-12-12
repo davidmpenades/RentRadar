@@ -7,9 +7,9 @@ import { es } from "../i18n/es";
 import { ConversationPane } from "../messaging/ConversationPane";
 import { INITIAL_INBOX, inboxReducer, inboxView } from "../messaging/inboxState";
 import { InboxView } from "../messaging/InboxView";
-import { messagingAccess, messagingLayout } from "../messaging/messagingAccess";
+import { inboxWanted, messagingAccess, messagingLayout } from "../messaging/messagingAccess";
 import { useMessaging } from "../messaging/MessagingProvider";
-import { createCoalescer } from "../messaging/unread";
+import { createPacedRefresh } from "../messaging/refreshPolicy";
 import { useSession } from "../session/SessionProvider";
 import { settleUnexpected } from "../session/sessionState";
 import { useWideLayout } from "../ui/useWideLayout";
@@ -44,7 +44,7 @@ function useInbox(enabled: boolean, expire: () => void) {
     };
 
     // Cada aviso es una pista: la lista se vuelve a pedir y nunca se pinta lo que trae el aviso
-    const reloadFirstPage = createCoalescer(async () => {
+    const reloadFirstPage = createPacedRefresh(async () => {
       const result = inboxView(await settleUnexpected(() => messagingClient.listConversations({}, signal), report));
       if (signal.aborted) return;
       if (result.kind === "expired") expire();
@@ -53,11 +53,15 @@ function useInbox(enabled: boolean, expire: () => void) {
         dispatch({ type: "firstPage", page: result.page });
       } else dispatch({ type: "firstPageFailed", failure: result.failure });
     });
-    const unsubscribe = subscribeNotices(() => void reloadFirstPage());
-    void reloadFirstPage();
+    const unsubscribe = subscribeNotices((event) => {
+      if (event.kind === "read") dispatch({ type: "read", conversationId: event.conversationId });
+      else reloadFirstPage.request();
+    });
+    reloadFirstPage.request();
 
     return () => {
       controller.abort();
+      reloadFirstPage.cancel();
       unsubscribe();
       controllerRef.current = null;
     };
@@ -108,7 +112,7 @@ export function MessagesPage({ route, path, onLeaveToLogin, onCloseConversation,
   const wide = useWideLayout() === "wide";
   const layout = messagingLayout(route, wide);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const { state, now, listRef, retry, loadMore } = useInbox(access === "show", expire);
+  const { state, now, listRef, retry, loadMore } = useInbox(inboxWanted(access, layout), expire);
 
   // Sin sesión se va a entrar sin dejar la mensajería en el historial
   useEffect(() => {

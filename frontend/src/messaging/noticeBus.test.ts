@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { createNoticeBus } from "./noticeBus";
+import { createNoticeBus, type BusEvent } from "./noticeBus";
+
+const notice: BusEvent = { kind: "notice", notice: { conversationId: "c1", unreadConversations: 2 } };
 
 describe("createNoticeBus", () => {
   it("avisa a todos los suscriptores", () => {
@@ -9,7 +11,7 @@ describe("createNoticeBus", () => {
     bus.subscribe(() => calls.push("a"));
     bus.subscribe(() => calls.push("b"));
 
-    bus.publish();
+    bus.publish(notice);
 
     expect(calls).toEqual(["a", "b"]);
   });
@@ -21,18 +23,24 @@ describe("createNoticeBus", () => {
     bus.subscribe(() => calls.push("b"));
 
     unsubscribe();
-    bus.publish();
+    bus.publish(notice);
 
     expect(calls).toEqual(["b"]);
   });
 
-  it("no lleva ningún dato del aviso: solo avisa", () => {
+  it("entrega el aviso tal cual, con la conversación y el contador", () => {
     const bus = createNoticeBus();
-    const received: unknown[][] = [];
-    bus.subscribe((...args: unknown[]) => received.push(args));
+    const received: BusEvent[] = [];
+    bus.subscribe((event) => received.push(event));
 
-    bus.publish();
+    bus.publish(notice);
+    bus.publish({ kind: "reconnected" });
+    bus.publish({ kind: "read", conversationId: "c1" });
 
-    expect(received).toEqual([[]]);
+    expect(received).toEqual([
+      { kind: "notice", notice: { conversationId: "c1", unreadConversations: 2 } },
+      { kind: "reconnected" },
+      { kind: "read", conversationId: "c1" },
+    ]);
   });
 });
