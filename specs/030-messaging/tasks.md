@@ -73,7 +73,7 @@ Reglas para todas las tareas:
     - mutaciones (b) y M5 hechas;
     - navegador: la conexión por `/ws/messaging/` desde `localhost:5173` se abre con una sesión y se cierra con 4401 sin ella.
 
-- [ ] **T5. Cliente de la API, cliente del canal, rutas y vuelta tras entrar.** RF-1, RF-3, RF-8, RF-9, RF-12
+- [x] **T5. Cliente de la API, cliente del canal, rutas y vuelta tras entrar.** RF-1, RF-3, RF-8, RF-9, RF-12
   - Commit: `feat(messaging): add the messaging and realtime clients`
   - Toca seguridad (validación de respuestas y destino de vuelta).
   - Hecho cuando:
