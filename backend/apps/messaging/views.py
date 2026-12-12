@@ -68,7 +68,8 @@ class ReadAllowance(UserRateThrottle):
 
 
 def spend_read_allowance(request, view):
-    # Dentro del manejador y al final: un 404 o un 400 nunca llegan a gastar ni a 429
+    # Tras la sesión, el participante y la validez de la entrada, y antes de la consulta
+    # pesada: un 404 o un 400 no gastan ni dan 429, y un 429 no ha costado la consulta
     throttle = ReadAllowance()
     if not throttle.allow_request(request, view):
         raise Throttled(wait=throttle.wait())
@@ -186,10 +187,10 @@ class ConversationListView(MessagingView):
     )
     def get(self, request):
         after = self._position_after(request)
+        spend_read_allowance(request, self)
         rows, has_more = inbox_page(
             user_id=request.user.pk, after=after, limit=INBOX_PAGE
         )
-        spend_read_allowance(request, self)
         next_cursor = None
         if has_more:
             next_cursor = encode_inbox_cursor(
@@ -287,11 +288,9 @@ class ConversationView(MessagingView):
         },
     )
     def get(self, request, conversation_id):
-        public_id = public_id_or_not_found(conversation_id)
-        row = conversation_detail(public_id=public_id, user_id=request.user.pk)
-        if row is None:
-            raise NotFound()
+        public_id, _ = own_conversation_or_not_found(request, conversation_id)
         spend_read_allowance(request, self)
+        row = conversation_detail(public_id=public_id, user_id=request.user.pk)
         return Response(ConversationSerializer(conversation_data(row)).data)
 
 
@@ -316,10 +315,10 @@ class ConversationMessagesView(MessagingView):
         _, conversation = own_conversation_or_not_found(request, conversation_id)
         limit = self._limit(request)
         before_id = self._before_id(request, conversation["pk"])
+        spend_read_allowance(request, self)
         rows, has_more = messages_page(
             conversation_id=conversation["pk"], before_id=before_id, limit=limit
         )
-        spend_read_allowance(request, self)
         data = {
             "results": [message_data(row, user_id=request.user.pk) for row in rows],
             "has_more": has_more,
@@ -416,7 +415,9 @@ class ConversationReadView(MessagingView):
         },
     )
     def post(self, request, conversation_id):
-        public_id, _ = own_conversation_or_not_found(request, conversation_id)
+        public_id, conversation = own_conversation_or_not_found(
+            request, conversation_id
+        )
         fields = read_text_fields(
             read_json_object(request._request, max_bytes=READ_MAX_BYTES),
             ("up_to",),
@@ -424,9 +425,12 @@ class ConversationReadView(MessagingView):
         up_to = None
         if fields["up_to"] is not None:
             up_to = parse_public_id(fields["up_to"])
-        if up_to is None:
+        if up_to is None or (
+            message_id_in(conversation_id=conversation["pk"], public_id=up_to) is None
+        ):
             raise ApiError("invalid_fields", {"up_to": ["message_invalid"]})
 
+        spend_read_allowance(request, self)
         translated = None
         try:
             unread = mark_read(
@@ -441,7 +445,6 @@ class ConversationReadView(MessagingView):
         if translated is not None:
             raise translated
 
-        spend_read_allowance(request, self)
         return Response(UnreadCountSerializer({"unread_conversations": unread}).data)
 
 
@@ -460,6 +463,6 @@ class UnreadCountView(MessagingView):
         },
     )
     def get(self, request):
-        count = unread_conversation_count(user_id=request.user.pk)
         spend_read_allowance(request, self)
+        count = unread_conversation_count(user_id=request.user.pk)
         return Response(UnreadCountSerializer({"unread_conversations": count}).data)

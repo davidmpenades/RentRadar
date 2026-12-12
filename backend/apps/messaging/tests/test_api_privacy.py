@@ -1,5 +1,6 @@
 import json
 import uuid
+from types import SimpleNamespace
 
 import pytest
 from django.contrib.sessions.models import Session
@@ -8,6 +9,7 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 
 from apps.messaging.models import Conversation, Message
+from apps.messaging.rules import encode_inbox_cursor
 from apps.messaging.tests.conftest import NOW
 from apps.messaging.tests.helpers import (
     CONVERSATIONS,
@@ -224,6 +226,215 @@ def test_a_404_does_not_spend_the_read_allowance(
         assert client.get(conversation_url(conversation.public_id)).status_code == 404
 
     assert client.get(UNREAD).status_code == 200
+
+
+# Orden del límite de lecturas: participante, entrada, límite y después la consulta
+
+
+@pytest.fixture
+def own_message(conversation, written):
+    return written
+
+
+@pytest.fixture
+def foreign(make_asset, make_conversation, stranger, make_message):
+    theirs = make_conversation(
+        the_asset=make_asset(title="Ajeno"), the_interested=stranger
+    )
+    message = make_message(the_conversation=theirs, sender=stranger, text="ajeno")
+    return SimpleNamespace(conversation=theirs, message=message)
+
+
+# (nombre, método, dirección, cuerpo, consulta pesada de la vista); todas con interested
+VALID_READS = [
+    ("list", "get", lambda ctx: CONVERSATIONS, None, "inbox_page"),
+    (
+        "detail",
+        "get",
+        lambda ctx: conversation_url(ctx.conversation.public_id),
+        None,
+        "conversation_detail",
+    ),
+    (
+        "history",
+        "get",
+        lambda ctx: messages_url(ctx.conversation.public_id),
+        None,
+        "messages_page",
+    ),
+    (
+        "read",
+        "post",
+        lambda ctx: read_url(ctx.conversation.public_id),
+        lambda ctx: {"up_to": str(ctx.message.public_id)},
+        "mark_read",
+    ),
+    ("unread", "get", lambda ctx: UNREAD, None, "unread_conversation_count"),
+]
+VALID_READ_IDS = [name for name, *_ in VALID_READS]
+# (nombre, método, dirección, cuerpo, estado esperado)
+REFUSED_READS = [
+    ("detail-missing", "get", lambda ctx: conversation_url(MISSING_ID), None, 404),
+    (
+        "detail-foreign",
+        "get",
+        lambda ctx: conversation_url(ctx.foreign.conversation.public_id),
+        None,
+        404,
+    ),
+    ("history-missing", "get", lambda ctx: messages_url(MISSING_ID), None, 404),
+    (
+        "history-foreign",
+        "get",
+        lambda ctx: messages_url(ctx.foreign.conversation.public_id),
+        None,
+        404,
+    ),
+    (
+        "history-limit",
+        "get",
+        lambda ctx: messages_url(ctx.conversation.public_id) + "?limit=0",
+        None,
+        400,
+    ),
+    (
+        "history-before-missing",
+        "get",
+        lambda ctx: messages_url(ctx.conversation.public_id) + f"?before={MISSING_ID}",
+        None,
+        400,
+    ),
+    (
+        "history-before-foreign",
+        "get",
+        lambda ctx: (
+            messages_url(ctx.conversation.public_id)
+            + f"?before={ctx.foreign.message.public_id}"
+        ),
+        None,
+        400,
+    ),
+    ("list-cursor", "get", lambda ctx: CONVERSATIONS + "?cursor=basura", None, 400),
+    (
+        "list-cursor-foreign",
+        "get",
+        lambda ctx: (
+            CONVERSATIONS
+            + "?cursor="
+            + encode_inbox_cursor(NOW, ctx.foreign.conversation.public_id)
+        ),
+        None,
+        400,
+    ),
+    (
+        "read-missing",
+        "post",
+        lambda ctx: read_url(MISSING_ID),
+        {"up_to": MISSING_ID},
+        404,
+    ),
+    (
+        "read-foreign",
+        "post",
+        lambda ctx: read_url(ctx.foreign.conversation.public_id),
+        lambda ctx: {"up_to": str(ctx.foreign.message.public_id)},
+        404,
+    ),
+    (
+        "read-empty-body",
+        "post",
+        lambda ctx: read_url(ctx.conversation.public_id),
+        {},
+        400,
+    ),
+    (
+        "read-up-to-missing",
+        "post",
+        lambda ctx: read_url(ctx.conversation.public_id),
+        {"up_to": MISSING_ID},
+        400,
+    ),
+    (
+        "read-up-to-foreign",
+        "post",
+        lambda ctx: read_url(ctx.conversation.public_id),
+        lambda ctx: {"up_to": str(ctx.foreign.message.public_id)},
+        400,
+    ),
+]
+REFUSED_READ_IDS = [name for name, *_ in REFUSED_READS]
+
+
+def resolved(value, ctx):
+    return value(ctx) if callable(value) else value
+
+
+def call_read(client, method, url, body, ctx):
+    return call(client, method, resolved(url, ctx), resolved(body, ctx))
+
+
+@pytest.fixture
+def ctx(conversation, own_message, foreign):
+    return SimpleNamespace(
+        conversation=conversation, message=own_message, foreign=foreign
+    )
+
+
+def spend_the_allowance(client):
+    for _ in range(120):
+        assert client.get(UNREAD).status_code == 200
+    assert client.get(UNREAD).status_code == 429
+
+
+@pytest.mark.parametrize(
+    ("name", "method", "url", "body", "heavy"), VALID_READS, ids=VALID_READ_IDS
+)
+def test_a_429_does_not_run_the_heavy_query(
+    name, method, url, body, heavy, monkeypatch, ctx, interested
+):
+    use_timer(monkeypatch)
+    client = logged_in(interested)
+    spend_the_allowance(client)
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError(f"{heavy} no debe ejecutarse con el límite agotado")
+
+    monkeypatch.setattr(f"apps.messaging.views.{heavy}", forbidden)
+
+    response = call_read(client, method, url, body, ctx)
+
+    assert response.status_code == 429
+    assert response["Retry-After"] == str(response.json()["retry_after"])
+
+
+@pytest.mark.parametrize(
+    ("name", "method", "url", "body", "expected"), REFUSED_READS, ids=REFUSED_READ_IDS
+)
+def test_a_404_or_a_400_is_never_a_429_with_the_allowance_spent(
+    name, method, url, body, expected, monkeypatch, ctx, interested
+):
+    use_timer(monkeypatch)
+    client = logged_in(interested)
+    spend_the_allowance(client)
+
+    response = call_read(client, method, url, body, ctx)
+
+    assert response.status_code == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "method", "url", "body", "expected"), REFUSED_READS, ids=REFUSED_READ_IDS
+)
+def test_hundreds_of_refused_reads_do_not_spend_the_allowance(
+    name, method, url, body, expected, monkeypatch, ctx, interested
+):
+    use_timer(monkeypatch)
+    client = logged_in(interested)
+    for _ in range(125):
+        assert call_read(client, method, url, body, ctx).status_code == expected
+
+    assert client.get(UNREAD).status_code == 200
+    assert client.get(conversation_url(ctx.conversation.public_id)).status_code == 200
 
 
 # Visitante y cuenta desactivada
