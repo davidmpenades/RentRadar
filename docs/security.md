@@ -43,7 +43,7 @@ Falta:
 - Contenedores sin root y con el sistema de ficheros de solo lectura.
 - Servidor: SSH solo con clave, cortafuegos, actualizaciones y fail2ban.
 - Cloudflare: WAF, gestión de bots y límites.
-- Rotación de `SECRET_KEY` y de las claves. Rotar `SECRET_KEY` reinicia los contadores del par de la entrada, porque su clave no usa `SECRET_KEY_FALLBACKS`.
+- Rotación de `SECRET_KEY` y de las claves. Rotar `SECRET_KEY` reinicia los contadores del par de la entrada, porque su clave no usa `SECRET_KEY_FALLBACKS`. El resolutor de sesión del canal de mensajería sí acepta los hashes de reserva, como Django, pero sin escribir: no cierra la sesión ni rota su clave.
 - Las claves reales nunca están en el portátil.
 
 ## Correo y cuenta (013 y 014)
@@ -93,11 +93,12 @@ Pendiente:
 
 ## Mensajería y canal en tiempo real (030)
 Hecho en la 030 (detalle en `docs/architecture.md` y `specs/030-messaging/validation.md`):
-- Solo los dos participantes leen y escriben una conversación: cualquier otra persona con sesión recibe el mismo 404, byte a byte, que para un id inexistente o mal formado, y antes que cualquier 429. El visitante y la cuenta desactivada reciben 401 sin consultar las tablas de mensajería. El propietario no ve una conversación hasta su primer mensaje.
+- Solo los dos participantes leen y escriben una conversación: cualquier otra persona con sesión recibe el mismo 404, byte a byte, que para un id inexistente o mal formado, y antes que cualquier 429. El visitante y la cuenta desactivada reciben 401 sin consultar las tablas de mensajería. Ninguna bandeja lista una conversación hasta su primer mensaje y el propietario no la ve hasta entonces.
 - Los modelos de mensajería no están en el panel de Django y sus claves ajenas son `PROTECT`. Ninguna respuesta lleva correo, claves internas ni ubicación; todas salen con `no-store` y `Vary: Cookie`.
 - El texto es texto plano, normalizado y con lista cerrada de caracteres prohibidos. No llega a los registros, a las URL ni al informe de error (`sensitive_variables()` sin argumentos en la vista y en el servicio de envío). Límites por cuenta, contados y guardados bajo un bloqueo consultivo: 20 mensajes por minuto y 10 conversaciones nuevas al día.
+- Límite de lecturas, 120 por minuto por cuenta: se gasta tras el participante y la validez de la entrada y antes de la consulta pesada. Un 404 o un 400 no lo consumen ni dan 429, y un 429 no ejecuta la consulta. Los refrescos que provoca el canal se agrupan en el cliente (como máximo uno por conversación cada 3 s).
 - El canal solo envía avisos del servidor al cliente, sin texto: tres claves de una lista blanca (tipo, conversación y contador). Una trama del cliente lo cierra. Se publican después de confirmar la escritura y, si Redis falla o tarda más de 1 s, el mensaje se guarda igualmente y solo se registra el tipo de error y el grupo.
-- Conexión: origen exacto de una lista, sesión válida y revalidada cada 30 s sin escribirla (cierra con 4401), vida máxima de 1 hora, 5 conexiones por cuenta (la más antigua cede) y 20 por dirección, trama de entrada de 1024 bytes como máximo y cierre por inactividad. Cada rechazo se resuelve aceptando y cerrando con un código 44xx, porque cerrar antes se vería en el navegador como un 1006.
+- Conexión: origen exacto de una lista, sesión válida y revalidada cada 30 s sin escribirla (cierra con 4401), vida máxima de 1 hora, 5 conexiones por cuenta (la más antigua cede) y 20 por dirección, trama de entrada de 1024 bytes como máximo (1009) y cierre por inactividad. Cada rechazo se resuelve aceptando y cerrando con un código 44xx (4400, 4401, 4403 y 4429; 4000 por vida máxima), porque cerrar antes se vería en el navegador como un 1006. Un fallo interno del servidor cierra con 1011.
 - Pruebas de mecanismo: sin la comprobación de participante y sin la del origen del canal fallan tests (detalle en la validación).
 
 Pendiente, para la 011 y las specs posteriores:
@@ -106,7 +107,10 @@ Pendiente, para la 011 y las specs posteriores:
 - **Orígenes y capa de canales en producción.** `REALTIME_ALLOWED_ORIGINS` se deriva de `ALLOWED_HOSTS`: `https://<host>` por cada host exacto, sin comodines, y un host que empieza por punto nunca entra. `production.py` no declara `CHANNEL_LAYERS` hasta el despliegue del canal: el publicador lo trata como «sin canal» y los mensajes se guardan igual. Al desplegarlo hay que declararla, con Redis protegido, y comprobar el origen real tras el proxy.
 - **Registro de conexiones y límite de lecturas por proceso.** Los topes de 5 por cuenta y 20 por dirección viven en la memoria del proceso del canal, y el límite de 120 lecturas por minuto en `LocMemCache` del proceso de la API. Con varios procesos se multiplican: la 011 los pasa a Redis, junto a los contadores de la entrada y del registro.
 - **Cierre no inmediato al salir.** La salida no avisa al canal: la conexión se cierra en la siguiente revalidación, a los 30 s como máximo, dentro de los 60 s que pide la spec. El cierre inmediato (un grupo por sesión y una publicación desde la salida) queda como mejora; obliga a tocar `apps/users`.
-- **Límite de lecturas aplicado tras el servicio.** Se gasta al final del manejador para que un 404 nunca llegue a 429. Abrir una conversación o marcar como leído pueden aplicarse y responder 429; el reintento recibe un 200 y no repite el cambio.
+- **Límite de lecturas y abrir una conversación.** Las lecturas gastan el límite tras el participante y la entrada y antes de la consulta, así que un 404 o un 400 no lo consumen. Abrir una conversación gasta tras el servicio, antes de leer el detalle: puede aplicarse y responder 429, y el reintento recibe un 200 y no repite el cambio.
+- **Tramas del canal en producción.** `dev-start.sh` fija `--ws-max-size 1024`, y un test lo vigila. El servidor ASGI de producción debe repetir ese valor y los demás límites de trama (latidos y tiempos), porque es la única barrera del tamaño de trama.
+- **Contador del límite de lecturas.** Vive en la caché `default`, compartida con el resto de contadores (en desarrollo, `LocMemCache` con 300 entradas, que expulsa claves). La 011 decide una caché dedicada en Redis.
+- **Conexiones sin autenticar.** El borde no pone tope a las conexiones antes de autenticar: los límites por cuenta y por dirección actúan después. La 011 decide un límite en el proxy.
 - **Dirección compartida.** El tope de 20 conexiones por dirección lo comparte todo el tráfico que llega con la misma IP, como detrás del proxy de Vite en desarrollo o de un proxy de producción sin `NUM_PROXIES`.
 - **Sentry y el texto de los mensajes.** Sigue vigente `include_local_variables=False` de «Antes de lanzar»: el servicio y la vista de envío manejan el texto en memoria y solo `sensitive_variables` lo tapa del informe de error de Django, no del de Sentry. El consumer del canal solo maneja avisos sin texto.
 - **Moderación.** Sin bloqueo, denuncia ni herramienta de lectura por el personal, un mensaje abusivo solo se puede ignorar: imprescindible antes de abrir el registro. Diez conversaciones nuevas al día permiten contactar con diez propietarios distintos al día.
@@ -121,7 +125,7 @@ Riesgos aceptados de la 030:
 - Quedan diferencias residuales de tiempo entre un 404 y otro.
 - El texto de `/privacy` sobre los mensajes queda pendiente de revisión legal.
 - Tras más de 30 cambios entre dos refrescos de la bandeja posteriores a «Cargar más», puede quedar un hueco hasta la siguiente recarga.
-- Con ráfagas, cada aviso agenda una lectura y marcar como leído devuelve un aviso a quien marca: los refrescos se repiten y, con el límite de lecturas, algunas respuestas pueden ser 429, un fallo silencioso hasta el siguiente aviso.
+- Con ráfagas, cada aviso agenda una lectura y marcar como leído devuelve un aviso a quien marca. Los refrescos se agrupan en el cliente (como máximo uno por conversación cada 3 s) y el límite de lecturas se gasta antes de la consulta, pero una tercera persona con una conversación abierta contigo puede provocar refrescos en tu cuenta. El agrupamiento y el orden del límite lo acotan, y el tope de 20 mensajes por minuto del emisor lo limita; con todo, alguna lectura puede responder 429, un fallo silencioso hasta el siguiente aviso.
 
 ## Pagos
 - Formulario alojado por el proveedor.
