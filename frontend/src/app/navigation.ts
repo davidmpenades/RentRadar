@@ -19,6 +19,14 @@ export function closeDetailAction(state: unknown): "back" | "toMap" {
   return fromMap ? "back" : "toMap";
 }
 
+// Estado de la conversación abierta desde la bandeja: volver puede ir atrás sin añadir entradas
+export const FROM_INBOX_STATE = { fromInbox: true } as const;
+
+export function closeConversationAction(state: unknown): "back" | "toInbox" {
+  const fromInbox = typeof state === "object" && state !== null && "fromInbox" in state && state.fromInbox === true;
+  return fromInbox ? "back" : "toInbox";
+}
+
 export type AppNavigator = {
   getPath(): string;
   navigate(path: string, state?: unknown): void;

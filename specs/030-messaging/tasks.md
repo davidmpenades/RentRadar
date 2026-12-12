@@ -108,7 +108,7 @@ Reglas para todas las tareas:
     - vitest, build y eslint en verde;
     - navegador a tres anchos sin desplazamiento horizontal, con teclado y foco en la zona anunciada.
 
-- [ ] **T8. Conversación: historial, redactor y leído.** RF-2, RF-5, RF-6, RF-10, RF-11, RF-13
+- [x] **T8. Conversación: historial, redactor y leído.** RF-2, RF-5, RF-6, RF-10, RF-11, RF-13
   - Commit: `feat(messaging): add the conversation view`
   - Hecho cuando:
     - el historial abre en el último mensaje, carga los anteriores a petición, tiene separadores por día y horas de Madrid, y ofrece volver al final sin tirar de la vista;

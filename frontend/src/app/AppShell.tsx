@@ -16,7 +16,7 @@ import { useSession } from "../session/SessionProvider";
 import { topBarAction } from "../session/sessionState";
 import { ConnectionNotice } from "./ConnectionNotice";
 import { LogoutNotice } from "./LogoutNotice";
-import { closeDetailAction, FROM_MAP_STATE, type AppNavigator } from "./navigation";
+import { closeConversationAction, closeDetailAction, FROM_MAP_STATE, type AppNavigator } from "./navigation";
 import { NotFoundPage } from "./NotFoundPage";
 import { loginPathFor } from "./returnAfterLogin";
 import { assetIdOf, assetPath, movesFocusToZone, resolveRoute, type Route } from "./route";
@@ -38,7 +38,8 @@ type PageProps = {
   onLeaveToMap: () => void;
   onLeaveToLogin: () => void;
   onLeaveToLoginFrom: (from: string) => void;
-  onNavigate: (path: string) => void;
+  onCloseConversation: () => void;
+  onNavigate: (path: string, state?: unknown) => void;
   onSearch: (search: HomeSearch) => void;
 };
 
@@ -52,6 +53,7 @@ function Page({
   onLeaveToMap,
   onLeaveToLogin,
   onLeaveToLoginFrom,
+  onCloseConversation,
   onNavigate,
   onSearch,
 }: PageProps) {
@@ -63,10 +65,26 @@ function Page({
   if (route === "privacy" || route === "redirectToPrivacy") return <PrivacyPage />;
   if (route === "profile" || route === "redirectToProfile") return <ProfilePage onLeave={onLeaveToLogin} />;
   if (route === "messages" || route === "redirectToMessages") {
-    return <MessagesPage route="messages" path={path} onLeaveToLogin={onLeaveToLoginFrom} onNavigate={onNavigate} />;
+    return (
+      <MessagesPage
+        route="messages"
+        path={path}
+        onLeaveToLogin={onLeaveToLoginFrom}
+        onCloseConversation={onCloseConversation}
+        onNavigate={onNavigate}
+      />
+    );
   }
   if (route === "conversation" || route === "redirectToConversation") {
-    return <MessagesPage route="conversation" path={path} onLeaveToLogin={onLeaveToLoginFrom} onNavigate={onNavigate} />;
+    return (
+      <MessagesPage
+        route="conversation"
+        path={path}
+        onLeaveToLogin={onLeaveToLoginFrom}
+        onCloseConversation={onCloseConversation}
+        onNavigate={onNavigate}
+      />
+    );
   }
   return <MapPage handoff={handoff} detailId={detailId} onOpenAsset={onOpenAsset} onCloseAsset={onCloseAsset} />;
 }
@@ -89,6 +107,11 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
   const closeAsset = useCallback(() => {
     if (closeDetailAction(navigator.getState()) === "back") navigator.back();
     else navigator.replace("/map");
+  }, [navigator]);
+  // El estado marca que se llegó desde la bandeja: volver puede ir atrás sin añadir entradas
+  const closeConversation = useCallback(() => {
+    if (closeConversationAction(navigator.getState()) === "back") navigator.back();
+    else navigator.replace("/messages");
   }, [navigator]);
   const search = useCallback((next: HomeSearch) => launchSearch({ handoff, navigator }, next), [handoff, navigator]);
   const route = resolveRoute(path);
@@ -135,6 +158,7 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
           onLeaveToMap={leaveToMap}
           onLeaveToLogin={leaveToLogin}
           onLeaveToLoginFrom={leaveToLoginFrom}
+          onCloseConversation={closeConversation}
           onNavigate={navigator.navigate}
           onSearch={search}
         />

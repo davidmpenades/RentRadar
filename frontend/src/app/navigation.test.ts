@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { closeDetailAction, createNavigator, FROM_MAP_STATE, isPlainLeftClick } from "./navigation";
+import {
+  closeConversationAction,
+  closeDetailAction,
+  createNavigator,
+  FROM_INBOX_STATE,
+  FROM_MAP_STATE,
+  isPlainLeftClick,
+} from "./navigation";
 
 function fakeBrowser(initialPath: string, initialState: unknown = null) {
   let path = initialPath;
@@ -224,4 +231,18 @@ describe("closeDetailAction", () => {
   ])("va al mapa con el estado %j", (state) => {
     expect(closeDetailAction(state)).toBe("toMap");
   });
+});
+
+describe("closeConversationAction", () => {
+  it("vuelve atrás solo con el estado de haber llegado desde la bandeja", () => {
+    expect(closeConversationAction({ fromInbox: true })).toBe("back");
+    expect(closeConversationAction(FROM_INBOX_STATE)).toBe("back");
+  });
+
+  it.each([null, undefined, {}, { fromInbox: false }, { fromInbox: "true" }, { fromInbox: 1 }, { fromMap: true }, true, "fromInbox", 0])(
+    "va a la bandeja con el estado %j",
+    (state) => {
+      expect(closeConversationAction(state)).toBe("toInbox");
+    },
+  );
 });

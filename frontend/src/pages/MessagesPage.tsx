@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { messagingClient } from "../api/messaging";
-import { conversationIdOf, isConversationId } from "../app/route";
+import { FROM_INBOX_STATE } from "../app/navigation";
+import { conversationIdOf } from "../app/route";
 import { es } from "../i18n/es";
+import { ConversationPane } from "../messaging/ConversationPane";
 import { INITIAL_INBOX, inboxReducer, inboxView } from "../messaging/inboxState";
 import { InboxView } from "../messaging/InboxView";
 import { messagingAccess, messagingLayout } from "../messaging/messagingAccess";
@@ -16,7 +18,8 @@ type MessagesPageProps = {
   route: "messages" | "conversation";
   path: string;
   onLeaveToLogin: (from: string) => void;
-  onNavigate: (path: string) => void;
+  onCloseConversation: () => void;
+  onNavigate: (path: string, state?: unknown) => void;
 };
 
 // La bandeja vive mientras la página está montada, también al pasar a una conversación: Volver no la recarga de cero
@@ -99,7 +102,7 @@ function useInbox(enabled: boolean, expire: () => void) {
   return { state, now, listRef, retry, loadMore };
 }
 
-export function MessagesPage({ route, path, onLeaveToLogin, onNavigate }: MessagesPageProps) {
+export function MessagesPage({ route, path, onLeaveToLogin, onCloseConversation, onNavigate }: MessagesPageProps) {
   const { status, expire } = useSession();
   const access = messagingAccess(status);
   const wide = useWideLayout() === "wide";
@@ -133,6 +136,8 @@ export function MessagesPage({ route, path, onLeaveToLogin, onNavigate }: Messag
   if (access !== "show") return null;
 
   const conversationId = route === "conversation" ? conversationIdOf(path) : null;
+  // La marca de la bandeja permite que Volver retroceda sin añadir entradas al historial
+  const openFromInbox = (to: string) => onNavigate(to, FROM_INBOX_STATE);
   const Column = wide ? "aside" : "div";
   return (
     <main className="flex h-full min-h-0">
@@ -146,7 +151,7 @@ export function MessagesPage({ route, path, onLeaveToLogin, onNavigate }: Messag
             currentId={conversationId}
             onRetry={retryAndFocus}
             onLoadMore={loadMore}
-            onNavigate={onNavigate}
+            onNavigate={openFromInbox}
             headingRef={headingRef}
             listRef={listRef}
           />
@@ -157,14 +162,12 @@ export function MessagesPage({ route, path, onLeaveToLogin, onNavigate }: Messag
           <p className="text-lg text-muted">{es.messaging.inbox.pick}</p>
         </div>
       )}
-      {layout.pane === "conversation" && (
-        <section className="flex min-w-0 flex-1 items-center justify-center p-6 text-center">
-          {conversationId !== null && isConversationId(conversationId) ? (
-            <p className="text-muted">{es.messaging.conversation.placeholder}</p>
-          ) : (
-            <h2 className="text-xl font-bold">{es.messaging.conversation.notFound}</h2>
-          )}
-        </section>
+      {layout.pane === "conversation" && conversationId !== null && (
+        <ConversationPane
+          conversationId={conversationId}
+          onBack={wide ? null : onCloseConversation}
+          expire={expire}
+        />
       )}
     </main>
   );

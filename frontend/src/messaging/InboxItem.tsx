@@ -1,10 +1,8 @@
 import type { ConversationListItem } from "../api/messaging";
-import { photoPath } from "../api/photoPath";
 import { AppLink } from "../app/AppLink";
 import { conversationPath } from "../app/route";
 import { es } from "../i18n/es";
-import { categoryImage } from "../panel/categoryImage";
-import { hideOnError, showOnLoad } from "../ui/imageVisibility";
+import { AssetThumbnail } from "./AssetThumbnail";
 import { assetStatusLabel } from "./conversationState";
 import { previewText, unreadPill } from "./inboxState";
 import { formatInboxTime } from "./time";
@@ -15,32 +13,6 @@ type InboxItemProps = {
   current: boolean;
   onNavigate: (path: string) => void;
 };
-
-// Si falla la foto entra la imagen de la categoría; si falla esta, se oculta
-function Thumbnail({ item }: { item: ConversationListItem }) {
-  const categorySrc = categoryImage(item.asset.category_slug);
-  const src = item.asset.photo_id === null ? categorySrc : photoPath(item.asset.id, item.asset.photo_id, "thumb");
-  return (
-    <img
-      src={src}
-      alt=""
-      width={44}
-      height={44}
-      loading="lazy"
-      decoding="async"
-      onError={(event) => {
-        const image = event.currentTarget;
-        if (src !== categorySrc && !image.src.endsWith(categorySrc)) {
-          image.src = categorySrc;
-          return;
-        }
-        hideOnError(event);
-      }}
-      onLoad={showOnLoad}
-      className="size-11 shrink-0 rounded-lg object-cover"
-    />
-  );
-}
 
 // La otra parte se nombra solo por su papel: la API no entrega nombres ni correos
 export function InboxItem({ item, now, current, onNavigate }: InboxItemProps) {
@@ -57,7 +29,7 @@ export function InboxItem({ item, now, current, onNavigate }: InboxItemProps) {
         ariaCurrent={current ? "page" : undefined}
         className={`flex min-h-11 items-start gap-3 px-4 py-3 focus-visible:outline-offset-[-2px]! hover:bg-ink/4 ${current ? "bg-sky" : ""}`}
       >
-        <Thumbnail item={item} />
+        <AssetThumbnail asset={item.asset} />
         <div className="grid min-w-0 flex-1 grid-cols-1 gap-0.5">
           <div className="flex items-baseline justify-between gap-2">
             <span className={`truncate ${unread ? "font-bold" : "font-medium"}`}>{otherParty}</span>
