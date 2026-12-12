@@ -6,10 +6,11 @@ from apps.photos.models import Photo
 _VISIBLE = visible_asset_condition("asset__")
 
 
-def first_photo_public_id() -> Subquery:
-    # Para anotar cada bien con su primera foto en la misma consulta, sin una por bien
+def first_photo_public_id(outer: str = "pk") -> Subquery:
+    # Para anotar cada bien con su primera foto en la misma consulta, sin una por
+    # bien; «outer» es la columna del bien en la consulta de fuera
     return Subquery(
-        Photo.objects.filter(_VISIBLE, asset_id=OuterRef("pk"))
+        Photo.objects.filter(_VISIBLE, asset_id=OuterRef(outer))
         .order_by("created_at", "id")
         .values("public_id")[:1]
     )

@@ -38,7 +38,7 @@ Reglas para todas las tareas:
     - pytest y ruff en verde;
     - mutaciones M3 y M4 hechas.
 
-- [ ] **T3. API REST de la mensajería y contrato publicado.** RF-1, RF-2, RF-3, RF-4, RF-5, RF-6, RF-7, RF-10, RF-11, RF-12
+- [x] **T3. API REST de la mensajería y contrato publicado.** RF-1, RF-2, RF-3, RF-4, RF-5, RF-6, RF-7, RF-10, RF-11, RF-12
   - Commit: `feat(messaging): expose the messaging api`
   - Requiere: antes de la petición de punta a punta, `migrate` sobre la BD de desarrollo con el OK expreso del responsable en ese momento.
   - Toca seguridad, privacidad y contrato de la API.

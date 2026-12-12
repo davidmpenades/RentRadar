@@ -1,9 +1,41 @@
-from django.db.models import Case, Count, Exists, Min, OuterRef, Q, Value, When
+from django.db.models import (
+    Case,
+    Count,
+    Exists,
+    F,
+    Min,
+    OuterRef,
+    Q,
+    Subquery,
+    Value,
+    When,
+)
+from django.db.models.functions import Coalesce, Substr
 
 from apps.messaging.models import Conversation, Message
+from apps.photos.selectors import first_photo_public_id
 
 CONVERSATION_FIELDS = ("pk", "public_id", "interested_id", "owner_id")
 MESSAGE_FIELDS = ("pk", "public_id", "text", "created_at", "sender_id")
+ASSET_FIELDS = (
+    "asset_public_id",
+    "asset_title",
+    "asset_category_slug",
+    "asset_status",
+    "asset_owner_active",
+    "photo_id",
+)
+INBOX_FIELDS = (
+    "public_id",
+    "role",
+    *ASSET_FIELDS,
+    "activity_at",
+    "unread_count",
+    "last_preview",
+    "last_created_at",
+    "last_sender_id",
+)
+PREVIEW_CODE_POINTS = 120
 
 
 def participant_condition(user_id) -> Q:
@@ -12,12 +44,29 @@ def participant_condition(user_id) -> Q:
     return Q(interested_id=user_id) | Q(owner_id=user_id, last_message_at__isnull=False)
 
 
-def _conversation_rows(user_id):
+def _with_role(user_id):
     role = Case(
         When(interested_id=user_id, then=Value("interested")),
         default=Value("owner"),
     )
-    return Conversation.objects.annotate(role=role).values(*CONVERSATION_FIELDS, "role")
+    return Conversation.objects.annotate(role=role)
+
+
+def _conversation_rows(user_id):
+    return _with_role(user_id).values(*CONVERSATION_FIELDS, "role")
+
+
+def _with_asset(queryset):
+    # Lo que pinta el contrato del bien, en la misma consulta y sin una por conversación
+    return queryset.annotate(
+        asset_public_id=F("asset__public_id"),
+        asset_title=F("asset__title"),
+        asset_category_slug=F("asset__category__slug"),
+        asset_status=F("asset__status"),
+        asset_owner_active=F("asset__owner__is_active"),
+        # Ya filtra por bien visible: pausado o de propietario inactivo da nulo
+        photo_id=first_photo_public_id("asset_id"),
+    )
 
 
 def conversation_for_participant(*, public_id, user_id) -> dict | None:
@@ -27,6 +76,77 @@ def conversation_for_participant(*, public_id, user_id) -> dict | None:
         .filter(participant_condition(user_id), public_id=public_id)
         .first()
     )
+
+
+def conversation_detail(*, public_id, user_id) -> dict | None:
+    # Con el mismo predicado de participante que el resto de lecturas
+    return (
+        _with_asset(_with_role(user_id))
+        .filter(participant_condition(user_id), public_id=public_id)
+        .values("public_id", "role", *ASSET_FIELDS)
+        .first()
+    )
+
+
+def inbox_cursor_position(*, user_id, public_id) -> int | None:
+    # El cursor solo vale si la conversación es de quien pide la página
+    return (
+        Conversation.objects.filter(participant_condition(user_id), public_id=public_id)
+        .values_list("pk", flat=True)
+        .first()
+    )
+
+
+def _last_message_column(expression):
+    # El último mensaje por el identificador interno, sin una consulta por conversación
+    return Subquery(
+        Message.objects.filter(conversation_id=OuterRef("pk"))
+        .order_by("-pk")
+        .values_list(expression)[:1]
+    )
+
+
+def _unread_count_column(user_id):
+    unread = (
+        Message.objects.filter(conversation_id=OuterRef("pk"), read_at__isnull=True)
+        .exclude(sender_id=user_id)
+        .order_by()
+        .values("conversation_id")
+        .annotate(total=Count("pk"))
+        .values("total")
+    )
+    return Coalesce(Subquery(unread), 0)
+
+
+def inbox_page(*, user_id, after, limit) -> tuple[list[dict], bool]:
+    # «after» es (actividad, id interno) de la última fila de la página anterior
+    queryset = _with_asset(_with_role(user_id)).annotate(
+        activity_at=Coalesce("last_message_at", "created_at"),
+        unread_count=_unread_count_column(user_id),
+        last_preview=_last_message_column(Substr("text", 1, PREVIEW_CODE_POINTS)),
+        last_created_at=_last_message_column(F("created_at")),
+        last_sender_id=_last_message_column(F("sender_id")),
+    )
+    queryset = queryset.filter(participant_condition(user_id))
+    if after is not None:
+        activity, position = after
+        queryset = queryset.filter(
+            Q(activity_at__lt=activity) | Q(activity_at=activity, pk__lt=position)
+        )
+    rows = list(
+        queryset.order_by("-activity_at", "-pk").values(*INBOX_FIELDS)[: limit + 1]
+    )
+    # Una fila de más indica que quedan conversaciones sin devolver, sin contar
+    return rows[:limit], len(rows) > limit
+
+
+def messages_page(*, conversation_id, before_id, limit) -> tuple[list[dict], bool]:
+    queryset = Message.objects.filter(conversation_id=conversation_id)
+    if before_id is not None:
+        queryset = queryset.filter(pk__lt=before_id)
+    rows = list(queryset.order_by("-pk").values(*MESSAGE_FIELDS)[: limit + 1])
+    # Se piden hacia atrás y se devuelven en orden ascendente
+    return rows[:limit][::-1], len(rows) > limit
 
 
 def interested_conversation(*, asset_public_id, interested_id) -> dict | None:
