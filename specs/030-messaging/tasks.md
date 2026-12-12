@@ -8,7 +8,7 @@ Reglas para todas las tareas:
 - El stack solo lo construye o levanta la sesión principal, y solo con `docker compose build backend` y `docker compose up -d --no-deps redis backend`. Nunca `migrate` sobre la BD de desarrollo sin el OK expreso del responsable en ese momento.
 - Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
 
-- [ ] **T1. Redis, dependencias del canal y ajustes por entorno.** RF-8, RF-12
+- [x] **T1. Redis, dependencias del canal y ajustes por entorno.** RF-8, RF-12
   - Commit: `build(backend): add redis and the channels dependencies`
   - Requiere: antes, el responsable añade `REDIS_HOST` y `REDIS_PORT` a su `.env`. Después, la sesión principal ejecuta `docker compose build backend` y `docker compose up -d --no-deps redis backend`.
   - Toca seguridad: dependencias nuevas, servicio nuevo y orígenes permitidos.

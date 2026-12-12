@@ -12,6 +12,8 @@ DEVELOPMENT_ENVIRON = {
     "DB_NAME": "rentradar",
     "DB_USER": "rentradar",
     "DB_PASSWORD": "insecure-dev-only-not-a-secret",
+    "REDIS_HOST": "redis",
+    "REDIS_PORT": "6379",
 }
 SECRET_SENTINEL = "sentinel-secret-key-" + "k" * 40
 PASSWORD_SENTINEL = "sentinel-db-password-xyz"

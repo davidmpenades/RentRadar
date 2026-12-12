@@ -19,6 +19,8 @@ KNOWN_VARIABLES = frozenset(
         "DB_NAME",
         "DB_USER",
         "DB_PASSWORD",
+        "REDIS_HOST",
+        "REDIS_PORT",
     }
 )
 # Se leen si existen y no van en la plantilla del entorno: las pasa el despliegue

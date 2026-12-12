@@ -17,6 +17,21 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    # Sin persistencia: solo reparte avisos y se vacía al reiniciar
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    user: redis
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     build:
       context: ./backend
@@ -33,6 +48,8 @@ services:
       DB_NAME: ${DB_NAME:?falta DB_NAME en .env (copia .env.example)}
       DB_USER: ${DB_USER:?falta DB_USER en .env (copia .env.example)}
       DB_PASSWORD: ${DB_PASSWORD:?falta DB_PASSWORD en .env (copia .env.example)}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
       RUFF_NO_CACHE: "true"
     ports:
       - "127.0.0.1:8000:8000"
@@ -43,6 +60,8 @@ services:
       - photos-data:/var/lib/rentradar/photos
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     cap_drop:
       - ALL
