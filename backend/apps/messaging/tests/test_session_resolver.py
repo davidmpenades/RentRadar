@@ -4,7 +4,7 @@ import pytest
 from django.contrib.auth import BACKEND_SESSION_KEY, HASH_SESSION_KEY, SESSION_KEY
 from django.contrib.sessions.models import Session
 from django.db import connection
-from django.test import Client
+from django.test import Client, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -126,3 +126,69 @@ def test_the_resolver_only_reads(interested):
     statements = [query["sql"].lstrip().split(None, 1)[0].upper() for query in captured]
     assert statements
     assert set(statements) == {"SELECT"}
+
+
+OLD_KEY = "an-old-secret-key-that-was-rotated-out-0123456789"
+NEW_KEY = "the-new-secret-key-after-the-rotation-0123456789"
+
+
+def session_key_under(secret, user):
+    with override_settings(SECRET_KEY=secret):
+        return session_key_of(user)
+
+
+def stored_row(key):
+    row = Session.objects.get(session_key=key)
+    return row.session_data, row.expire_date
+
+
+def test_a_session_made_under_a_rotated_out_key_still_works(interested):
+    key = session_key_under(OLD_KEY, interested)
+
+    with override_settings(SECRET_KEY=NEW_KEY, SECRET_KEY_FALLBACKS=[OLD_KEY]):
+        assert session_user_id(key) == interested.pk
+
+
+def test_a_session_under_a_rotated_out_key_is_left_untouched(interested):
+    key = session_key_under(OLD_KEY, interested)
+    before = stored_row(key)
+
+    with override_settings(SECRET_KEY=NEW_KEY, SECRET_KEY_FALLBACKS=[OLD_KEY]):
+        session_user_id(key)
+
+    assert Session.objects.filter(session_key=key).count() == 1
+    assert Session.objects.count() == 1
+    assert stored_row(key) == before
+
+
+def test_a_session_under_a_key_that_is_not_a_fallback_gives_nothing(interested):
+    key = stored_session(
+        **{
+            SESSION_KEY: str(interested.pk),
+            BACKEND_SESSION_KEY: "apps.users.backends.EmailPasswordBackend",
+            HASH_SESSION_KEY: "a" * 64,
+        }
+    )
+    before = stored_row(key)
+
+    with override_settings(SECRET_KEY=NEW_KEY, SECRET_KEY_FALLBACKS=[OLD_KEY]):
+        assert session_user_id(key) is None
+
+    assert stored_row(key) == before
+
+
+def test_a_session_made_under_a_key_outside_the_fallbacks_gives_nothing(interested):
+    with override_settings(SECRET_KEY=OLD_KEY):
+        hashed = interested.get_session_auth_hash()
+    key = stored_session(
+        **{
+            SESSION_KEY: str(interested.pk),
+            BACKEND_SESSION_KEY: "apps.users.backends.EmailPasswordBackend",
+            HASH_SESSION_KEY: hashed,
+        }
+    )
+
+    with override_settings(
+        SECRET_KEY=NEW_KEY, SECRET_KEY_FALLBACKS=["another-key-" * 4]
+    ):
+        assert session_user_id(key) is None

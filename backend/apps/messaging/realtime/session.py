@@ -32,10 +32,20 @@ def session_user_id(session_key) -> int | None:
         return None
     if backend_path not in settings.AUTHENTICATION_BACKENDS:
         return None
-    # No se usa auth.get_user: con un hash distinto cerraría la sesión (escribe)
+    # No se usa auth.get_user: cierra la sesión o rota su clave al verificar (escribe)
     user = load_backend(backend_path).get_user(user_id)
     if user is None:
         return None
-    if not constant_time_compare(stored_hash, user.get_session_auth_hash()):
+    if not _hash_matches(user, stored_hash):
         return None
     return user.pk
+
+
+def _hash_matches(user, stored_hash) -> bool:
+    if constant_time_compare(stored_hash, user.get_session_auth_hash()):
+        return True
+    # Una sesión de antes de rotar la clave vale con las de reserva, igual que en Django
+    return any(
+        constant_time_compare(stored_hash, fallback_hash)
+        for fallback_hash in user.get_session_auth_fallback_hash()
+    )
