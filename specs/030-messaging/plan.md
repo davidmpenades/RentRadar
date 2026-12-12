@@ -32,17 +32,17 @@ Spec vertical en diez tareas, con backend, canal en tiempo real y frontend.
 
 **Una migración**, la app nueva `apps.messaging`, con dos tablas.
 
-**Nueve operaciones REST** bajo `/api/v1/`, publicadas en `openapi.json` y `schema.gen.ts`. Ninguna respuesta existente cambia.
+**Siete operaciones REST** bajo `/api/v1/`, publicadas en `openapi.json` y `schema.gen.ts`. Ninguna respuesta existente cambia.
 
 **Un canal de solo avisos**, `ws(s)://<host>/ws/messaging/`:
 - lo sirve Uvicorn en el puerto 8001 del mismo contenedor `backend`, junto a `runserver` (8000);
 - `dev-start.sh` arranca los dos procesos;
-- Vite hace de proxy de `/ws`;
+- Vite hace de proxy de `/ws/`;
 - el reparto de avisos va por Redis.
 
 Ideas que sostienen el plan:
 - **Un solo predicado de participante** (`participant_condition`), usado por las vistas y por el canal. El propietario solo ve una conversación si tiene mensajes (`last_message_at IS NOT NULL`).
-- **El orden de las comprobaciones** es el de D-C. El límite de 120 por minuto de las lecturas se aplica dentro del manejador, al final, para que un 404 nunca llegue a 429.
+- **El orden de las comprobaciones** es el de D-C. El límite de 120 por minuto de las lecturas se aplica dentro del manejador, tras comprobar el participante y la entrada y antes de la consulta pesada: un 404 o un 400 no lo consumen y un 429 no ha costado la consulta.
 - **Contar y guardar en una sola operación:**
   - `pg_advisory_xact_lock` por cuenta dentro de `transaction.atomic(durable=True)`;
   - con la cuenta bloqueada: reintento por `client_id`, recuento en la ventana e inserción;
@@ -187,7 +187,7 @@ Comunes:
 - Visitante o cuenta desactivada: 401 `{"code":"not_authenticated"}` con `WWW-Authenticate: Session`, sin consultar las tablas de mensajería.
 - Escrituras: 403 `{"code":"csrf_failed"}` sin el token.
 - Los ids de conversación y de mensaje son el UUID canónico en minúsculas (`parse_public_id`). Un id mal formado recibe 404, igual que uno inexistente o ajeno.
-- Límite de lecturas: `ReadAllowance(UserRateThrottle)`, `rate = "120/min"` y `scope = "messaging_reads"`. Lo gastan todas las operaciones salvo el envío. Se comprueba con `spend_read_allowance(request, view)` al final del manejador. Responde 429 `{"code":"throttled","retry_after":n}` con `Retry-After`.
+- Límite de lecturas: `ReadAllowance(UserRateThrottle)`, `rate = "120/min"` y `scope = "messaging_reads"`. Lo gastan todas las operaciones salvo el envío. Se comprueba con `spend_read_allowance(request, view)` antes de la consulta pesada, y un 404 o un 400 no lo gastan. Responde 429 `{"code":"throttled","retry_after":n}` con `Retry-After`.
 
 **1. `POST /api/v1/conversations/`** (`openConversation`): abrir o reabrir.
 - Cuerpo: `{"asset_id": "<uuid>"}`. Máximo 1024 bytes (`OPEN_MAX_BYTES`) y `application/json`.
@@ -253,7 +253,7 @@ Formas. Todos los campos son obligatorios y van como `read_only` en los serializ
 - `ConversationListItem`: lo de `Conversation` más:
   - `activity_at` (ISO 8601);
   - `unread_count` (≥ 0);
-  - `last_message`: `{"preview": "<máx. 120 puntos de código>", "created_at": …, "from_me": bool}` o null.
+  - `last_message`: `{"preview": "<máx. 120 puntos de código>", "created_at": …, "from_me": bool}`; nunca nulo, porque la bandeja solo lista conversaciones con mensajes.
 - `Message`: `id`, `text`, `created_at` y `from_me`. Sin `read_at`: no hay «visto».
 - Ninguna respuesta lleva correo, `pk`, `owner_id`, `sender_id`, `client_id` ni ubicación.
 
@@ -369,7 +369,7 @@ Después, en `frontend/`: `npm run api:gen` y `npm run api:check`.
   - lee el cuerpo con `read_json_object(http_request, max_bytes=…)` y `read_text_fields`;
   - llama al servicio con `clock=timezone.now`;
   - traduce los errores (`ConversationNotFound` y `AssetNotOpenable` → `NotFound()`; `LimitReached` → `Throttled(wait)`; `MessageInputError` → `ApiError("invalid_fields", …)`) y los lanza fuera del `except`;
-  - después, `spend_read_allowance` donde toque, serializa y aplica `no-store` y `Vary: Cookie`.
+  - después, gasta el límite de lecturas antes de la consulta pesada, serializa y aplica `no-store` y `Vary: Cookie`.
 - **`realtime/session.py`.**
   - `session_user_id(key)`: `SessionStore(key).load()` no escribe. Con `_auth_user_id`, `_auth_user_backend` en `AUTHENTICATION_BACKENDS` y `_auth_user_hash`, obtiene el usuario con `backend.get_user` (`EmailPasswordBackend` solo devuelve cuentas activas) y compara el hash con `constant_time_compare(hash, user.get_session_auth_hash())`.
   - No usa `django.contrib.auth.get_user`, que haría `flush()` si el hash no coincide.
@@ -465,7 +465,7 @@ Un 401 en cualquier petición → `session.expire()` y después lo mismo que `an
   - miniatura de 48 px (`photoPath(asset.id, photo_id, "thumb")` o `CategoryImage`);
   - título en `bdi`;
   - «Propietario» o «Interesado»;
-  - vista previa `truncate`, o «Sin mensajes»;
+  - vista previa `truncate`;
   - hora (`formatInboxTime`);
   - insignia de no leídos con texto para el lector: «{n} sin leer».
 - Al pie, «Cargar más» (`btn btn-secondary`) si hay `next_cursor`.
@@ -610,7 +610,7 @@ Un 401 en cualquier petición → `session.expire()` y después lo mismo que `an
 | RF-1 | **pytest** (`test_services_open.py`, `test_api_open.py`, `test_concurrency.py`):<br>- crear da 201 y reabrir da 200 con el mismo `id`; un segundo interesado tiene su propia conversación;<br>- bien propio (activo y pausado) → 400 `asset_is_own` sin crear nada;<br>- inexistente, pausado, de propietario inactivo y mal formado → los mismos bytes de 404;<br>- reabrir sobre un bien pausado con conversación previa → 200;<br>- visitante → 401 sin consultar `messaging_*` (`CaptureQueriesContext`);<br>- bloqueo consultivo, consulta, recuento e inserción en este orden dentro de un mismo `SAVEPOINT`;<br>- `IntegrityError` de `messaging_conversation_unique_pair` (simulado) → devuelve la existente;<br>- conversación sin mensajes: el propietario no la ve en la bandeja ni con GET (404).<br>**vitest**: `contactAction` (por comprobar, sin sesión, con sesión); `contactMessage` de cada resultado; `returnPathFor` acepta `/map/assets/<uuid>`, `/messages` y `/messages/<uuid>` y rechaza `//evil.example`, `/\evil`, `/%2f%2fevil`, `javascript:alert(1)`, `/login`, `/map?x=1` y `/messages#x`; `createReturnHandoff` es de un solo uso.<br>**Navegador**: Contactar sin sesión → entrar → vuelta a la ficha; Contactar → conversación; reabrir sin duplicar; dos pestañas a la vez; bien propio |
 | RF-2 | **pytest** (`test_text.py`, `test_api_messages.py`):<br>- 2000 puntos de código pasan y 2001 no;<br>- emojis compuestos con U+200D y selectores de variante pasan;<br>- solo U+200B, U+3164, U+2800 o espacios → `text_invisible`;<br>- U+202E, `\t`, NUL (`chr(0)`), U+0085 y un sustituto suelto llegado en JSON (`"\\ud800"`) → `text_forbidden_character`, sin `DataError`;<br>- `\r\n` pasa a `\n` y se recortan los extremos;<br>- `<b>x</b>` se guarda tal cual;<br>- 413 con `Content-Length` de 24577 sin leer el cuerpo;<br>- el mismo `client_id` dos veces da un solo mensaje (201 y 200), y con otro texto da 400 `client_id_reused`;<br>- `client_id` mal formado o en mayúsculas → 400;<br>- `CheckConstraint` de longitud en la BD;<br>- el texto centinela no aparece en `caplog` a DEBUG con `force_debug_cursor`, ni en el informe de excepción (`sensitive_variables`), ni en la URL.<br>**vitest**: `composerReducer` (conserva el texto ante un fallo, mismo `clientId` al reintentar, otro tras editar, vacía al acertar); `sendMessage` clasifica 201, 200, 400 por motivo, 413, 429, 401, red y plazo.<br>**Navegador**: etiquetas como texto, saltos de línea, 2000 caracteres sin espacios sin desbordar, doble clic en Enviar |
 | RF-3 | **pytest** (`test_api_privacy.py`), para GET de la conversación, GET y POST de mensajes y POST de leído:<br>- un tercero con sesión recibe el mismo estado, cuerpo y cabeceras que un id inexistente y que uno mal formado;<br>- el 404 llega antes de agotar el límite (se agota con lecturas propias y el ajeno sigue dando 404);<br>- el visitante recibe 401 sin consultas a `messaging_*`;<br>- ninguna respuesta lleva el correo centinela, `pk`, `owner_id` ni `sender_id` (claves exactas por lista blanca);<br>- el aviso no lleva texto (RF-8).<br>**Mutación (a)**.<br>**vitest**: 404 → `notFound` y 401 → `expired` sin leer el cuerpo; `messagingAccess`; `resolveRoute("/messages/xyz")` → `conversation` y la página dice «no encontrada» sin pedir.<br>**Navegador**: tercera cuenta en una conversación ajena → «Conversación no encontrada»; visitante en `/messages/<id>` → entrar → vuelta |
-| RF-4 | **pytest** (`test_selectors.py`, `test_api_conversations.py`):<br>- orden por actividad y, a igual actividad, por `id`;<br>- 31 conversaciones dan 30 y un cursor; insertar un mensaje en otra conversación entre páginas no repite ni salta ninguna de las ya paginadas;<br>- cursor mal formado, de otra persona o de 61 caracteres → 400;<br>- `role`, vista previa recortada a 120, `from_me` y `unread_count`;<br>- `photo_id` nulo con el bien pausado;<br>- bandeja vacía → `{"results": [], "next_cursor": null}`;<br>- `django_assert_num_queries` igual con 1 y con 6 conversaciones de dos categorías.<br>**vitest**: `mergeInboxPages` y `refreshFirstPage`; `formatInboxTime` (hoy da la hora, ayer da la fecha; 23:30 UTC del 31-12 es ya 1-1 en Madrid; cambio de hora de octubre); `inboxStatusText`; esquemas estrictos (campo de más o de menos → `invalid`); `InboxView.test.ts` con `react-dom/server` (lista, «Sin mensajes», insignia con texto, error sin lista).<br>**Navegador**: tres anchos, vacía, «Cargar más», «Reintentar» sin red |
+| RF-4 | **pytest** (`test_selectors.py`, `test_api_conversations.py`):<br>- orden por actividad y, a igual actividad, por `id`;<br>- 31 conversaciones dan 30 y un cursor; insertar un mensaje en otra conversación entre páginas no repite ni salta ninguna de las ya paginadas;<br>- cursor mal formado, de otra persona o de 61 caracteres → 400;<br>- `role`, vista previa recortada a 120, `from_me` y `unread_count`;<br>- `photo_id` nulo con el bien pausado;<br>- bandeja vacía → `{"results": [], "next_cursor": null}`;<br>- una conversación sin mensajes no sale en la bandeja del propietario ni en la del interesado, y sale con el primer mensaje;<br>- `django_assert_num_queries` igual con 1 y con 6 conversaciones de dos categorías.<br>**vitest**: `mergeInboxPages` y `refreshFirstPage`; `formatInboxTime` (hoy da la hora, ayer da la fecha; 23:30 UTC del 31-12 es ya 1-1 en Madrid; cambio de hora de octubre); `inboxStatusText`; esquemas estrictos (campo de más o de menos → `invalid`); `InboxView.test.ts` con `react-dom/server` (lista, «Sin mensajes», insignia con texto, error sin lista).<br>**Navegador**: tres anchos, vacía, «Cargar más», «Reintentar» sin red |
 | RF-5 | **pytest**:<br>- 30 por defecto, 50 con `limit=50`, 51 o `limit=1x` → 400;<br>- `before` de otra conversación, mal formado o de 37 caracteres → 400;<br>- páginas ascendentes que no se solapan ni dejan huecos aunque se inserte entre páginas;<br>- ids UUID.<br>**vitest**: `groupByDay` con instantes UTC alrededor de la medianoche de Madrid; `formatMessageTime` con `timeZone` fijo; `mergeMessages` sin duplicados; `scrollDecision`.<br>**Navegador**: más de una página, separadores, la vista queda en el último mensaje y «Ir al último mensaje» |
 | RF-6 | **pytest** (`test_services_read.py`, `test_api_read.py`):<br>- `up_to` marca solo los recibidos con `id` menor o igual;<br>- un mensaje posterior a X queda sin leer;<br>- los del propio lector no cambian;<br>- es idempotente (segunda vez: 0 cambios y sin aviso);<br>- `up_to` ajeno, inexistente o mal formado → 400 con los mismos bytes;<br>- devuelve el contador.<br>**vitest**: `shouldMarkRead` (oculta, más arriba, ya marcado); un fallo silencioso se reintenta con el siguiente mensaje.<br>**Navegador**: dos pestañas, leer en una baja la campana en las dos |
 | RF-7 | **pytest**: el contador cuenta conversaciones y no mensajes; no cuenta los propios ni la conversación vacía; una consulta.<br>**vitest**: `bellBadge` (0 → nada, 9 → «9», 10 → «9+»), `bellLabel`, `bellAnnouncement` (primera carga sin anuncio), sin número si falla; `TopBar.test.ts` (campana con `size-11`, `aria-label`, insignia con `aria-hidden` y la barra anónima sin campana).<br>**Navegador**: 44 × 44, sin solapar a 375, 667 × 375 y 1280 × 800 (`getBoundingClientRect`); «9+» simulado; teclado |
