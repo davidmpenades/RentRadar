@@ -174,12 +174,29 @@ describe("/privacy", () => {
     expect(headings(privacy(), 2)).toEqual([
       es.privacy.controller,
       es.privacy.data,
+      es.privacy.messages.title,
       es.privacy.rights,
       es.privacy.thirdParties.title,
     ]);
     for (const title of [es.privacy.controller, es.privacy.data, es.privacy.rights]) {
       expect(textOf(sectionOf(privacy(), title))).toBe(title + PENDING);
     }
+  });
+
+  it("explica los mensajes entre usuarios tras los datos: qué se guarda, quién los ve, cuánto y para qué", () => {
+    expect(headings(privacy(), 2).indexOf(es.privacy.messages.title)).toBe(
+      headings(privacy(), 2).indexOf(es.privacy.data) + 1,
+    );
+    const section = textOf(sectionOf(privacy(), es.privacy.messages.title));
+    expect(section).toMatch(/texto, quién lo envía, a qué conversación pertenece, cuándo se envió y cuándo lo ha leído la otra persona/);
+    expect(section).toMatch(/Solo lo ven las dos personas de la conversación/);
+    expect(section).toMatch(/personal técnico con acceso a la base de datos/);
+    expect(section).toMatch(/No se envían por correo ni a terceros/);
+    expect(section).toMatch(/sin límite de tiempo: no hay borrado automático/);
+    expect(section).toMatch(/nadie puede editar ni borrar un mensaje/);
+    expect(section).toMatch(/ni para publicidad, ni para estadísticas/);
+    expect(section.endsWith(PENDING)).toBe(true);
+    expect(sectionOf(privacy(), es.privacy.messages.title)).not.toContain("<li");
   });
 
   it("nombra los tres terceros, cada uno con su momento", () => {

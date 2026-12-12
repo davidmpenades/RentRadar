@@ -9,7 +9,7 @@ export const es = {
     demo: {
       title: "Esto es una demostración",
       intro:
-        "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes son de ejemplo: aquí no se alquila ni se paga, y los mensajes a los bienes de ejemplo no los lee nadie.",
+        "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes son de ejemplo: aquí no se alquila ni se paga, y los mensajes a los bienes de ejemplo no llegan a ningún propietario real.",
       browse:
         "Sin iniciar sesión puedes ver el mapa y los bienes de ejemplo: busca un municipio y mira los de esa zona. Cada bien aparece en una zona aproximada, no en su dirección exacta.",
       question: "¿Quieres entrar con una cuenta? Crea la tuya: podrás entrar cuando se apruebe.",
@@ -41,6 +41,16 @@ export const es = {
     controller: "Quién trata tus datos",
     data: "Qué datos tratamos y para qué",
     rights: "Cómo ejercer tus derechos",
+    messages: {
+      title: "Mensajes entre usuarios",
+      stored:
+        "De cada mensaje se guarda el texto, quién lo envía, a qué conversación pertenece, cuándo se envió y cuándo lo ha leído la otra persona. De la conversación se guarda el bien por el que se abrió y quiénes son sus dos participantes.",
+      seen:
+        "Solo lo ven las dos personas de la conversación, y cada una ve a la otra por su papel («Propietario» o «Interesado»), sin correo ni otros datos. El personal técnico con acceso a la base de datos podría verlos para mantenerla, aunque la aplicación no tiene ninguna herramienta para leer conversaciones. No se envían por correo ni a terceros, y el aviso de un mensaje nuevo no lleva su texto.",
+      kept:
+        "Se conservan sin límite de tiempo: no hay borrado automático y, en esta versión, nadie puede editar ni borrar un mensaje. El borrado de la cuenta aún no existe y sus reglas, que dirán qué pasa con los mensajes, aún no están definidas.",
+      purpose: "Los mensajes no se usan para nada más: ni para publicidad, ni para estadísticas, ni se ceden a terceros.",
+    },
     thirdParties: {
       title: "Terceros que reciben datos",
       intro: "Estos servicios reciben algún dato tuyo, cada uno en su momento:",

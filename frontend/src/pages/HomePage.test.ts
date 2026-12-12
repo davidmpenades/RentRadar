@@ -67,7 +67,7 @@ describe("HomePage", () => {
       expect(es.home.demo).toEqual({
         title: "Esto es una demostración",
         intro:
-          "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes son de ejemplo: aquí no se alquila ni se paga, y los mensajes a los bienes de ejemplo no los lee nadie.",
+          "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes son de ejemplo: aquí no se alquila ni se paga, y los mensajes a los bienes de ejemplo no llegan a ningún propietario real.",
         browse:
           "Sin iniciar sesión puedes ver el mapa y los bienes de ejemplo: busca un municipio y mira los de esa zona. Cada bien aparece en una zona aproximada, no en su dirección exacta.",
         question: "¿Quieres entrar con una cuenta? Crea la tuya: podrás entrar cuando se apruebe.",

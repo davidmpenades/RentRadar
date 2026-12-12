@@ -5,6 +5,7 @@
 backend/
 ├── manage.py              # Resuelve DJANGO_ENV antes de cargar Django
 ├── docker-entrypoint.sh   # Espera a la BD (wait_for_db) y ejecuta la orden del contenedor
+├── dev-start.sh           # Orden del contenedor en desarrollo: runserver (8000) y Uvicorn del canal (8001); sale con error si cae uno
 ├── conftest.py            # Guarda de la BD de test y fixtures: bloqueo de la red y csrf_client (exige CSRF)
 ├── config/
 │   ├── env.py             # Único lector de os.environ; valida sin mostrar valores. UNLISTED_VARIABLES: las que se leen si existen y no van en .env.example (RESEND_API_KEY)
@@ -16,6 +17,7 @@ backend/
 │   │   └── production.py  # Rechaza la configuración insegura
 │   ├── urls.py            # api/v1/ y el panel de Django en backoffice/
 │   ├── wsgi.py / asgi.py  # Mismo resolvedor que manage.py
+│   ├── realtime_asgi.py   # Aplicación ASGI del canal en tiempo real: solo websocket, HTTP recibe un 404 fijo; no toca asgi.py
 │   └── tests/
 └── apps/                  # Una carpeta por app: core y las de dominio
     ├── core/
@@ -94,6 +96,19 @@ backend/
     │   ├── urls.py        # Ruta public/municipalities/, montada bajo api/v1/ en config/urls.py
     │   ├── management/commands/load_municipalities.py  # Orden de carga: recibe la ruta del fichero
     │   └── migrations/    # 0001 crea Municipality
+    ├── messaging/         # Conversaciones entre interesado y propietario, y su canal de avisos
+    │   ├── models.py      # Conversation (bien, interesado, propietario copiado al abrir y last_message_at) y Message (remitente, client_id del intento, texto y read_at), con restricciones e índices con nombre y claves PROTECT
+    │   ├── text.py        # normalize_message_text y message_text_error (puros): texto de 1 a 2000 puntos de código y lista cerrada de caracteres prohibidos
+    │   ├── rules.py       # Reglas puras: ventanas y topes, limit_wait, sender_lock_key, availability_for, parse_page_limit y el cursor de la bandeja
+    │   ├── selectors.py   # participant_condition (el único predicado de participante), bandeja, historial y contadores de no leídos en consultas de número constante
+    │   ├── services.py    # open_conversation, send_message y mark_read, con el reloj inyectado y leído dentro del bloqueo consultivo de la cuenta
+    │   ├── errors.py      # Errores de dominio sin valores: bien no abrible o propio, conversación inexistente, texto, límite y marca de leído no válida
+    │   ├── serializers.py # Listas blancas de las respuestas y esquemas de la documentación de las peticiones
+    │   ├── views.py       # Vistas con sesión y CSRF explícito: abrir, bandeja, conversación, mensajes, enviar, leído y contador; ReadAllowance, el límite de 120 lecturas por minuto
+    │   ├── urls.py        # conversations/…, y me/unread-conversations/, bajo api/v1/ en config/urls.py
+    │   ├── notifications.py # announce_after_commit y publish: el aviso sin texto, tras confirmar, con plazo de 1 s y sin error si falla
+    │   ├── realtime/      # El canal, sin la API: origin.py (OriginGuard), session.py (resolutor que no escribe), registry.py (topes de conexiones), consumer.py (NoticeConsumer) y routing.py (build_application)
+    │   └── migrations/    # 0001 crea Conversation y Message
     └── <app>/
         ├── models.py
         ├── services.py    # Escrituras y reglas de negocio
@@ -192,6 +207,21 @@ Tres operaciones, todas con sesión, CSRF y `Cache-Control: no-store`: `POST /ap
 - **Contador horario** (`count_upload`): una fila de `PhotoUploadWindow` por cuenta, con 30 subidas por hora; la ventana empieza con la primera subida contada y la vista previa también cuenta. La hora entra como parámetro. Se abre en su propia transacción duradera, con `select_for_update`, antes de leer el fichero, y se confirma aunque la subida falle después; no se puede llamar dentro de otro `atomic`. Se borra con la cuenta (`CASCADE`).
 - **Comando de limpieza**: `manage.py clean_orphan_photos` lista los ficheros del volumen sin registro. Por defecto solo cuenta; con `--delete` borra los más antiguos que `--min-age-hours` (24 por defecto, mínimo 1). Recorre la raíz con un descriptor abierto sin seguir enlaces, ignora subcarpetas, enlaces y nombres que no cumplen el patrón, y lista el directorio antes de consultar la BD para no borrar el fichero de una subida en curso. No está programado: la 011 decide cuándo se ejecuta.
 
+## Mensajería y canal en tiempo real
+Una conversación es el hilo entre un interesado y el propietario de un bien, única por pareja (bien, interesado). La abre el interesado; el propietario la ve desde el primer mensaje (`last_message_at` nulo hasta entonces). La otra parte solo se muestra por su papel, sin correo ni otro dato.
+- **API** (bajo `/api/v1/`, todas con sesión, CSRF y `Cache-Control: no-store` con `Vary: Cookie`): `POST conversations/` (abrir o reabrir: 201 o 200), `GET conversations/` (bandeja de 30 en 30 con cursor opaco), `GET conversations/<id>/`, `GET` y `POST conversations/<id>/messages/` (historial de 30, máximo 50, y envío), `POST conversations/<id>/read/` (leído hasta un mensaje) y `GET me/unread-conversations/`. Los ids son UUID públicos en minúsculas; las claves internas no salen.
+- **Orden de las comprobaciones**: CSRF → sesión (401) → participante (404 uniforme, también para un id mal formado) → tope del cuerpo (413) → forma y texto (400) → límites (429). El límite de 120 lecturas por minuto se gasta al final del manejador, para que un 404 nunca llegue a 429.
+- **Un solo predicado de participante** (`participant_condition`): lo usan las vistas, los servicios y la publicación de avisos.
+- **Escrituras**: `send_message` y `open_conversation` cuentan y guardan bajo un `pg_advisory_xact_lock` por cuenta dentro de `atomic(durable=True)`, con el reloj leído dentro del bloqueo, de modo que los mensajes se ordenan por `id` y el orden coincide con el de confirmación. Cada intento lleva un `client_id`: reintentar no duplica y el mismo id con otro texto da `client_id_reused`. Marcar como leído es un `UPDATE` de `read_at` sobre lo recibido con `id` hasta el indicado.
+- **Canal** (`ws(s)://<host>/ws/messaging/`): solo avisos del servidor al cliente. Lo sirve Uvicorn con `config/realtime_asgi.py` en el puerto 8001 del contenedor `backend`, junto a `runserver` (8000), arrancados por `dev-start.sh`; Vite reenvía `/ws` conservando `Origin` y `Host`. HTTP en ese proceso recibe siempre un 404 fijo.
+  - Cada rechazo acepta y cierra con un código: 4403 (origen ausente, nulo o fuera de `REALTIME_ALLOWED_ORIGINS`), 4401 (sin sesión, caducada o cuenta inactiva), 4400 (el cliente envía una trama) y 4429 (demasiadas conexiones). 4000 es la vida máxima de una hora y el cliente reconecta enseguida.
+  - La sesión se revalida cada 30 s con `session_user_id`, que lee sin escribir. El registro de conexiones (5 por cuenta, la más antigua cede; 20 por dirección) vive en la memoria del proceso.
+  - Cada persona tiene un grupo `u.<id>` en Redis (`channels-redis`). `announce_after_commit` publica tras confirmar al destinatario y al remitente (sus otras pestañas) un aviso de tres claves (`type`, `conversation_id` y `unread_conversations`) y, al marcar leído, a quien marca. El aviso nunca lleva texto, y si la capa falla o tarda más de 1 s el cambio ya está guardado.
+  - Los ajustes: `CHANNEL_LAYERS` con Redis en desarrollo, en memoria en test y ninguno en producción; los orígenes, exactos por entorno y en producción derivados de `ALLOWED_HOSTS` solo con `https://`.
+- **Cliente**: `src/api/messaging.ts` valida cada respuesta con esquemas estrictos. `MessagingProvider` abre un canal por pestaña con la sesión comprobada y lo cierra al salir o caducar; cada aviso es una pista que agenda una petición REST del contador, agrupada con las que lleguen mientras está en curso, y los avisos desordenados o repetidos no cambian el resultado. Las pantallas se suscriben al mismo aviso para refrescar lo suyo; al reconectar se recarga todo. Con el canal caído sale la franja «Reconectando…» y leer, escribir y abrir siguen funcionando.
+- **Rutas**: `/messages` (bandeja) y `/messages/<id>` (conversación), una columna bajo 900 px y dos desde 900 (bandeja de 340 px). Un visitante va a `/login?next=<ruta>` y vuelve a ella tras entrar; el destino solo se acepta si pasa `validReturnPath`.
+- **Privacidad**: lo que se guarda, quién lo ve y cuánto tiempo está en `/privacy` («Mensajes entre usuarios»); lo pendiente y los riesgos, en `docs/security.md`.
+
 ## Logs
 `django.db.backends` está fijado en INFO en los tres entornos (en producción, con el handler que redacta secretos): con DEBUG, Django registra cada consulta con sus valores, entre ellos el email y el hash.
 
@@ -204,17 +234,18 @@ Vive en `frontend/` (React, TypeScript, Vite y Tailwind v4) y corre en el host, 
 ```
 frontend/
 ├── index.html
-├── vite.config.ts      # Proxy de /api (objeto con changeOrigin: false), puerto 5173 y configuración de vitest (entorno node)
+├── vite.config.ts      # Proxy de /api y de /ws (objetos con changeOrigin: false; /ws con ws: true hacia el 8001), puerto 5173 y configuración de vitest (entorno node)
 ├── eslint.config.js    # Incluye no-restricted-syntax contra dangerouslySetInnerHTML, innerHTML y setHTML
 ├── .env.example        # VITE_MAP_STYLE_URL: estilo del mapa base (https)
 └── src/
-    ├── main.tsx        # Monta la aplicación (StrictMode, SessionProvider y AppShell) y normaliza las direcciones con replaceState
+    ├── main.tsx        # Monta la aplicación (StrictMode, SessionProvider, MessagingProvider y AppShell) y normaliza las direcciones con replaceState
     ├── styles/         # index.css: Tailwind, tokens de @theme (también --color-danger), foco global y tipografía autoalojada
     ├── i18n/           # es.ts: catálogo de mensajes en castellano · format.ts: precios, radios y minutos de espera
     ├── assets/categories/  # Imágenes WebP de las categorías
     ├── api/            # Clientes HTTP y validación de lo que llega
     │   ├── schema.gen.ts    # Tipos generados desde backend/openapi.json (no se edita a mano)
     │   ├── validate.ts      # Esquema Zod estricto de la lista pública, validateResponse y MAX_ASSETS (el tope de las dos listas)
+    │   ├── messaging.ts     # Cliente de la mensajería (cookies del mismo origen, 10 s, CSRF con un reintento): esquemas Zod estrictos frente a schema.gen.ts, listas acotadas y sin ids repetidos, y la clasificación de cada resultado (cargado, creado, no encontrada, caducada, límite, rechazada o fallo)
     │   ├── ownAssets.ts     # Cliente de la lista de la cuenta (cookies del mismo origen, 10 s): esquema Zod estricto, que reutiliza los campos del público y acota status a active y paused; 401 es «caducada» sin leer el cuerpo, 429, otros estados, forma inválida, red y plazo son fallos con su motivo
     │   ├── publicAssets.ts  # Cliente de la lista pública (sin cookies) y clasificación de sus fallos
     │   ├── assetDetail.ts   # Cliente de la ficha (sin cookies, 10 s): esquema Zod estricto (z.strictObject, uuidv4 en las fotos), 404 es «no disponible» y un identificador que no es un UUID no hace ninguna petición
@@ -226,24 +257,43 @@ frontend/
     │   ├── AppShell.tsx     # Columna con la barra, la zona de contenido y la región de estado global; el foco va a la zona al cambiar de página y a «Entrar» tras salir
     │   ├── AppLink.tsx      # followAppLink (puro) y AppLink: el enlace interno compartido (barra, inicio, pie y formularios); con un clic simple navega sin recargar y con un modificador lo deja al navegador
     │   ├── SiteFooter.tsx   # Pie de la página de inicio: la cita de los municipios y los enlaces «Aviso legal» y «Privacidad»
-    │   ├── TopBar.tsx       # Barra de 56 px: la marca (enlace a /map) y «Entrar» y «Registrarse», o el menú de la cuenta
+    │   ├── TopBar.tsx       # Barra de 56 px: la marca (enlace a /map) y «Entrar» y «Registrarse», o la campana y el menú de la cuenta
+    │   ├── NotificationBell.tsx # Enlace a /messages de 44 × 44 con la insignia («9+» desde 10) y su región polite; sin número si el contador falla
+    │   ├── ConnectionNotice.tsx # Franja «Reconectando…» en el flujo bajo la barra, solo con el canal caído
+    │   ├── returnAfterLogin.ts  # validReturnPath (ruta de una sola barra, sin esquema, host, barra invertida ni controles) y loginPathFor: el destino viaja en /login?next=
     │   ├── AccountDisclosure.tsx # Botón del avatar y su lista oculta con «Mi perfil» y «Salir»: un disclosure (aria-expanded y aria-controls, sin aria-haspopup), con z-30 sobre el aviso, el panel y el mapa; la barra lo monta con key={path} para cerrarlo al cambiar de página
     │   ├── accountMenu.ts   # nextMenuStep (puro): cada evento del menú (botón, Escape, clic fuera, foco que sale, opción activada, cambio de ancho) da si queda abierto y si el foco vuelve al botón; un foco sin destino no lo cierra
     │   ├── useAccountMenu.ts # Conecta esa función con el documento y la ventana solo mientras está abierto; lee el estado de una ref porque devolver el foco al botón dispara onBlur antes de repintar
     │   ├── LogoutNotice.tsx # Aviso de fallo de «Salir», con «Reintentar»
     │   ├── NotFoundPage.tsx # «Página no encontrada», con desplazamiento propio
     │   ├── navigation.ts    # createNavigator: History API (pushState, replaceState y popstate) sin librería de rutas, e isPlainLeftClick (solo lo usa AppLink)
-    │   └── route.ts         # resolveRoute: de la dirección a la ruta (/map, /map/assets/<id> (la ficha, hija del mapa), /register, /login, /legal, /privacy, /profile, sus redirecciones con barra final y no encontrada)
+    │   └── route.ts         # resolveRoute: de la dirección a la ruta (/map, /map/assets/<id> (la ficha, hija del mapa), /register, /login, /legal, /privacy, /profile, /messages y /messages/<id>, sus redirecciones con barra final y no encontrada)
     ├── session/        # Estado de la sesión
     │   ├── sessionState.ts      # Lógica pura: estado (desconocido, sin sesión, con sesión y su email), acción de la barra, resultado de la salida, de la entrada y de la sesión caducada (expiredResult), sessionAfterWhoAmI (una respuesta tardía no deshace una entrada ni una salida), settleUnexpected y salida de los formularios con sesión
     │   └── SessionProvider.tsx  # Contexto: «quién soy» al montar, el email, salida, sesión abierta por la entrada y expire() cuando el servidor dice que ya no vale
     ├── detail/         # Ficha de un bien, pintada sobre el mapa sin desmontarlo
     │   ├── detailState.ts       # Lógica pura: estado de la carga (cargando, cargada, no disponible, error), mensaje de cada fallo y a dónde va el foco al cerrar
     │   ├── AssetDetail.tsx      # Contenedor: pide la ficha con el identificador de la dirección, anuncia el estado, devuelve el foco y cierra con Escape y el atrás del navegador
+    │   ├── contact.ts           # Puras: acción del botón «Contactar» según la sesión y mensaje de cada resultado
     │   ├── AssetDetailView.tsx  # Solo marcado: título, categoría, precio, aviso de zona aproximada y descripción como texto; una columna bajo 640 px y dos desde 640
     │   ├── carousel.ts          # Lógica pura del carrusel: foto visible, paso entre fotos, cuáles se cargan (la visible y sus vecinas), movimiento reducido y textos
     │   ├── photoSources.ts      # src y srcSet de cada foto (miniatura de 400 px y versión grande)
     │   └── PhotoCarousel.tsx    # Carrusel con scroll-snap, sin librería: PhotoCarouselView (marcado) y PhotoCarousel (estado, teclado y botones con aria-disabled)
+    ├── messaging/      # Mensajería y canal en tiempo real
+    │   ├── realtimeClient.ts    # Máquina de estados del WebSocket con el socket, los temporizadores y el azar inyectados; valida el aviso con Zod y descarta los inválidos
+    │   ├── reconnect.ts         # Puras: espera creciente con variación completa (tope de 30 s), qué hace cada código de cierre y si reconectar con la pestaña oculta
+    │   ├── channelLifecycle.ts  # Puras: un solo canal por pestaña y solo con la sesión comprobada, y qué hacer tras un rechazo
+    │   ├── noticeBus.ts         # Reparte que llegó un aviso, nunca su contenido
+    │   ├── MessagingProvider.tsx # Bajo SessionProvider: abre y cierra el canal según la sesión, pide el contador por REST (agrupado) y refresca al reconectar
+    │   ├── unread.ts            # bellBadge, bellLabel, bellAnnouncement, el reductor del contador y createCoalescer
+    │   ├── messagingAccess.ts   # Esperar, salir o mostrar según la sesión, y la disposición (una columna o dos desde 900 px)
+    │   ├── inboxState.ts        # Lógica pura de la bandeja: vista, fusión de páginas, refresco de la primera y texto de estado
+    │   ├── conversationState.ts # Lógica pura de la conversación: fusión, separadores por día, decisión de desplazamiento, cuándo marcar leído y etiqueta del estado del bien
+    │   ├── composer.ts          # Reductor del redactor (texto, clientId por intento, enviando y error) y la acción de cada tecla
+    │   ├── time.ts              # Horas y días en Europe/Madrid con Intl
+    │   ├── InboxView.tsx, InboxItem.tsx, AssetThumbnail.tsx # Solo marcado de la bandeja
+    │   ├── ConversationView.tsx, MessageComposer.tsx # Solo marcado de la conversación
+    │   └── ConversationPane.tsx, useConversation.ts, useMessageScroll.ts # Carga, aviso, marca de leído y desplazamiento de la conversación abierta
     ├── profile/        # Perfil de la cuenta
     │   ├── profileState.ts      # Lógica pura: acceso (esperar, salir o mostrar), vista de la lista (cargando, vacío, resultados, error) y el texto de su región de estado
     │   ├── ProfileView.tsx      # Solo marcado (probado con react-dom/server): el email, la región de estado con «Reintentar» y la lista
@@ -258,7 +308,7 @@ frontend/
     │   └── LoginForm.tsx        # Solo marcado (probado con react-dom/server): email con autocomplete="email" y contraseña no controlada con "current-password"
     ├── landing/        # PhotoCollage.tsx: la rejilla de 8 fotos (inicio y, desde 900 px, detrás de la entrada y el registro, que no la pintan por debajo para no pedir las fotos) · homeSearch.ts: lógica del buscador de inicio
     ├── legal/          # LegalSections.tsx (secciones de texto, nunca marcado) y PhotoCredits.tsx (créditos por grupos, cada uno con su presentación: los de assets/landing/credits.json y los de demoPhotoCredits.json, que llegan por parámetro)
-    ├── pages/          # MapPage.tsx (mapa, barra de filtros, panel y ficha), RegisterPage.tsx y LoginPage.tsx (estado, sesión, guarda y foco del formulario), LegalPage.tsx (aviso legal y créditos de las fotos), PrivacyPage.tsx y ProfilePage.tsx (acceso, una petición por visita y por reintento, y sesión caducada). Los textos legales «pendiente del responsable» están en i18n/es.ts
+    ├── pages/          # MapPage.tsx (mapa, barra de filtros, panel y ficha), RegisterPage.tsx y LoginPage.tsx (estado, sesión, guarda y foco del formulario), LegalPage.tsx (aviso legal y créditos de las fotos), PrivacyPage.tsx y ProfilePage.tsx (acceso, una petición por visita y por reintento, y sesión caducada), MessagesPage.tsx (acceso, disposición y carga de la bandeja y de la conversación). Los textos legales «pendiente del responsable» están en i18n/es.ts
     ├── map/            # Mapa MapLibre
     │   ├── MapView.tsx      # Crea y libera el mapa, la capa de círculos y los controles
     │   ├── style.ts         # Validación del estilo y de las URL permitidas, atribución fija

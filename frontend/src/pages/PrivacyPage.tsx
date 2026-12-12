@@ -1,11 +1,15 @@
 import { es } from "../i18n/es";
 import { LegalSections, type LegalSection } from "../legal/LegalSections";
 
-const { thirdParties } = es.privacy;
+const { thirdParties, messages } = es.privacy;
 
 const SECTIONS: readonly LegalSection[] = [
   { title: es.privacy.controller, paragraphs: [es.legal.pending] },
   { title: es.privacy.data, paragraphs: [es.legal.pending] },
+  {
+    title: messages.title,
+    paragraphs: [messages.stored, messages.seen, messages.kept, messages.purpose, es.legal.pending],
+  },
   { title: es.privacy.rights, paragraphs: [es.legal.pending] },
   {
     title: thirdParties.title,

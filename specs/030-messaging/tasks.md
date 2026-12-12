@@ -135,7 +135,7 @@ Reglas para todas las tareas:
     - vitest, build y eslint en verde;
     - navegador a tres anchos: Contactar sin sesión y con sesión, reapertura, dos pestañas a la vez, bien propio y consola sin errores.
 
-- [ ] **T10. `/privacy`, documentación y validación.** RF-1 a RF-14
+- [x] **T10. `/privacy`, documentación y validación.** RF-1 a RF-14
   - Commit: `docs(messaging): document messaging privacy and the realtime channel`
   - Toca privacidad.
   - Hecho cuando:
