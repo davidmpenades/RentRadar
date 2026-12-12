@@ -22,7 +22,7 @@ Reglas para todas las tareas:
     - `build` y `up` correctos, Redis `healthy` y el backend responde en 8000 como antes;
     - pytest, ruff, `check-pins.sh` y `pip-audit` en verde.
 
-- [ ] **T2. Modelo, migración, reglas del texto y servicios.** RF-1, RF-2, RF-3, RF-6, RF-10, RF-11
+- [x] **T2. Modelo, migración, reglas del texto y servicios.** RF-1, RF-2, RF-3, RF-6, RF-10, RF-11
   - Commit: `feat(messaging): add conversations, messages and their services`
   - Requiere: `makemigrations` con `DB_HOST=db-inexistente.invalid` (sin `migrate`). `runserver` recarga al cambiar `base.py`.
   - Toca migraciones, privacidad y seguridad.

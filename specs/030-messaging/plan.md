@@ -151,7 +151,7 @@ App `messaging`. Todas las claves ajenas van con `on_delete=PROTECT` y `related_
   - `UniqueConstraint(asset, interested)`, `messaging_conversation_unique_pair`;
   - `CheckConstraint(~Q(interested=F("owner")))`, `messaging_conversation_not_self`.
 - Índices:
-  - `(interested, -created_at)`, `messaging_conv_interested_opened`, para el límite diario;
+  - `(interested, -created_at)`, `messaging_conv_interested_open`, para el límite diario;
   - `(owner, -last_message_at)`, `messaging_conv_owner_activity`.
 
 **`Message`**

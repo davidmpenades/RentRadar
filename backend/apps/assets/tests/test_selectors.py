@@ -15,7 +15,9 @@ from apps.assets.selectors import (
     AccessLevel,
     AssetAccess,
     asset_access,
+    contactable_asset,
     lock_asset_row,
+    owned_asset_exists,
     visible_assets_in_zone,
 )
 from apps.assets.services import create_asset, update_asset
@@ -1064,3 +1066,52 @@ def test_the_list_costs_the_same_queries_with_and_without_photos(visible_asset):
         add_photo(asset, NOW + timedelta(seconds=1))
 
     assert count_list_queries() == without_photos == 1
+
+
+# Bien sobre el que otra persona puede abrir una conversación
+
+
+def test_a_visible_asset_is_contactable_with_only_its_key_and_owner(make_asset, owner):
+    asset = saved_asset(make_asset, status="active")
+
+    row = contactable_asset(public_id=asset.public_id)
+
+    assert row == {"pk": asset.pk, "owner_id": owner.pk}
+
+
+def test_paused_deactivated_owner_and_missing_assets_are_not_contactable(
+    make_asset, owner
+):
+    paused = saved_asset(make_asset, status="paused")
+    active = saved_asset(make_asset, status="active")
+    User.objects.filter(pk=owner.pk).update(is_active=False)
+
+    assert contactable_asset(public_id=paused.public_id) is None
+    assert contactable_asset(public_id=active.public_id) is None
+    assert contactable_asset(public_id=MISSING_PUBLIC_ID) is None
+
+
+@pytest.mark.parametrize("status", ["active", "paused"])
+def test_the_owner_owns_the_asset_whatever_the_status(make_asset, owner, status):
+    asset = saved_asset(make_asset, status=status)
+
+    assert owned_asset_exists(public_id=asset.public_id, user_id=owner.pk)
+
+
+def test_another_user_does_not_own_the_asset(make_asset, stranger):
+    asset = saved_asset(make_asset, status="active")
+
+    assert not owned_asset_exists(public_id=asset.public_id, user_id=stranger.pk)
+    assert not owned_asset_exists(public_id=MISSING_PUBLIC_ID, user_id=stranger.pk)
+
+
+def test_both_queries_take_a_single_statement(make_asset, owner):
+    asset = saved_asset(make_asset, status="active")
+
+    _, contactable = queries_of(partial(contactable_asset, public_id=asset.public_id))
+    _, owned = queries_of(
+        partial(owned_asset_exists, public_id=asset.public_id, user_id=owner.pk)
+    )
+
+    assert len(contactable) == 1
+    assert len(owned) == 1
