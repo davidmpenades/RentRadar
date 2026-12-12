@@ -366,7 +366,7 @@ class ConversationMessagesView(MessagingView):
             429: ApiErrorSerializer,
         },
     )
-    @sensitive_variables("fields")
+    @sensitive_variables()
     def post(self, request, conversation_id):
         public_id, _ = own_conversation_or_not_found(request, conversation_id)
         fields = read_text_fields(

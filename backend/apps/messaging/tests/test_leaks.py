@@ -6,10 +6,11 @@ import pytest
 from django.db import connection
 from django.views.debug import SafeExceptionReporterFilter
 
-from apps.messaging import services
+from apps.messaging import services, views
 from apps.messaging.errors import LimitReached, MessageInputError, OwnAsset
 from apps.messaging.rules import MESSAGES_PER_WINDOW
 from apps.messaging.services import mark_read, open_conversation, send_message
+from apps.messaging.tests.helpers import logged_in, messages_url, post_json
 
 pytestmark = pytest.mark.django_db
 
@@ -40,8 +41,9 @@ def frame_variables(error):
     reporter_filter = SafeExceptionReporterFilter()
     shown = []
     for frame, _ in traceback.walk_tb(error.__traceback__):
-        # Los marcos del propio test guardan el texto que el test envía
-        if ".tests." in frame.f_globals["__name__"]:
+        # Solo el código de la aplicación: el test y su cliente guardan el texto enviado
+        module = frame.f_globals["__name__"]
+        if not module.startswith("apps.") or ".tests." in module:
             continue
         variables = reporter_filter.get_traceback_frame_variables(None, frame)
         shown.extend(f"{name}={value!r}" for name, value in variables)
@@ -137,6 +139,25 @@ def test_an_unexpected_failure_does_not_show_the_text_in_its_report(
         send(interested, conversation, SENTINEL, clock)
 
     assert SENTINEL not in frame_variables(failed.value)
+
+
+def test_a_failure_in_the_send_view_does_not_show_the_text_in_its_report(
+    conversation, interested, monkeypatch
+):
+    def boom(**kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(views, "send_message", boom)
+    body = {"client_id": str(uuid.uuid4()), "text": SENTINEL}
+
+    with pytest.raises(RuntimeError) as failed:
+        post_json(logged_in(interested), messages_url(conversation.public_id), body)
+
+    assert SENTINEL not in frame_variables(failed.value)
+
+
+def test_the_send_service_hides_every_variable_from_the_error_report():
+    assert send_message.sensitive_variables == "__ALL__"
 
 
 def test_opening_does_not_log_the_asset_in_the_error(

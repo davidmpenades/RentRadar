@@ -101,8 +101,8 @@ def _row_of(message):
     return {field: getattr(message, field) for field in MESSAGE_FIELDS}
 
 
-# «existing» guarda el texto de un intento anterior
-@sensitive_variables("raw_text", "text", "existing")
+# Todas las variables: «existing» guarda el texto de un intento anterior
+@sensitive_variables()
 def send_message(*, user_id, conversation_public_id, client_id, raw_text, clock):
     conversation = conversation_for_participant(
         public_id=conversation_public_id, user_id=user_id
