@@ -10,10 +10,10 @@ export default defineConfig({
     strictPort: true,
     // El navegador solo habla con este origen: la API llega por el proxy
     // Como objeto: la forma abreviada activa changeOrigin y Django recibiría otro Host
-    // /ws lleva el canal en tiempo real: con changeOrigin en false conserva Origin y Host
+    // /ws/ lleva el canal en tiempo real, con barra para no capturar rutas como /wsx: con changeOrigin en false conserva Origin y Host
     proxy: {
       "/api": { target: "http://localhost:8000", changeOrigin: false },
-      "/ws": { target: "ws://localhost:8001", ws: true, changeOrigin: false },
+      "/ws/": { target: "ws://localhost:8001", ws: true, changeOrigin: false },
     },
   },
   test: {
