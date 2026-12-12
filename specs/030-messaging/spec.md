@@ -49,7 +49,7 @@ Alcance decidido por el responsable: «mensajería». Es la primera funcionalida
 
 ### Abrir una conversación
 - RF-1: CUANDO una persona con sesión pulsa «Contactar» en la ficha de un bien, EL SISTEMA abre su conversación con el propietario de ese bien, o la reabre si ya existía, y la muestra lista para escribir.
-  - Solo el interesado abre: el propietario nunca crea conversaciones. Una conversación recién abierta y sin mensajes solo la ve el interesado; el propietario la ve en su bandeja desde el primer mensaje (así «Contactar» sin escribir no ensucia su bandeja).
+  - Solo el interesado abre: el propietario nunca crea conversaciones. Una conversación recién abierta y sin mensajes no aparece en ninguna bandeja; el propietario la ve desde el primer mensaje (así «Contactar» sin escribir no ensucia su bandeja).
   - SI el bien es del propio usuario, ENTONCES EL SISTEMA no abre nada y se lo dice en castellano; el propietario no puede escribirse a sí mismo.
   - SI quien pulsa no tiene sesión, ENTONCES EL SISTEMA lo lleva a entrar y, tras entrar, lo devuelve a la ficha de ese bien (no abre la conversación solo, hace falta pulsar de nuevo). El destino de vuelta viaja en la dirección de la entrada y solo se acepta si es interno y válido (hecho de la 015); cualquier otro valor se ignora y se va al mapa. Una cuenta recién registrada queda pendiente (027) y no vuelve a ningún sitio.
   - SI el bien no existe, no es visible para el usuario o no está disponible (RF-10) y no hay conversación previa, ENTONCES EL SISTEMA responde igual en los tres casos y no revela cuál es.
@@ -72,7 +72,7 @@ Alcance decidido por el responsable: «mensajería». Es la primera funcionalida
 - RF-4: CUANDO una persona con sesión abre la bandeja, EL SISTEMA lista sus conversaciones (como interesado y como propietario) ordenadas por el último mensaje, de más reciente a más antiguo, cada una con la miniatura y el título del bien, la otra parte, una vista previa del último mensaje, la hora y los mensajes sin leer.
   - La otra parte se muestra solo por su papel («Propietario» o «Interesado»), sin correo ni otro dato.
   - La vista previa es texto plano recortado a una línea. La hora es la del último mensaje: solo la hora si es de hoy, el día si es más antiguo, en la zona de Europe/Madrid (RF-5).
-  - Una conversación del interesado sin mensajes aparece con «Sin mensajes» y se ordena por su apertura; el propietario no la ve hasta el primer mensaje (RF-1). A igualdad de fecha, el orden lo desempata el identificador interno, de forma estable.
+  - La bandeja solo lista conversaciones con al menos un mensaje. Una conversación sin mensajes solo se ve desde «Contactar» en la ficha. A igualdad de fecha, el orden lo desempata el identificador interno, de forma estable.
   - La bandeja se carga de 30 en 30; las siguientes, a petición hacia atrás, sin repetir ni saltar ninguna aunque lleguen mensajes nuevos. La bandeja sin conversaciones lo dice con un texto, sin tratarlo como un error.
   - La miniatura es la imagen de la categoría del bien si su foto no se puede servir (por ejemplo, un bien pausado).
   - Mientras carga, lo indica y lo anuncia; si falla (sin conexión, error del servidor, sesión caducada o respuesta con una forma inesperada), lo dice en castellano, anunciado, sin datos parciales y con «Reintentar».
@@ -94,6 +94,7 @@ Alcance decidido por el responsable: «mensajería». Es la primera funcionalida
 ### Tiempo real
 - RF-8: CUANDO se guarda un mensaje nuevo para una persona o cambia su número de conversaciones sin leer, EL SISTEMA se lo avisa por el canal en tiempo real, solo después de que el cambio esté guardado, y se actualizan sin recargar la conversación abierta, la bandeja y la campana, en todas las pestañas con sesión que esa persona tenga abiertas.
   - El aviso no lleva el contenido del mensaje: solo identifica la conversación y trae el contador; el cliente lo trata como una pista, vuelve a pedir el estado por la vía normal (donde se aplican los permisos de RF-3) y tolera avisos desordenados o repetidos.
+  - Los refrescos de lectura que provoca el canal se agrupan (como máximo uno por conversación cada 3 s).
   - El envío de un mensaje no depende del canal: si el canal o su servicio de apoyo están caídos, el mensaje se envía y se guarda igualmente, sin error para quien envía; el destinatario lo verá al abrir o al reconectar (RF-9).
   - El canal solo envía avisos del servidor al cliente.
 - RF-9: SI el canal en tiempo real se cae sin que el servidor lo haya rechazado, ENTONCES EL SISTEMA lo indica con un aviso discreto y reintenta conectar con una espera creciente, acotada y con variación aleatoria, sin saturar al servidor; al reconectar, vuelve a pedir por la vía normal la bandeja, el contador y la conversación abierta, y retira el aviso.
@@ -115,7 +116,7 @@ Alcance decidido por el responsable: «mensajería». Es la primera funcionalida
   - El día es una ventana de 24 horas, no el día natural; el minuto, una ventana de 60 segundos.
   - Contar y guardar son una sola operación indivisible: con envíos simultáneos nunca se guardan más del límite.
   - Reabrir una conversación existente no cuenta como conversación nueva ni gasta límite. Un intento rechazado (texto no válido o 429) no gasta límite.
-  - Las lecturas y marcar como leído tienen un límite alto por cuenta (120 por minuto), para que no sirvan de martillo; su 429 se trata como un fallo transitorio.
+  - Las lecturas y marcar como leído tienen un límite alto por cuenta (120 por minuto), para que no sirvan de martillo; su 429 se trata como un fallo transitorio. El límite de lecturas se comprueba antes de consultar, y un 404 o un 400 no lo consumen.
 
 ### Acceso y cuentas sin acceso
 - RF-12: SI quien escribe, abre una conversación o conecta al canal no tiene sesión válida, tiene la cuenta pendiente de aprobación o inactiva, o su origen no es uno permitido, ENTONCES EL SISTEMA lo rechaza sin guardar ni crear nada y sin enviar nada por el canal.
@@ -198,7 +199,8 @@ El orden de las comprobaciones es: sesión válida, participante (404), validez 
 - Reconexión tras estar caído mucho rato con mensajes llegados mientras tanto: la recarga por la vía normal los trae (RF-9).
 - Servidor de avisos no disponible al enviar un mensaje: el mensaje se guarda y el envío no falla (RF-8); el destinatario lo verá al abrir o al reconectar.
 - Bien pausado con conversación: sigue; el estado se ve (RF-10).
-- Conversación abierta sin mensajes y sin enviar nada: no cuenta como mensaje ni genera no leídos.
+- Conversación abierta sin mensajes y sin enviar nada: no cuenta como mensaje ni genera no leídos, y no sale en la bandeja de nadie.
+- Ráfaga de mensajes de otra persona (hasta el límite de RF-11): los avisos se agrupan y la bandeja y la conversación del receptor no reciben 429 de lectura por ello (RF-8, RF-11).
 - Lista de 100 conversaciones o más (RF-4), historial de más de una página (RF-5).
 - Respuesta con un campo de más, de menos o de otro tipo: se trata como inválida.
 - Sesión aún por comprobar al abrir una dirección de mensajería: no se aplica el rechazo ni se muestran datos hasta saber si hay sesión.
@@ -242,7 +244,7 @@ Tomadas por el responsable (11-12-2026), con la opción elegida y lo que evita.
 | D10 límites | Contados por cuenta sobre los propios datos de mensajes, en ventanas móviles de 60 s y 24 h, con contar y guardar indivisibles | Contadores en la memoria de un proceso que se reinician y no se reparten, y carreras que los superan |
 | D11 origen del canal | Host exacto de los permitidos, sin comodines; sin origen u origen nulo, cierre | Admitir cualquier subdominio con la cookie de sesión |
 | D12 sesión y canal | Se revalida al conectar y periódicamente; al salir se cierra el canal de esa sesión | Canales vivos de sesiones caducadas, cerradas o de cuentas desactivadas |
-| D13 conversación vacía | Solo la ve el interesado hasta el primer mensaje | Que un clic sin texto ensucie la bandeja del propietario |
+| D13 conversación vacía | No sale en ninguna bandeja hasta el primer mensaje; el interesado la ve desde «Contactar» | Que un clic sin texto ensucie la bandeja del propietario |
 | D14 estado del bien | El propietario ve «Pausado»; el interesado, «No disponible»; abrir sobre un bien no disponible sin conversación previa da la respuesta de un bien inexistente | Revelar que un bien existe o que su propietario está inactivo |
 | D15 texto | Se guarda recortado, normalizado y con lista cerrada de caracteres prohibidos; cada intento de envío lleva su identificador | Texto invisible, duplicados por reintento y mensajes que rompen la base de datos |
 | D16 leído | «Leído hasta el mensaje X», con la pestaña visible y el final a la vista | Marcar como leído un mensaje que no se ha visto |
