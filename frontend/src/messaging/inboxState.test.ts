@@ -23,7 +23,7 @@ const item = (n: number, minute: number): ConversationListItem => ({
   asset: { id: uuid(900 + n), title: `Bien ${n}`, category_slug: "kayak", photo_id: null, availability: "available" },
   activity_at: `2026-12-10T10:${String(minute).padStart(2, "0")}:00Z`,
   unread_count: 0,
-  last_message: null,
+  last_message: { preview: "Hola", created_at: "2026-12-10T10:00:00Z", from_me: false },
 });
 
 const page = (items: ConversationListItem[], next: string | null = null): ConversationPage => ({
@@ -148,6 +148,20 @@ describe("inboxReducer", () => {
     expect(inboxReducer(state, { type: "firstPageFailed", failure: "server" })).toBe(state);
   });
 
+  it("marcar una conversación como leída pone a cero sus no leídos sin tocar el resto", () => {
+    const unread = (n: number, count: number) => ({ ...item(n, 9), unread_count: count });
+    const state = ready([unread(1, 3), unread(2, 1)]);
+
+    const next = inboxReducer(state, { type: "read", conversationId: uuid(1) });
+
+    expect(next.items.map((entry) => entry.unread_count)).toEqual([0, 1]);
+  });
+
+  it("marcar una conversación que no está cargada deja el estado igual", () => {
+    const state = ready([item(1, 9)]);
+    expect(inboxReducer(state, { type: "read", conversationId: uuid(77) })).toBe(state);
+  });
+
   it("tras un error, una página nueva lo deja listo", () => {
     const failed = inboxReducer(INITIAL_INBOX, { type: "firstPageFailed", failure: "timeout" });
     const next = inboxReducer(failed, { type: "firstPage", page: page([item(1, 9)]) });
@@ -224,10 +238,6 @@ describe("inboxStatusText", () => {
 });
 
 describe("previewText", () => {
-  it("sin último mensaje dice «Sin mensajes»", () => {
-    expect(previewText(null)).toBe("Sin mensajes");
-  });
-
   it("antepone «Tú: » si el último mensaje es propio", () => {
     expect(previewText({ preview: "Hola", created_at: "2026-12-10T10:00:00Z", from_me: true })).toBe("Tú: Hola");
   });

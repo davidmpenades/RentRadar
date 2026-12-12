@@ -120,18 +120,16 @@ describe("InboxView: la lista", () => {
     expect(html).not.toContain("<b>Kayak");
   });
 
-  it("enseña la vista previa, con «Tú: » si es propia, y «Sin mensajes» si no hay", () => {
+  it("enseña la vista previa, con «Tú: » si es propia", () => {
     const html = render(
       ready([
         item(1),
         item(2, { last_message: { preview: "Vale", created_at: "2026-12-12T08:05:00Z", from_me: true } }),
-        item(3, { last_message: null }),
       ]),
     );
 
     expect(html).toContain("Hola, ¿sigue libre?");
     expect(html).toContain("Tú: Vale");
-    expect(html).toContain(es.messaging.inbox.noMessages);
   });
 
   it("la hora sale en un elemento time con la fecha completa", () => {

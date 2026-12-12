@@ -30,7 +30,7 @@ class LastMessageSerializer(serializers.Serializer):
 class ConversationListItemSerializer(ConversationSerializer):
     activity_at = serializers.DateTimeField(read_only=True)
     unread_count = serializers.IntegerField(min_value=0, read_only=True)
-    last_message = LastMessageSerializer(read_only=True, allow_null=True)
+    last_message = LastMessageSerializer(read_only=True)
 
 
 # ListField y no many=True: solo así su validador de longitud llega como maxItems
@@ -106,18 +106,15 @@ def conversation_data(row: dict) -> dict:
 
 
 def conversation_item_data(row: dict, *, user_id) -> dict:
-    last_message = None
-    if row["last_created_at"] is not None:
-        last_message = {
-            "preview": row["last_preview"],
-            "created_at": row["last_created_at"],
-            "from_me": row["last_sender_id"] == user_id,
-        }
     return {
         **conversation_data(row),
         "activity_at": row["activity_at"],
         "unread_count": row["unread_count"],
-        "last_message": last_message,
+        "last_message": {
+            "preview": row["last_preview"],
+            "created_at": row["last_created_at"],
+            "from_me": row["last_sender_id"] == user_id,
+        },
     }
 
 

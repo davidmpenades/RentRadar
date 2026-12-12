@@ -1923,8 +1923,7 @@
                                 "$ref": "#/components/schemas/LastMessage"
                             }
                         ],
-                        "readOnly": true,
-                        "nullable": true
+                        "readOnly": true
                     }
                 },
                 "required": [

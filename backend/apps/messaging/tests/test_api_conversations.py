@@ -16,6 +16,7 @@ from apps.messaging.tests.helpers import (
     NOT_FOUND,
     conversation_url,
     logged_in,
+    messages_url,
     snapshot,
 )
 from apps.photos.models import Photo
@@ -85,16 +86,6 @@ def test_an_item_has_exactly_the_planned_keys(
     assert item["asset"]["id"] == str(asset.public_id)
 
 
-def test_a_conversation_without_messages_has_a_null_last_message(
-    conversation, interested
-):
-    item = inbox(interested).json()["results"][0]
-
-    assert item["last_message"] is None
-    assert item["unread_count"] == 0
-    assert item["activity_at"] == "2026-12-11T12:00:00Z"
-
-
 def test_the_last_message_is_from_me_when_the_reader_wrote_it(
     conversation, interested, make_message
 ):
@@ -114,16 +105,38 @@ def test_the_preview_is_cut_at_120_code_points(conversation, interested, make_me
     assert item["last_message"]["preview"] == "\U0001f600" * 120
 
 
-def test_the_owner_does_not_see_the_empty_conversation_until_the_first_message(
+def test_nobody_sees_the_empty_conversation_until_the_first_message(
     conversation, owner, interested, make_message
 ):
     assert inbox(owner).json() == {"results": [], "next_cursor": None}
+    assert inbox(interested).json() == {"results": [], "next_cursor": None}
 
     make_message()
 
-    item = inbox(owner).json()["results"][0]
-    assert item["role"] == "owner"
-    assert item["unread_count"] == 1
+    owner_item = inbox(owner).json()["results"][0]
+    assert owner_item["role"] == "owner"
+    assert owner_item["unread_count"] == 1
+    interested_item = inbox(interested).json()["results"][0]
+    assert interested_item["role"] == "interested"
+    assert interested_item["last_message"]["preview"] == "hola"
+    assert interested_item["activity_at"] == "2026-12-11T12:00:00Z"
+
+
+def test_the_pages_skip_the_empty_conversations_without_repeating_or_losing_any(
+    several, interested, owner, make_asset, make_conversation
+):
+    made = several(32)
+    for number in range(3):
+        make_conversation(the_asset=make_asset(title=f"Vacía {number}"))
+
+    for user in (interested, owner):
+        first = inbox(user)
+        second = inbox(user, cursor=first.json()["next_cursor"])
+
+        assert ids_of(first) + ids_of(second) == [
+            str(one.public_id) for one in reversed(made)
+        ]
+        assert second.json()["next_cursor"] is None
 
 
 def test_a_third_person_gets_an_empty_inbox(several, stranger):
@@ -206,10 +219,13 @@ def test_the_cursor_of_another_persons_conversation_is_a_400(
     assert response.json()["params"] == {"cursor": "cursor_invalid"}
 
 
-def test_the_cursor_of_an_empty_conversation_is_a_400_for_the_owner(
-    conversation, owner
+@pytest.mark.parametrize("who", ["owner", "interested"])
+def test_the_cursor_of_an_empty_conversation_is_a_400_for_both(
+    who, conversation, owner, interested
 ):
-    response = inbox(owner, cursor=encode_inbox_cursor(NOW, conversation.public_id))
+    user = {"owner": owner, "interested": interested}[who]
+
+    response = inbox(user, cursor=encode_inbox_cursor(NOW, conversation.public_id))
 
     assert response.status_code == 400
 
@@ -333,13 +349,19 @@ def test_the_detail_has_the_shape_of_a_conversation(
     }
 
 
-def test_the_interested_gets_the_detail_of_a_conversation_without_messages(
+def test_the_interested_opens_by_id_a_conversation_the_inbox_does_not_list(
     conversation, interested
 ):
-    response = logged_in(interested).get(conversation_url(conversation.public_id))
+    client = logged_in(interested)
+
+    response = client.get(conversation_url(conversation.public_id))
+    history = client.get(messages_url(conversation.public_id))
 
     assert response.status_code == 200
     assert response.json()["role"] == "interested"
+    assert history.status_code == 200
+    assert history.json() == {"results": [], "has_more": False}
+    assert inbox(interested).json() == {"results": [], "next_cursor": None}
 
 
 def test_the_owner_gets_a_404_for_a_conversation_without_messages(conversation, owner):

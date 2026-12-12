@@ -44,6 +44,11 @@ def participant_condition(user_id) -> Q:
     return Q(interested_id=user_id) | Q(owner_id=user_id, last_message_at__isnull=False)
 
 
+def inbox_condition(user_id) -> Q:
+    # Una conversación sin mensajes solo se abre por su identificador, nunca se lista
+    return participant_condition(user_id) & Q(last_message_at__isnull=False)
+
+
 def _with_role(user_id):
     role = Case(
         When(interested_id=user_id, then=Value("interested")),
@@ -89,9 +94,9 @@ def conversation_detail(*, public_id, user_id) -> dict | None:
 
 
 def inbox_cursor_position(*, user_id, public_id) -> int | None:
-    # El cursor solo vale si la conversación es de quien pide la página
+    # El cursor solo vale si la conversación está en la bandeja de quien pide la página
     return (
-        Conversation.objects.filter(participant_condition(user_id), public_id=public_id)
+        Conversation.objects.filter(inbox_condition(user_id), public_id=public_id)
         .values_list("pk", flat=True)
         .first()
     )
@@ -121,13 +126,13 @@ def _unread_count_column(user_id):
 def inbox_page(*, user_id, after, limit) -> tuple[list[dict], bool]:
     # «after» es (actividad, id interno) de la última fila de la página anterior
     queryset = _with_asset(_with_role(user_id)).annotate(
-        activity_at=Coalesce("last_message_at", "created_at"),
+        activity_at=F("last_message_at"),
         unread_count=_unread_count_column(user_id),
         last_preview=_last_message_column(Substr("text", 1, PREVIEW_CODE_POINTS)),
         last_created_at=_last_message_column(F("created_at")),
         last_sender_id=_last_message_column(F("sender_id")),
     )
-    queryset = queryset.filter(participant_condition(user_id))
+    queryset = queryset.filter(inbox_condition(user_id))
     if after is not None:
         activity, position = after
         queryset = queryset.filter(

@@ -72,7 +72,8 @@ export type InboxEvent =
   | { type: "firstPageFailed"; failure: InboxFailure }
   | { type: "moreStarted" }
   | { type: "morePage"; page: ConversationPage }
-  | { type: "moreFailed"; failure: InboxFailure };
+  | { type: "moreFailed"; failure: InboxFailure }
+  | { type: "read"; conversationId: string };
 
 export function inboxReducer(state: InboxState, event: InboxEvent): InboxState {
   switch (event.type) {
@@ -91,6 +92,11 @@ export function inboxReducer(state: InboxState, event: InboxEvent): InboxState {
       return { ...state, ...mergeInboxPages(state, event.page), loadingMore: false };
     case "moreFailed":
       return { ...state, loadingMore: false, failure: event.failure };
+    case "read": {
+      const target = state.items.find((entry) => entry.id === event.conversationId);
+      if (!target || target.unread_count === 0) return state;
+      return { ...state, items: state.items.map((entry) => (entry === target ? { ...entry, unread_count: 0 } : entry)) };
+    }
   }
 }
 
@@ -107,7 +113,6 @@ export function inboxStatusText(state: InboxState): string {
 }
 
 export function previewText(lastMessage: ConversationListItem["last_message"]): string {
-  if (lastMessage === null) return es.messaging.inbox.noMessages;
   return lastMessage.from_me ? `${es.messaging.inbox.youPrefix}${lastMessage.preview}` : lastMessage.preview;
 }
 

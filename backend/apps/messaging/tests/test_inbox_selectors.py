@@ -176,22 +176,31 @@ def test_the_inbox_is_ordered_by_activity_from_the_most_recent(several, interest
     assert ids(rows) == [made[2].public_id, made[1].public_id, made[0].public_id]
 
 
-def test_the_activity_of_a_conversation_without_messages_is_its_opening(
-    several, interested, make_asset, make_conversation
+def test_a_conversation_without_messages_is_in_no_inbox(
+    several, interested, owner, make_asset, make_conversation
 ):
     made = several(1)
-    opened = make_conversation(the_asset=make_asset(title="Sin mensajes"))
-    Conversation.objects.filter(pk=opened.pk).update(
-        created_at=NOW + timedelta(hours=1)
-    )
+    make_conversation(the_asset=make_asset(title="Sin mensajes"))
 
-    rows, _ = page(interested)
+    for user in (interested, owner):
+        rows, has_more = page(user)
+        assert ids(rows) == [made[0].public_id]
+        assert has_more is False
 
-    assert ids(rows) == [opened.public_id, made[0].public_id]
-    assert rows[0]["activity_at"] == NOW + timedelta(hours=1)
-    assert rows[0]["last_preview"] is None
-    assert rows[0]["last_created_at"] is None
-    assert rows[0]["last_sender_id"] is None
+
+def test_a_conversation_without_messages_enters_both_inboxes_with_its_first_message(
+    conversation, interested, owner, make_message
+):
+    assert page(interested) == ([], False)
+    assert page(owner) == ([], False)
+
+    make_message(sender=interested, created_at=NOW + timedelta(hours=1))
+
+    for user in (interested, owner):
+        rows, _ = page(user)
+        assert ids(rows) == [conversation.public_id]
+        assert rows[0]["activity_at"] == NOW + timedelta(hours=1)
+        assert rows[0]["last_preview"] == "hola"
 
 
 def test_equal_activity_is_broken_by_the_internal_id_descending(several, interested):
@@ -203,16 +212,21 @@ def test_equal_activity_is_broken_by_the_internal_id_descending(several, interes
     assert ids(rows) == [made[2].public_id, made[1].public_id, made[0].public_id]
 
 
-def test_the_owner_sees_only_the_conversations_with_messages(
-    several, owner, make_asset, make_conversation
+def test_the_pages_skip_the_empty_conversations_without_repeating_or_losing_any(
+    several, interested, make_asset, make_conversation
 ):
-    made = several(1)
-    make_conversation(the_asset=make_asset(title="Vacía"))
+    made = several(5)
+    for number in range(3):
+        make_conversation(the_asset=make_asset(title=f"Vacía {number}"))
 
-    rows, _ = page(owner)
+    first, more = page(interested, limit=2)
+    position = inbox_cursor_position(
+        user_id=interested.pk, public_id=first[-1]["public_id"]
+    )
+    second, _ = page(interested, after=(first[-1]["activity_at"], position), limit=10)
 
-    assert ids(rows) == [made[0].public_id]
-    assert rows[0]["role"] == "owner"
+    assert more is True
+    assert ids(first) + ids(second) == [one.public_id for one in reversed(made)]
 
 
 def test_a_third_person_sees_nothing(several, stranger):
@@ -392,8 +406,10 @@ def test_the_page_after_a_cursor_uses_the_activity_the_cursor_carried(
 
 
 def test_the_cursor_position_is_the_internal_id_of_a_conversation_of_the_person(
-    conversation, interested
+    conversation, interested, make_message
 ):
+    make_message()
+
     position = inbox_cursor_position(
         user_id=interested.pk, public_id=conversation.public_id
     )
@@ -402,21 +418,28 @@ def test_the_cursor_position_is_the_internal_id_of_a_conversation_of_the_person(
 
 
 def test_the_cursor_position_of_a_foreign_or_missing_conversation_is_none(
-    conversation, stranger, owner, interested
+    conversation, stranger, interested, make_message
 ):
+    make_message()
+
     assert (
         inbox_cursor_position(user_id=stranger.pk, public_id=conversation.public_id)
-        is None
-    )
-    # El propietario aún no ve una conversación sin mensajes
-    assert (
-        inbox_cursor_position(user_id=owner.pk, public_id=conversation.public_id)
         is None
     )
     assert (
         inbox_cursor_position(user_id=interested.pk, public_id=MISSING.public_id)
         is None
     )
+
+
+def test_the_cursor_position_of_a_conversation_without_messages_is_none_for_both(
+    conversation, owner, interested
+):
+    for user in (owner, interested):
+        assert (
+            inbox_cursor_position(user_id=user.pk, public_id=conversation.public_id)
+            is None
+        )
 
 
 def test_the_inbox_makes_the_same_queries_with_one_and_with_six_conversations(

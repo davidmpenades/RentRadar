@@ -140,7 +140,7 @@ def test_a_list_item_adds_the_activity_the_unread_count_and_the_last_message(spe
     assert set(schema["required"]) == keys
     assert schema["properties"]["unread_count"]["minimum"] == 0
     assert schema["properties"]["activity_at"]["format"] == "date-time"
-    assert schema["properties"]["last_message"]["nullable"] is True
+    assert "nullable" not in schema["properties"]["last_message"]
 
 
 def test_the_last_message_has_three_required_keys(spec):

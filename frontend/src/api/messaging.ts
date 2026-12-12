@@ -80,7 +80,7 @@ export const conversationListItemSchema = z
     asset: conversationAssetSchema,
     activity_at: isoDateTime,
     unread_count: z.int().min(0),
-    last_message: lastMessageSchema.nullable(),
+    last_message: lastMessageSchema,
   })
   .refine(availabilityMatchesRole);
 

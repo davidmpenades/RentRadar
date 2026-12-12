@@ -304,9 +304,8 @@ describe("esquemas de respuesta", () => {
     expect(conversationSchema.safeParse(conversation({ role, asset: asset({ availability }) })).success).toBe(true);
   });
 
-  it("un elemento de la bandeja válido pasa, con o sin último mensaje", () => {
+  it("un elemento de la bandeja válido pasa", () => {
     expect(conversationListItemSchema.safeParse(listItem()).success).toBe(true);
-    expect(conversationListItemSchema.safeParse(listItem({ last_message: null })).success).toBe(true);
   });
 
   it.each([
@@ -316,6 +315,7 @@ describe("esquemas de respuesta", () => {
     ["con contador fraccionario", listItem({ unread_count: 1.5 })],
     ["con contador como texto", listItem({ unread_count: "2" })],
     ["sin last_message", listItem({ last_message: undefined })],
+    ["con last_message nulo (una conversación sin mensajes no se lista)", listItem({ last_message: null })],
     ["con vista previa de 121 caracteres", listItem({ last_message: lastMessage({ preview: "a".repeat(121) }) })],
     ["con vista previa vacía", listItem({ last_message: lastMessage({ preview: "" }) })],
     ["con un campo de más en el último mensaje", listItem({ last_message: lastMessage({ id: uuid() }) })],
@@ -808,7 +808,7 @@ describe("las lecturas", () => {
   });
 
   it("la bandeja devuelve la página validada", async () => {
-    const page = { results: [listItem(), listItem({ last_message: null })], next_cursor: CURSOR };
+    const page = { results: [listItem(), listItem({ unread_count: 3 })], next_cursor: CURSOR };
     const { client } = setup([jsonResponse(page)]);
     expect(await client.listConversations()).toEqual({ kind: "loaded", page });
   });

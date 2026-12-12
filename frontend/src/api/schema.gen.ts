@@ -311,7 +311,7 @@ export interface components {
             /** Format: date-time */
             readonly activity_at: string;
             readonly unread_count: number;
-            readonly last_message: components["schemas"]["LastMessage"] | null;
+            readonly last_message: components["schemas"]["LastMessage"];
         };
         ConversationPage: {
             readonly results: components["schemas"]["ConversationListItem"][];

@@ -119,7 +119,6 @@ export const es = {
       countOne: "1 conversación",
       countMany: "{count} conversaciones",
       countMore: "{count} conversaciones cargadas. Hay más.",
-      noMessages: "Sin mensajes",
       youPrefix: "Tú: ",
       unread: "{count} sin leer",
       loadMore: "Cargar más",
