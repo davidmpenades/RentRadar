@@ -26,6 +26,7 @@ from apps.users.notifications import notify_pending_account
 from apps.users.serializers import (
     LoginErrorSerializer,
     LoginRequestSerializer,
+    LoginResultSerializer,
     ProfileErrorSerializer,
     ProfileSerializer,
     ProfileUpdateRequestSerializer,
@@ -166,7 +167,7 @@ class LoginView(CsrfEnforcedMixin, APIView):
         parameters=[CSRF_HEADER, LOGIN_COOKIES],
         request=LoginRequestSerializer,
         responses={
-            200: SessionSerializer,
+            200: LoginResultSerializer,
             400: LoginErrorSerializer,
             403: ApiErrorSerializer,
             405: ApiErrorSerializer,
@@ -198,8 +199,13 @@ class LoginView(CsrfEnforcedMixin, APIView):
         if not user.is_active:
             raise ApiError("invalid_fields", {"non_field": [ACCOUNT_INACTIVE]})
 
+        # La cuenta ya viene entera de la comprobación: no hay otra consulta ni se
+        # escribe nada; la decisión la registran guardar o «Ahora no», no entrar
+        propose = user.display_name_decided_at is None
         _open_session(http_request, user)
-        response = Response(SessionSerializer({"user": user}).data)
+        response = Response(
+            LoginResultSerializer({"user": user, "propose_display_name": propose}).data
+        )
         patch_cache_control(response, no_store=True)
         return response
 

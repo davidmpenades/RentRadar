@@ -365,6 +365,10 @@ export interface components {
             email: string | null;
             password: string | null;
         };
+        LoginResult: {
+            readonly user: components["schemas"]["SessionUser"];
+            readonly propose_display_name: boolean;
+        };
         Message: {
             /** Format: uuid */
             readonly id: string;
@@ -831,7 +835,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Session"];
+                    "application/json": components["schemas"]["LoginResult"];
                 };
             };
             400: {

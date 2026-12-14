@@ -57,7 +57,7 @@ Reglas para todas las tareas:
     - mutaciones M2 y M3 hechas;
     - petición real de punta a punta: el visitante recibe 401 en `GET /api/v1/me/profile/`.
 
-- [ ] **T4. Indicador de propuesta al entrar.** RF-4, RNF-3
+- [x] **T4. Indicador de propuesta al entrar.** RF-4, RNF-3
   - Commit: `feat(auth): tell the client when to propose a display name`
   - Toca el contrato de la API.
   - Hecho cuando:

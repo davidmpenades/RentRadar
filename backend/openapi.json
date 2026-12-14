@@ -448,7 +448,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Session"
+                                    "$ref": "#/components/schemas/LoginResult"
                                 }
                             }
                         },
@@ -2228,6 +2228,27 @@
                 "required": [
                     "email",
                     "password"
+                ]
+            },
+            "LoginResult": {
+                "type": "object",
+                "properties": {
+                    "user": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/SessionUser"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "propose_display_name": {
+                        "type": "boolean",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "propose_display_name",
+                    "user"
                 ]
             },
             "Message": {

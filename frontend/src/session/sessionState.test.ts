@@ -261,7 +261,7 @@ describe("settleUnexpected", () => {
     { kind: "loggedOut" },
     ...FAILURE_REASONS.map((reason) => ({ kind: "failed" as const, reason })),
     { kind: "pending" },
-    { kind: "loggedIn", email: EMAIL },
+    { kind: "loggedIn", email: EMAIL, proposeDisplayName: false },
     { kind: "credentialsInvalid" },
     { kind: "accountInactive" },
     { kind: "throttled", retryAfterSeconds: 60 },

@@ -11,6 +11,13 @@ class SessionSerializer(serializers.Serializer):
     user = SessionUserSerializer(read_only=True, allow_null=True)
 
 
+# Solo la respuesta de entrar: la sesión y su consulta no llevan el indicador
+class LoginResultSerializer(serializers.Serializer):
+    user = SessionUserSerializer(read_only=True)
+    # Solo un booleano: ni el alias ni nada del perfil viaja al entrar
+    propose_display_name = serializers.BooleanField(read_only=True)
+
+
 # El registro no abre sesión: solo dice que la cuenta espera aprobación
 class RegistrationPendingSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=["pending_approval"], read_only=True)

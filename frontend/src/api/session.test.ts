@@ -101,7 +101,7 @@ const authenticated = () => json({ user: { email: "ana@example.com" } });
 const anonymous = () => json({ user: null });
 const csrfFailed = () => json({ code: "csrf_failed" }, 403);
 const loggedOut = () => new Response(null, { status: 204 });
-const loggedIn = () => json({ user: { email: "ana@example.com" } });
+const loggedIn = () => json({ user: { email: "ana@example.com" }, propose_display_name: true });
 const accountInactive = () => json({ code: "invalid_fields", params: { non_field: ["account_inactive"] } }, 400);
 const credentialsInvalid = () => json({ code: "invalid_fields", params: { non_field: ["credentials_invalid"] } }, 400);
 
@@ -1131,7 +1131,7 @@ describe("login: la petición", () => {
   it("hace un POST JSON a la ruta con barra final, con el token y las cookies del mismo origen", async () => {
     const { client, calls, timers } = setup([loggedIn]);
 
-    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com" });
+    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com", proposeDisplayName: true });
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(LOGIN_URL);
@@ -1157,7 +1157,7 @@ describe("login: la petición", () => {
     const { client, calls, readCookies } = setup([loggedIn, loggedOut], [COOKIE_A, COOKIE_B]);
     expect(TOKEN_B).not.toBe(TOKEN_A);
 
-    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com" });
+    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com", proposeDisplayName: true });
     expect(await client.logout()).toEqual({ kind: "loggedOut" });
 
     expect(calls.map((call) => call.url)).toEqual([LOGIN_URL, LOGOUT_URL]);
@@ -1171,7 +1171,7 @@ describe("login: el reintento ante csrf_failed", () => {
   it("pregunta quién soy y reintenta una sola vez, releyendo el token en el reintento", async () => {
     const { client, calls, readCookies, timers } = setup([csrfFailed, anonymous, loggedIn], [COOKIE_A, COOKIE_B]);
 
-    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com" });
+    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com", proposeDisplayName: true });
 
     expect(calls.map((call) => call.url)).toEqual([LOGIN_URL, SESSION_URL, LOGIN_URL]);
     expect(readCookies).toHaveBeenCalledTimes(2);
@@ -1212,7 +1212,7 @@ describe("login: el tiempo máximo", () => {
     const pending = client.login(CREDENTIALS);
     timers.fire();
 
-    expect(await pending).toEqual({ kind: "loggedIn", email: "ana@example.com" });
+    expect(await pending).toEqual({ kind: "loggedIn", email: "ana@example.com", proposeDisplayName: false });
     expect(timers.armedWith).toEqual([WRITE_MS, WHO_AM_I_MS]);
     expect(calls[0]?.init.signal.aborted).toBe(true);
     expect(calls.map((call) => call.url)).toEqual([LOGIN_URL, SESSION_URL]);
@@ -1240,7 +1240,7 @@ describe("login: el tiempo máximo", () => {
     expect(timers.clearCalls).toBe(0);
     timers.fire();
 
-    expect(await pending).toEqual({ kind: "loggedIn", email: "ana@example.com" });
+    expect(await pending).toEqual({ kind: "loggedIn", email: "ana@example.com", proposeDisplayName: false });
   });
 });
 
@@ -1248,17 +1248,19 @@ describe("login: la respuesta", () => {
   it("un 200 válido es loggedIn y no pregunta quién soy", async () => {
     const { client, calls } = setup([loggedIn, anonymous]);
 
-    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com" });
+    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com", proposeDisplayName: true });
 
     expect(calls).toHaveLength(1);
   });
 
   const invalidShapes = [
-    ["user nulo", () => json({ user: null })],
+    ["user nulo", () => json({ user: null, propose_display_name: true })],
     ["un objeto vacío", () => json({})],
-    ["email vacío", () => json({ user: { email: "" } })],
-    ["campo desconocido en user", () => json({ user: { email: "ana@example.com", id: 1 } })],
-    ["campo desconocido en la raíz", () => json({ user: { email: "ana@example.com" }, extra: 1 })],
+    ["email vacío", () => json({ user: { email: "" }, propose_display_name: true })],
+    ["campo desconocido en user", () => json({ user: { email: "ana@example.com", id: 1 }, propose_display_name: true })],
+    ["campo desconocido en la raíz", () => json({ user: { email: "ana@example.com" }, propose_display_name: true, extra: 1 })],
+    ["el indicador de propuesta ausente", () => json({ user: { email: "ana@example.com" } })],
+    ["el indicador de propuesta que no es booleano", () => json({ user: { email: "ana@example.com" }, propose_display_name: "true" })],
     ["un Content-Type ajeno", () => new Response('{"user":{"email":"a@b.c"}}', { headers: { "Content-Type": "text/html" } })],
     ["JSON roto", () => new Response('{"user":', { headers: { "Content-Type": "application/json" } })],
   ] as const;
@@ -1266,7 +1268,7 @@ describe("login: la respuesta", () => {
   it.each(invalidShapes)("un 200 con %s pregunta quién soy: con sesión es loggedIn", async (_name, respond) => {
     const { client, calls } = setup([respond, authenticated]);
 
-    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com" });
+    expect(await client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com", proposeDisplayName: false });
 
     expect(calls.map((call) => call.url)).toEqual([LOGIN_URL, SESSION_URL]);
   });
@@ -1280,7 +1282,7 @@ describe("login: la respuesta", () => {
   });
 
   it.each([
-    ["con sesión", authenticated, { kind: "loggedIn", email: "ana@example.com" }],
+    ["con sesión", authenticated, { kind: "loggedIn", email: "ana@example.com", proposeDisplayName: false }],
     ["sin sesión", anonymous, { kind: "failed", reason: "network" }],
   ] as const)("un 200 con el cuerpo cortado pregunta quién soy y, %s, da su resultado", async (_name, whoAmI, expected) => {
     const spies = watchConsole();
@@ -1306,7 +1308,7 @@ describe("login: la respuesta", () => {
   );
 
   it.each([
-    ["con sesión", authenticated, { kind: "loggedIn", email: "ana@example.com" }],
+    ["con sesión", authenticated, { kind: "loggedIn", email: "ana@example.com", proposeDisplayName: false }],
     ["sin sesión", anonymous, { kind: "failed", reason: "network" }],
   ] as const)("un TypeError de fetch pregunta quién soy y, %s, da su resultado", async (_name, whoAmI, expected) => {
     const spies = watchConsole();
@@ -1326,7 +1328,7 @@ describe("login: la respuesta", () => {
       const first = setup([() => withSession, authenticated]);
       const second = setup([() => withoutSession, anonymous]);
 
-      expect(await first.client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com" });
+      expect(await first.client.login(CREDENTIALS)).toEqual({ kind: "loggedIn", email: "ana@example.com", proposeDisplayName: false });
       expect(await second.client.login(CREDENTIALS)).toEqual({ kind: "failed", reason: "server" });
 
       expect(withSession.bodyUsed).toBe(false);

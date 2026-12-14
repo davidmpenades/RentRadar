@@ -94,7 +94,7 @@ def test_the_alias_is_in_no_answer_about_the_own_assets_or_the_session(owner, as
         assert "display_name" not in everything_in(response)
 
 
-def test_the_alias_is_not_in_the_login_answer_or_the_registration_answer():
+def test_the_alias_is_not_in_the_login_answer():
     User.objects.create(email="owner@correo.es", display_name=SENTINEL, is_active=True)
     account = User.objects.get(email="owner@correo.es")
     account.set_password("correct horse battery staple")
@@ -111,7 +111,8 @@ def test_the_alias_is_not_in_the_login_answer_or_the_registration_answer():
 
     assert login.status_code == 200
     assert SENTINEL not in everything_in(login)
-    assert "display_name" not in login.content.decode()
+    assert list(login.json()) == ["user", "propose_display_name"]
+    assert '"display_name"' not in login.content.decode()
 
 
 def test_another_account_never_reads_the_alias_through_its_own_profile(owner):
