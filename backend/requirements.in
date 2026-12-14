@@ -1,6 +1,6 @@
 # Regenerar desde la raíz del repo: docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/backend:/src" -w /src python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 sh -c "pip install -q --user pip-tools==7.6.1 && python -m piptools compile --generate-hashes --strip-extras -o requirements.txt requirements.in"
 Django==5.2.20
-psycopg[binary]>=3.3,<3.4
+psycopg[binary]>=3.3.9,<3.4
 djangorestframework==3.18.3
 drf-spectacular==0.30.0
 Pillow==13.0.0
@@ -8,6 +8,6 @@ pillow-heif==1.9.0
 channels==4.3.2
 channels-redis==4.3.0
 # redis 8 vence a los 5 s la espera bloqueante de channels-redis y corta el canal (https://github.com/django/channels_redis/issues/422)
-redis<8
+redis<9
 uvicorn==0.56.0
 websockets==17.4
