@@ -117,7 +117,7 @@ Pendiente, para la 011 y las specs posteriores:
 - **Retención y borrado.** Los mensajes se conservan hasta que la 014 defina el borrado de cuenta, y ninguna persona puede editarlos ni borrarlos.
 
 Riesgos aceptados de la 030:
-- Sin nombres, quien tiene varios interesados los distingue por el contenido y la hora (014).
+- Sin nombres, quien tiene varios interesados los distingue por el contenido y la hora (014). La 031 añade un alias opcional, visible desde el primer mensaje de cada parte.
 - Sin correo de aviso, quien no entra no sabe que tiene mensajes (013).
 - Un mensaje enviado a una cuenta que luego se desactiva queda guardado sin entregarse, y un interesado puede seguir escribiendo a un propietario inactivo hasta el límite por minuto.
 - «Eliminado» no se alcanza hasta que exista el borrado de bienes; esa spec decidirá qué pasa con las conversaciones, que hoy protege la clave del bien.
@@ -126,6 +126,17 @@ Riesgos aceptados de la 030:
 - El texto de `/privacy` sobre los mensajes queda pendiente de revisión legal.
 - Tras más de 30 cambios entre dos refrescos de la bandeja posteriores a «Cargar más», puede quedar un hueco hasta la siguiente recarga.
 - Con ráfagas, cada aviso agenda una lectura y marcar como leído devuelve un aviso a quien marca. Los refrescos se agrupan en el cliente (como máximo uno por conversación cada 3 s) y el límite de lecturas se gasta antes de la consulta, pero una tercera persona con una conversación abierta contigo puede provocar refrescos en tu cuenta. El agrupamiento y el orden del límite lo acotan, y el tope de 20 mensajes por minuto del emisor lo limita; con todo, alguna lectura puede responder 429, un fallo silencioso hasta el siguiente aviso.
+
+## Alias visible en la mensajería (031)
+Detalle en `docs/architecture.md` y `specs/031-display-name/validation.md`:
+- El alias es un dato personal de la cuenta (`display_name`, con `display_name_decided_at` para saber si ya decidió). Solo lo entregan el recurso propio del perfil (la dueña de la cuenta) y la conversación o la bandeja, a la otra parte y solo desde el primer mensaje de la persona dueña del alias: antes, nulo, igual que «sin alias» u «oculto», así que no se distingue. No sale en el mapa, la ficha, las fotos, la sesión, el aviso del canal (siguen tres claves) ni el panel de Django.
+- Fuera de los registros y del informe de error: `sensitive_variables` tapa las variables de la vista y del servicio en el informe de error con `DEBUG` apagado (en desarrollo, con `DEBUG` encendido, la página técnica del 500 las enseñaría), y el valor recibido no va en ningún mensaje de error. Todas las respuestas del perfil llevan `no-store` y `Vary: Cookie`.
+- Los cambios se limitan a 10 por hora y cuenta (`UserRateThrottle`); guardar el mismo valor no gasta cupo. El contador vive en la caché `default`, que es `LocMemCache` del proceso de la API con 300 entradas: con varios procesos se multiplica y, si otro tráfico llena la caché, expulsa claves y el contador se reinicia antes de la hora. La 011 lo pasa a Redis y le da una caché propia, como la de `login`.
+- Vuelta atrás de la migración `users.0002_display_name` (solo añade dos columnas): `migrate users 0001`. Borra los aliases guardados.
+- Despliegue: `other_display_name` y `propose_display_name` son obligatorios en los esquemas estrictos del cliente; con un frontend antiguo contra un backend nuevo, o al revés, la bandeja y la conversación dan «respuesta inválida» hasta recargar. Se despliegan a la vez.
+- **La 014 debe borrar el alias** (y el indicador) junto con la cuenta: hoy se conserva mientras exista la cuenta y `/privacy` lo dice.
+
+Riesgos aceptados de la 031: dos cuentas pueden compartir alias y uno puede engañar sin estar en la lista reservada; un cambio no avisa ni deja historial; el responsable no puede ver ni bloquear aliases (moderación en la 014); un alias puede insinuar un nombre, un teléfono o una dirección web, igual que el texto de los mensajes; las variantes de palabras reservadas no cubiertas no se detectan; si no se puede registrar la decisión de la primera entrada, la propuesta se repite; una conversación abierta no recibe el cambio por tiempo real.
 
 ## Pagos
 - Formulario alojado por el proveedor.

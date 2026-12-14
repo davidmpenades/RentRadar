@@ -7,6 +7,7 @@ from rest_framework import serializers
 from apps.users.serializers import (
     LoginErrorSerializer,
     LoginRequestSerializer,
+    LoginResultSerializer,
     RegistrationErrorSerializer,
     RegistrationRequestSerializer,
     SessionSerializer,
@@ -242,7 +243,7 @@ def test_the_login_documents_each_answer_and_its_component(spec):
     responses = spec["paths"][LOGIN_PATH]["post"]["responses"]
 
     assert set(responses) == {"200", "400", "403", "405", "413", "429"}
-    assert component_name(json_schema(responses["200"])) == "Session"
+    assert component_name(json_schema(responses["200"])) == "LoginResult"
     assert component_name(json_schema(responses["400"])) == "LoginError"
     for status in ("403", "405", "413", "429"):
         assert component_name(json_schema(responses[status])) == "ApiError"
@@ -285,6 +286,7 @@ def test_only_the_session_declares_the_cookie_authentication(spec):
     [
         (SessionUserSerializer, {"email"}),
         (SessionSerializer, {"user"}),
+        (LoginResultSerializer, {"user", "propose_display_name"}),
         (RegistrationRequestSerializer, {"email", "password"}),
         (RegistrationErrorSerializer, {"code", "params"}),
         (LoginRequestSerializer, {"email", "password"}),

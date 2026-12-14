@@ -9,6 +9,7 @@ import {
   logoutResult,
   sessionAfterWhoAmI,
   settleUnexpected,
+  withoutProposal,
   type LogoutNoticeKind,
   type SessionSnapshot,
   type SessionStatus,
@@ -23,6 +24,8 @@ export type SessionContextValue = {
   status: SessionStatus;
   // Solo con la sesión abierta; la barra no lo pinta
   email: string | null;
+  // Solo tras entrar con una cuenta que aún no ha decidido; no sobrevive a recargar ni a salir de la página
+  proposeDisplayName: boolean;
   announcement: string;
   notice: LogoutNoticeKind | null;
   logoutPending: boolean;
@@ -30,7 +33,8 @@ export type SessionContextValue = {
   focusRequest: FocusRequest | null;
   logout: () => void;
   dismissNotice: () => void;
-  markAuthenticated: (how: "loggedIn", email: string) => void;
+  markAuthenticated: (how: "loggedIn", email: string, proposeDisplayName: boolean) => void;
+  endDisplayNameProposal: () => void;
   // La sesión ya no vale en el servidor: se olvida y se anuncia
   expire: () => void;
 };
@@ -84,12 +88,14 @@ export function SessionProvider({ client, logError, children }: SessionProviderP
     setFocusRequest({ target: result.focus });
   }, []);
 
-  const markAuthenticated = useCallback((how: "loggedIn", email: string) => {
-    const result = authenticatedResult(how, email);
+  const markAuthenticated = useCallback((how: "loggedIn", email: string, proposeDisplayName: boolean) => {
+    const result = authenticatedResult(how, email, proposeDisplayName);
     setSession(result.session);
     setNotice(null);
     setAnnouncement(result.announcement);
   }, []);
+
+  const endDisplayNameProposal = useCallback(() => setSession(withoutProposal), []);
 
   const expire = useCallback(() => {
     const result = expiredResult();
@@ -100,10 +106,12 @@ export function SessionProvider({ client, logError, children }: SessionProviderP
 
   const status = session.status;
   const email = session.status === "authenticated" ? session.email : null;
+  const proposeDisplayName = session.status === "authenticated" && session.proposeDisplayName;
   const value = useMemo(
     () => ({
       status,
       email,
+      proposeDisplayName,
       announcement,
       notice,
       logoutPending,
@@ -111,9 +119,23 @@ export function SessionProvider({ client, logError, children }: SessionProviderP
       logout,
       dismissNotice,
       markAuthenticated,
+      endDisplayNameProposal,
       expire,
     }),
-    [status, email, announcement, notice, logoutPending, focusRequest, logout, dismissNotice, markAuthenticated, expire],
+    [
+      status,
+      email,
+      proposeDisplayName,
+      announcement,
+      notice,
+      logoutPending,
+      focusRequest,
+      logout,
+      dismissNotice,
+      markAuthenticated,
+      endDisplayNameProposal,
+      expire,
+    ],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

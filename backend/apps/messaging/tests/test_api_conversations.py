@@ -23,7 +23,15 @@ from apps.photos.models import Photo
 
 pytestmark = pytest.mark.django_db
 
-ITEM_KEYS = {"id", "role", "asset", "activity_at", "unread_count", "last_message"}
+ITEM_KEYS = {
+    "id",
+    "role",
+    "other_display_name",
+    "asset",
+    "activity_at",
+    "unread_count",
+    "last_message",
+}
 LAST_MESSAGE_KEYS = {"preview", "created_at", "from_me"}
 ASSET_KEYS = {"id", "title", "category_slug", "photo_id", "availability"}
 
@@ -339,6 +347,7 @@ def test_the_detail_has_the_shape_of_a_conversation(
     assert response.json() == {
         "id": str(conversation.public_id),
         "role": "owner",
+        "other_display_name": None,
         "asset": {
             "id": str(asset.public_id),
             "title": asset.title,

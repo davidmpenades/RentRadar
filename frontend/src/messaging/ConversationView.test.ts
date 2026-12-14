@@ -15,6 +15,7 @@ const NOW = new Date("2026-12-12T11:00:00Z");
 const conversation = (overrides: Partial<Conversation> = {}, availability: Conversation["asset"]["availability"] = "available"): Conversation => ({
   id: uuid(500),
   role: "interested",
+  other_display_name: null,
   asset: { id: uuid(900), title: "Patinete eléctrico", category_slug: "kayak", photo_id: null, availability },
   ...overrides,
 });
@@ -59,6 +60,15 @@ describe("ConversationView: la zona anunciada", () => {
     expect(tagOf(html, "h2")).toContain('tabindex="-1"');
     expect(tagOf(html, "section")).toContain('aria-labelledby="conversation-title"');
     expect(tagOf(html, "h2")).toContain('id="conversation-title"');
+  });
+
+  it("con alias, el h2 lo nombra como texto antes del papel", () => {
+    const html = render(ready({}, conversation({ other_display_name: "Marta <i>Núñez</i>" })));
+    const heading = html.slice(html.indexOf("<h2"), html.indexOf("</h2>"));
+
+    expect(heading).toContain("Marta &lt;i&gt;Núñez&lt;/i&gt;</bdi>");
+    expect(heading).not.toContain("<i>");
+    expect(heading.indexOf("Marta")).toBeLessThan(heading.indexOf(es.messaging.party.owner));
   });
 
   it("el h2 nombra a la otra parte por su papel y debajo va el título del bien", () => {

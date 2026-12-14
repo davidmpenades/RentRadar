@@ -8,7 +8,7 @@ const SECTIONS: readonly LegalSection[] = [
   { title: es.privacy.data, paragraphs: [es.legal.pending] },
   {
     title: messages.title,
-    paragraphs: [messages.stored, messages.seen, messages.kept, messages.purpose, es.legal.pending],
+    paragraphs: [messages.stored, messages.seen, messages.alias, messages.kept, messages.purpose, es.legal.pending],
   },
   { title: es.privacy.rights, paragraphs: [es.legal.pending] },
   {

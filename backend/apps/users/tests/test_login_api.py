@@ -1,7 +1,7 @@
 import json
 import logging
 import re
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from unittest import mock
 
 import pytest
@@ -15,6 +15,7 @@ from django.core.cache import caches
 from django.core.handlers.wsgi import LimitedStream
 from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from django.views.debug import ExceptionReporter
 
@@ -186,13 +187,18 @@ def pair_limited_answer(client):
 # --- Entrada correcta ---------------------------------------------------------
 
 
-def test_a_valid_login_answers_200_with_only_the_stored_email(csrf_client):
+def test_a_valid_login_answers_200_with_only_the_stored_email_and_the_proposal(
+    csrf_client,
+):
     account()
 
     response = send(csrf_client, {"email": "  Ana@Correo.ES ", "password": PASSWORD})
 
     assert response.status_code == 200
-    assert response.json() == {"user": {"email": EMAIL}}
+    assert response.json() == {
+        "user": {"email": EMAIL},
+        "propose_display_name": True,
+    }
     assert_no_store(response)
 
 
@@ -260,11 +266,74 @@ def test_the_success_carries_only_the_email_even_for_a_staff_account(csrf_client
     response = send(csrf_client)
 
     body = response.json()
-    assert list(body) == ["user"]
+    assert list(body) == ["user", "propose_display_name"]
     assert list(body["user"]) == ["email"]
     text = response.content.decode()
     for hidden in ("id", "staff", "superuser", "last_login", "date_joined", "active"):
         assert hidden not in text
+
+
+# --- Propuesta del alias ------------------------------------------------------
+
+
+def test_the_proposal_is_true_while_the_account_has_not_decided_even_twice(csrf_client):
+    user = account()
+
+    first = send(csrf_client)
+    second = send(Client(enforce_csrf_checks=True))
+
+    assert first.json()["propose_display_name"] is True
+    assert second.json()["propose_display_name"] is True
+    user.refresh_from_db()
+    assert user.display_name_decided_at is None
+
+
+def test_the_proposal_is_false_once_the_account_decided(csrf_client):
+    account(display_name_decided_at=datetime(2026, 12, 14, tzinfo=UTC))
+
+    response = send(csrf_client)
+
+    assert response.json() == {
+        "user": {"email": EMAIL},
+        "propose_display_name": False,
+    }
+
+
+def test_a_login_writes_nothing_but_the_last_login_date(csrf_client):
+    user = account()
+
+    with CaptureQueriesContext(connection) as queries:
+        assert send(csrf_client).status_code == 200
+
+    updates = [q["sql"] for q in queries if q["sql"].startswith("UPDATE")]
+    users_updates = [sql for sql in updates if '"users_user"' in sql]
+    assert len(users_updates) == 1
+    assigned = users_updates[0].split(" WHERE ")[0]
+    assert '"last_login"' in assigned
+    assert "display_name" not in assigned
+    user.refresh_from_db()
+    assert user.display_name == "" and user.display_name_decided_at is None
+
+
+def test_the_failures_carry_no_proposal(csrf_client):
+    account()
+    account("pendiente@correo.es", is_active=False)
+
+    wrong = send(csrf_client, WRONG_PASSWORD_BODY)
+    inactive = send(csrf_client, {"email": "pendiente@correo.es", "password": PASSWORD})
+
+    for response in (wrong, inactive):
+        assert response.status_code == 400
+        assert "propose_display_name" not in response.content.decode()
+
+
+def test_the_session_answer_does_not_carry_the_proposal(csrf_client):
+    account()
+    send(csrf_client)
+
+    body = csrf_client.get(SESSION_URL).json()
+
+    assert body == {"user": {"email": EMAIL}}
 
 
 # --- Credenciales erróneas: una sola respuesta --------------------------------
@@ -674,7 +743,10 @@ def test_privileged_fields_and_next_are_ignored(csrf_client):
     response = send(csrf_client, body)
 
     assert response.status_code == 200
-    assert response.json() == {"user": {"email": EMAIL}}
+    assert response.json() == {
+        "user": {"email": EMAIL},
+        "propose_display_name": True,
+    }
     assert "Location" not in response
     user.refresh_from_db()
     assert (user.is_staff, user.is_superuser, user.is_active) == (False, False, True)

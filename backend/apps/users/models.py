@@ -38,6 +38,11 @@ class User(AbstractUser):
         validators=[reject_control_characters],
     )
 
+    # Nombre que ve la otra parte en la mensajería; vacío si la cuenta no lo ha puesto
+    display_name = models.CharField(max_length=30, default="", blank=True)
+    # Cuándo decidió sobre el alias (guardarlo, vaciarlo o «Ahora no»); nulo si aún no
+    display_name_decided_at = models.DateTimeField(null=True, blank=True)
+
     USERNAME_FIELD = "email"
     EMAIL_FIELD = "email"
     REQUIRED_FIELDS = []

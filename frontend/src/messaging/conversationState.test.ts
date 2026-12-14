@@ -38,6 +38,7 @@ const range = (from: number, to: number) => Array.from({ length: to - from + 1 }
 const conversation: Conversation = {
   id: uuid(500),
   role: "interested",
+  other_display_name: null,
   asset: { id: uuid(900), title: "Bien", category_slug: "kayak", photo_id: null, availability: "available" },
 };
 

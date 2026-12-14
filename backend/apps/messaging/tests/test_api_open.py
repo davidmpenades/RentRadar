@@ -36,6 +36,7 @@ def test_opening_creates_the_conversation_with_the_planned_shape(asset, interest
     assert response.json() == {
         "id": str(stored.public_id),
         "role": "interested",
+        "other_display_name": None,
         "asset": {
             "id": str(asset.public_id),
             "title": asset.title,

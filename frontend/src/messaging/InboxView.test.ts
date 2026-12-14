@@ -16,6 +16,7 @@ const NOW = new Date("2026-12-12T11:00:00Z");
 const item = (n: number, overrides: Partial<ConversationListItem> = {}): ConversationListItem => ({
   id: uuid(n),
   role: "interested",
+  other_display_name: null,
   asset: { id: uuid(900 + n), title: `Bien ${n}`, category_slug: "kayak", photo_id: null, availability: "available" },
   activity_at: "2026-12-12T08:05:00Z",
   unread_count: 0,
@@ -105,12 +106,22 @@ describe("InboxView: la lista", () => {
     expect(html).toContain(`href="/messages/${uuid(1)}"`);
   });
 
-  it("nombra a la otra parte solo por su papel", () => {
+  it("sin alias nombra a la otra parte solo por su papel", () => {
     const asInterested = render(ready([item(1, { role: "interested" })]));
     const asOwner = render(ready([item(2, { role: "owner", asset: { ...item(2).asset, availability: "active" } })]));
 
     expect(asInterested).toContain(`>${es.messaging.party.owner}<`);
     expect(asOwner).toContain(`>${es.messaging.party.interested}<`);
+  });
+
+  it("con alias lo pinta como texto, antes del papel y sin duplicarlo", () => {
+    const html = render(ready([item(1, { role: "interested", other_display_name: "Ana <b>López</b>" })]));
+
+    expect(html).toContain("<bdi");
+    expect(html).toContain("Ana &lt;b&gt;López&lt;/b&gt;</bdi>");
+    expect(html).not.toContain("<b>López");
+    expect(html.indexOf("Ana &lt;b&gt;")).toBeLessThan(html.indexOf(es.messaging.party.owner));
+    expect(html.split(es.messaging.party.owner)).toHaveLength(2);
   });
 
   it("pinta el título del bien como texto, nunca como HTML", () => {

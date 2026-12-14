@@ -1,5 +1,10 @@
+from datetime import datetime
+
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.db.models import F, Value
+from django.db.models.functions import Coalesce
+from django.views.decorators.debug import sensitive_variables
 
 from apps.core.db import CONSTRAINT_VIOLATED, run_guarded
 from apps.core.errors import (
@@ -8,6 +13,7 @@ from apps.core.errors import (
     translate_validation_error,
 )
 from apps.core.text import contains_lone_surrogate
+from apps.users.display_name import display_name_error, normalize_display_name
 from apps.users.models import User
 
 EMAIL_EMPTY = "email_empty"
@@ -176,3 +182,35 @@ def _validation_errors(user, *, exclude):
     except ValidationError as exc:
         return translate_validation_error(exc, DJANGO_CODES)
     return {}
+
+
+def _aware(moment):
+    if not isinstance(moment, datetime) or moment.utcoffset() is None:
+        raise ValueError("now_not_aware")
+    return moment
+
+
+# Sin valores locales en un informe de error: el alias es un dato personal
+@sensitive_variables()
+def save_display_name(*, user_id, display_name, clock) -> None:
+    # El valor llega ya limpio de las reglas; si no, es un fallo del llamador
+    if (
+        display_name_error(display_name) is not None
+        or normalize_display_name(display_name) != display_name
+    ):
+        raise ValueError("display_name_not_clean")
+    now = _aware(clock())
+    # Un solo UPDATE de dos columnas: nunca user.save(), que reescribiría el resto
+    User.objects.filter(pk=user_id).update(
+        display_name=display_name,
+        display_name_decided_at=Coalesce(F("display_name_decided_at"), Value(now)),
+    )
+
+
+def mark_display_name_decided(*, user_id, clock) -> bool:
+    now = _aware(clock())
+    # Nunca sobrescribe una decisión anterior
+    changed = User.objects.filter(
+        pk=user_id, display_name_decided_at__isnull=True
+    ).update(display_name_decided_at=now)
+    return changed == 1

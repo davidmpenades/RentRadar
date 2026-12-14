@@ -448,7 +448,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Session"
+                                    "$ref": "#/components/schemas/LoginResult"
                                 }
                             }
                         },
@@ -1390,6 +1390,214 @@
                 }
             }
         },
+        "/api/v1/me/profile/": {
+            "get": {
+                "operationId": "getProfile",
+                "tags": [
+                    "profile"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Profile"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "405": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "put": {
+                "operationId": "updateProfile",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "X-CSRFToken",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Igual al valor de la cookie csrftoken.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "profile"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ProfileUpdateRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Profile"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProfileError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "405": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "413": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/me/profile/skip/": {
+            "post": {
+                "operationId": "skipDisplayNameProposal",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "X-CSRFToken",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Igual al valor de la cookie csrftoken.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "profile"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "405": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/me/unread-conversations/": {
             "get": {
                 "operationId": "getUnreadConversationCount",
@@ -1837,6 +2045,12 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "other_display_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true,
+                        "maxLength": 30
+                    },
                     "asset": {
                         "allOf": [
                             {
@@ -1849,6 +2063,7 @@
                 "required": [
                     "asset",
                     "id",
+                    "other_display_name",
                     "role"
                 ]
             },
@@ -1899,6 +2114,12 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "other_display_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true,
+                        "maxLength": 30
+                    },
                     "asset": {
                         "allOf": [
                             {
@@ -1931,6 +2152,7 @@
                     "asset",
                     "id",
                     "last_message",
+                    "other_display_name",
                     "role",
                     "unread_count"
                 ]
@@ -2020,6 +2242,27 @@
                 "required": [
                     "email",
                     "password"
+                ]
+            },
+            "LoginResult": {
+                "type": "object",
+                "properties": {
+                    "user": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/SessionUser"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "propose_display_name": {
+                        "type": "boolean",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "propose_display_name",
+                    "user"
                 ]
             },
             "Message": {
@@ -2329,6 +2572,51 @@
                     "crop_top",
                     "crop_width",
                     "file"
+                ]
+            },
+            "Profile": {
+                "type": "object",
+                "properties": {
+                    "display_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "maxLength": 30
+                    }
+                },
+                "required": [
+                    "display_name"
+                ]
+            },
+            "ProfileError": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "params": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "required": [
+                    "code"
+                ]
+            },
+            "ProfileUpdateRequest": {
+                "type": "object",
+                "properties": {
+                    "display_name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "display_name"
                 ]
             },
             "PublicAsset": {

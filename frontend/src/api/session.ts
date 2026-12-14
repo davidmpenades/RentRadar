@@ -6,6 +6,7 @@ import { runWithTimeout } from "./timeout";
 
 type Session = components["schemas"]["Session"];
 type RegistrationPending = components["schemas"]["RegistrationPending"];
+type LoginResult = components["schemas"]["LoginResult"];
 
 const SESSION_URL = "/api/v1/auth/session/";
 const REGISTER_URL = "/api/v1/auth/register/";
@@ -50,7 +51,8 @@ export type RegisterOutcome =
 export type LogoutOutcome = { kind: "loggedOut" } | { kind: "failed"; reason: FailureReason };
 
 export type LoginOutcome =
-  | { kind: "loggedIn"; email: string }
+  // Solo si la cuenta aún no ha decidido sobre su alias; sin ese dato (la respuesta se perdió) es false
+  | { kind: "loggedIn"; email: string; proposeDisplayName: boolean }
   | { kind: "credentialsInvalid" }
   | { kind: "accountInactive" }
   | { kind: "throttled"; retryAfterSeconds: number }
@@ -89,7 +91,7 @@ const ANONYMOUS: WhoAmIResult = { status: "anonymous" };
 const sessionUserSchema = z.strictObject({ email: z.string().min(1) });
 const sessionSchema = z.strictObject({ user: sessionUserSchema.nullable() });
 // El éxito de la entrada exige la cuenta: un user nulo no es un éxito
-const loggedInSchema = z.strictObject({ user: sessionUserSchema });
+const loggedInSchema = z.strictObject({ user: sessionUserSchema, propose_display_name: z.boolean() });
 // El registro no abre sesión: su éxito solo dice que la cuenta espera aprobación
 const registrationPendingSchema = z.strictObject({ status: z.literal("pending_approval") });
 const apiErrorSchema = z.strictObject({
@@ -118,6 +120,12 @@ class SessionNetworkError extends Error {
 // Comprueba en compilación que el esquema cabe en el tipo generado
 function parseSession(json: unknown): Session | null {
   const parsed = sessionSchema.safeParse(json);
+  return parsed.success ? parsed.data : null;
+}
+
+// Comprueba en compilación que el esquema cabe en el tipo generado
+function parseLoginResult(json: unknown): LoginResult | null {
+  const parsed = loggedInSchema.safeParse(json);
   return parsed.success ? parsed.data : null;
 }
 
@@ -344,9 +352,9 @@ export function createSessionClient<Handle>(options: SessionClientOptions<Handle
     // El servidor pudo abrir la sesión antes de fallar: sin leer el cuerpo, se pregunta quién soy
     if (isServerError(status)) return { kind: "askWhoAmI", failure: "server" };
     if (status === 200) {
-      const parsed = loggedInSchema.safeParse(await readJson(response));
-      return parsed.success
-        ? { kind: "loggedIn", email: parsed.data.user.email }
+      const result = parseLoginResult(await readJson(response));
+      return result
+        ? { kind: "loggedIn", email: result.user.email, proposeDisplayName: result.propose_display_name }
         : { kind: "askWhoAmI", failure: "invalid" };
     }
     const read = await readClientError(response);
@@ -382,7 +390,7 @@ export function createSessionClient<Handle>(options: SessionClientOptions<Handle
     if (attempt.kind !== "askWhoAmI") return attempt;
     const who = await whoAmI();
     return who.status === "authenticated"
-      ? { kind: "loggedIn", email: who.email }
+      ? { kind: "loggedIn", email: who.email, proposeDisplayName: false }
       : { kind: "failed", reason: attempt.failure };
   }
 

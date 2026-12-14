@@ -18,7 +18,7 @@ import { ConnectionNotice } from "./ConnectionNotice";
 import { LogoutNotice } from "./LogoutNotice";
 import { closeConversationAction, closeDetailAction, FROM_MAP_STATE, type AppNavigator } from "./navigation";
 import { NotFoundPage } from "./NotFoundPage";
-import { leaveAfterLogin, loginPathFor } from "./returnAfterLogin";
+import { leaveAfterLogin, loginPathFor, proposalSurvives } from "./returnAfterLogin";
 import { assetIdOf, assetPath, movesFocusToZone, resolveRoute, type Route } from "./route";
 import { launchSearch, type SearchHandoff } from "./searchHandoff";
 import { TopBar } from "./TopBar";
@@ -65,7 +65,7 @@ function Page({
   if (route === "login" || route === "redirectToLogin") return <LoginPage onLeave={onLeaveAfterLogin} onNavigate={onNavigate} />;
   if (route === "legal" || route === "redirectToLegal") return <LegalPage />;
   if (route === "privacy" || route === "redirectToPrivacy") return <PrivacyPage />;
-  if (route === "profile" || route === "redirectToProfile") return <ProfilePage onLeave={onLeaveToLogin} />;
+  if (route === "profile" || route === "redirectToProfile") return <ProfilePage onLeave={onLeaveToLogin} onLeaveToMap={onLeaveToMap} />;
   if (route === "messages" || route === "redirectToMessages") {
     return (
       <MessagesPage
@@ -110,7 +110,11 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
   // replace y no navigate: Atrás no debe volver al formulario
   const leaveToMap = useCallback(() => navigator.replace("/map"), [navigator]);
   // Tras entrar se vuelve al destino válido de la dirección de entrada; sin él, al mapa
-  const leaveAfterLoginTo = useCallback(() => leaveAfterLogin(navigator), [navigator]);
+  const { proposeDisplayName, endDisplayNameProposal } = session;
+  const leaveAfterLoginTo = useCallback(() => {
+    // Sin propuesta en el destino, la bandera se apaga ya: no debe esperar a un cambio de ruta
+    if (!leaveAfterLogin(navigator, proposeDisplayName)) endDisplayNameProposal();
+  }, [navigator, proposeDisplayName, endDisplayNameProposal]);
   const leaveToLogin = useCallback(() => navigator.replace("/login"), [navigator]);
   // La mensajería recuerda a dónde volver: el destino viaja en la dirección de entrada
   const leaveToLoginFrom = useCallback((from: string) => navigator.replace(loginPathFor(from)), [navigator]);
@@ -141,7 +145,9 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
     const previous = shownPath.current;
     shownPath.current = path;
     if (movesFocusToZone(previous, path)) zoneRef.current?.focus();
-  }, [path]);
+    // Solo al cambiar de ruta: una repetición del efecto (StrictMode) no apaga nada
+    if (previous !== path && !proposalSurvives(resolveRoute(path))) endDisplayNameProposal();
+  }, [path, endDisplayNameProposal]);
 
   return (
     <div className="flex h-dvh flex-col">

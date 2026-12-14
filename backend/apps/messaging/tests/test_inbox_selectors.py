@@ -22,6 +22,7 @@ pytestmark = pytest.mark.django_db
 DETAIL_KEYS = {
     "public_id",
     "role",
+    "other_display_name",
     "asset_public_id",
     "asset_title",
     "asset_category_slug",

@@ -1,11 +1,11 @@
 import type { LogoutOutcome, WhoAmIResult } from "../api/session";
 import { es } from "../i18n/es";
 
-// El email solo lo pinta el perfil: la barra no lo muestra
+// El email solo lo pinta el perfil: la barra no lo muestra. La propuesta del alias solo vive aquí, en memoria
 export type SessionSnapshot =
   | { status: "unknown" }
   | { status: "anonymous" }
-  | { status: "authenticated"; email: string };
+  | { status: "authenticated"; email: string; proposeDisplayName: boolean };
 
 export type SessionStatus = SessionSnapshot["status"];
 
@@ -31,8 +31,18 @@ export function topBarAction(status: SessionStatus): TopBarAction {
 }
 
 // Una entrada o una salida posteriores saben más que una respuesta que pudo salir antes que ellos
+// Quién soy nunca trae la propuesta: tras recargar la página ya no hay nada que proponer
 export function sessionAfterWhoAmI(current: SessionSnapshot, result: WhoAmIResult): SessionSnapshot {
-  return current.status === "unknown" ? result : current;
+  if (current.status !== "unknown") return current;
+  return result.status === "authenticated"
+    ? { status: "authenticated", email: result.email, proposeDisplayName: false }
+    : result;
+}
+
+export function withoutProposal(session: SessionSnapshot): SessionSnapshot {
+  return session.status === "authenticated" && session.proposeDisplayName
+    ? { ...session, proposeDisplayName: false }
+    : session;
 }
 
 type LoadSessionStatusOptions = {
@@ -90,8 +100,12 @@ const AUTHENTICATED_ANNOUNCEMENT = { loggedIn: es.session.loggedIn } as const;
 export function authenticatedResult(
   how: keyof typeof AUTHENTICATED_ANNOUNCEMENT,
   email: string,
+  proposeDisplayName: boolean,
 ): { session: SessionSnapshot; announcement: string } {
-  return { session: { status: "authenticated", email }, announcement: AUTHENTICATED_ANNOUNCEMENT[how] };
+  return {
+    session: { status: "authenticated", email, proposeDisplayName },
+    announcement: AUTHENTICATED_ANNOUNCEMENT[how],
+  };
 }
 
 // La sesión dejó de valer en el servidor: se olvida el email y se avisa

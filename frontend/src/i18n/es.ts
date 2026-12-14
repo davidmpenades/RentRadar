@@ -46,7 +46,9 @@ export const es = {
       stored:
         "De cada mensaje se guarda el texto, quién lo envía, a qué conversación pertenece, cuándo se envió y cuándo lo ha leído la otra persona. De la conversación se guarda el bien por el que se abrió y quiénes son sus dos participantes.",
       seen:
-        "Solo lo ven las dos personas de la conversación, y cada una ve a la otra por su papel («Propietario» o «Interesado»), sin correo ni otros datos. El personal técnico con acceso a la base de datos podría verlos para mantenerla, aunque la aplicación no tiene ninguna herramienta para leer conversaciones. No se envían por correo ni a terceros, y el aviso de un mensaje nuevo no lleva su texto.",
+        "Solo lo ven las dos personas de la conversación, y cada una ve a la otra por su papel («Propietario» o «Interesado»), con su alias si lo ha puesto y ya ha escrito (se explica abajo) y nunca con su correo. El personal técnico con acceso a la base de datos podría verlos para mantenerla, aunque la aplicación no tiene ninguna herramienta para leer conversaciones. No se envían por correo ni a terceros, y el aviso de un mensaje nuevo no lleva su texto.",
+      alias:
+        "El alias es un nombre que cada persona puede poner en su perfil. La otra parte lo ve junto al papel solo desde el primer mensaje que esa persona escribe en la conversación; antes ve solo el papel. No es tu nombre real ni tu correo, y no tiene por qué parecerse a ellos. Puedes cambiarlo o quitarlo cuando quieras, y la otra parte ve el alias vigente al cargar la conversación, no el que tenías al escribir. Se conserva mientras exista la cuenta y no se usa para nada más: ni para publicidad, ni para estadísticas, ni se cede a terceros.",
       kept:
         "Se conservan sin límite de tiempo: no hay borrado automático y, en esta versión, nadie puede editar ni borrar un mensaje. El borrado de la cuenta aún no existe y sus reglas, que dirán qué pasa con los mensajes, aún no están definidas.",
       purpose: "Los mensajes no se usan para nada más: ni para publicidad, ni para estadísticas, ni se ceden a terceros.",
@@ -81,6 +83,34 @@ export const es = {
       throttled: "Demasiadas peticiones seguidas. Espera un momento y vuelve a intentarlo.",
       invalid: "No se han podido leer los bienes.",
       unexpected: "Ha ocurrido un error inesperado. Vuelve a intentarlo.",
+    },
+    displayName: {
+      label: "Alias",
+      help: "Así te verán otros usuarios en los mensajes",
+      save: "Guardar",
+      skip: "Ahora no",
+      loading: "Cargando tu alias…",
+      saving: "Guardando el alias…",
+      saved: "Alias guardado",
+      removed: "Alias quitado. En los mensajes se te verá por tu papel.",
+      throttled: "Has cambiado el alias muchas veces. Vuelve a intentarlo dentro de {minutes} min.",
+      rejections: {
+        has_at_sign: "No pongas tu correo: el alias no puede llevar «@».",
+        too_short: "El alias debe tener al menos 2 caracteres.",
+        too_long: "El alias no puede tener más de 30 caracteres.",
+        character_not_allowed: "Usa solo letras latinas, números, espacios, guiones, puntos y guiones bajos.",
+        needs_letter: "El alias debe tener al menos una letra.",
+        reserved: "Ese alias no está disponible. Elige otro.",
+        unknown: "No se ha podido guardar el alias.",
+      },
+      failures: {
+        network: "No hay conexión. Comprueba tu red y vuelve a intentarlo.",
+        timeout: "El servidor tarda demasiado en responder.",
+        server: "Ha habido un problema en el servidor.",
+        invalid: "No se ha podido leer la respuesta del servidor.",
+        csrf: "No se ha podido comprobar tu sesión. Vuelve a intentarlo.",
+        request: "No se ha podido guardar el alias.",
+      },
     },
   },
   topBar: {
