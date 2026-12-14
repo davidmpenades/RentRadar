@@ -190,6 +190,12 @@ describe("/privacy", () => {
     const section = textOf(sectionOf(privacy(), es.privacy.messages.title));
     expect(section).toMatch(/texto, quién lo envía, a qué conversación pertenece, cuándo se envió y cuándo lo ha leído la otra persona/);
     expect(section).toMatch(/Solo lo ven las dos personas de la conversación/);
+    expect(section).toMatch(/con su alias si lo ha puesto y nunca con su correo/);
+    expect(section).not.toMatch(/sin correo ni otros datos/);
+    expect(section).toMatch(/solo desde el primer mensaje que esa persona escribe en la conversación; antes ve solo el papel/);
+    expect(section).toMatch(/No es tu nombre real ni tu correo/);
+    expect(section).toMatch(/cambiarlo o quitarlo cuando quieras, y la otra parte siempre ve el alias vigente/);
+    expect(section).toMatch(/Se conserva mientras exista la cuenta y no se usa para nada más: ni para publicidad, ni para estadísticas/);
     expect(section).toMatch(/personal técnico con acceso a la base de datos/);
     expect(section).toMatch(/No se envían por correo ni a terceros/);
     expect(section).toMatch(/sin límite de tiempo: no hay borrado automático/);

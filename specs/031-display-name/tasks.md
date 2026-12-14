@@ -134,7 +134,7 @@ Reglas para todas las tareas:
       - el árbol de accesibilidad nombra el enlace y el `h2` con el alias y el papel;
       - consola sin errores.
 
-- [ ] **T9. `/privacy`, documentación y validación.** RF-7, RNF-1, RNF-6
+- [x] **T9. `/privacy`, documentación y validación.** RF-7, RNF-1, RNF-6
   - Commit: `docs(privacy): explain who sees the display name`
   - Toca privacidad.
   - Hecho cuando:
