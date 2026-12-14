@@ -9,7 +9,7 @@ Reglas para todas las tareas:
 - `migrate` sobre la BD de desarrollo solo para `users 0002`, autorizado por el responsable; cualquier otra migración, se para. No se levanta, para ni reinicia el stack fuera de lo autorizado.
 - Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
 
-- [ ] **T1. Reglas puras del alias.** RF-2
+- [x] **T1. Reglas puras del alias.** RF-2
   - Commit: `feat(users): add the display name rules`
   - Toca seguridad (entrada del usuario).
   - Hecho cuando:
