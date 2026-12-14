@@ -57,7 +57,7 @@ Esta spec añade un **alias** opcional a la cuenta: un nombre corto que la perso
   - Dos guardados a la vez (dos pestañas) dejan el valor del último que llega, nunca una mezcla.
 - RF-2: SI el alias, ya normalizado, no cumple las reglas, ENTONCES EL SISTEMA lo rechaza con el motivo en castellano y no cambia el alias guardado. [NECESITA ACLARACIÓN D-1]
   - Propuesta del asesor, pendiente de decidir: de 2 a 30 caracteres; solo letras con acentos, dígitos, espacio, guion, punto y guion bajo; sin «@»; sin espacios dobles; no puede ser «Propietario» ni «Interesado»; no puede contener «rentradar», «admin» ni «soporte»; sin distinguir mayúsculas. El alias no es único.
-  - Se dice el motivo de la primera regla incumplida, en el orden de la lista; cada motivo tiene su texto propio.
+  - Se dice el motivo de la primera regla incumplida, en el orden de la lista; cada motivo tiene su texto propio y ninguno repite el texto recibido (tampoco los registros del servidor).
   - Caracteres de control, de formato, de dirección y de uso privado nunca valen, aunque el listado de arriba no los nombre.
 
 ### Interfaz del perfil
@@ -149,10 +149,33 @@ Esta spec añade un **alias** opcional a la cuenta: un nombre corto que la perso
   - ¿Hace falta al menos una letra, para que «..» o «--» no valgan?
   - ¿Hay tope de dígitos para que un teléfono no entre como alias? Los puntos y las letras ya permiten algo parecido a una dirección web.
   - «Sin @» ya queda cubierto por la lista de caracteres permitidos: ¿se conserva como regla con motivo propio?
-- [NECESITA ACLARACIÓN] D-2. Dónde vive el campo y qué migración exige: columna nueva en la tabla de cuentas, tabla de perfil aparte o reutilizar un campo de nombre heredado sin uso. Cada opción con su vuelta atrás (ver el informe del clarify).
-- [NECESITA ACLARACIÓN] D-3. Cómo se reconoce la primera entrada sin escribir nada extra en la sesión, qué pasa con las cuentas que ya entraron, y si una primera entrada con destino de vuelta válido gasta o aplaza la propuesta.
-- [NECESITA ACLARACIÓN] D-4. Un alias cambiado: ¿se ve en las conversaciones antiguas o cada mensaje conserva el alias de cuando se envió?
-- [NECESITA ACLARACIÓN] D-5. Interfaz: cómo se ven el campo, el texto de ayuda y «Ahora no» a 375 × 667, 1280 × 800 y 667 × 375; a dónde lleva «Ahora no» y a dónde guardar; dónde queda el foco al llegar; y si el alias sustituye al papel o lo acompaña.
-- [NECESITA ACLARACIÓN] D-6. Dónde viaja el alias propio hacia el cliente: con los datos de la sesión (entrar y consultar) o en un recurso propio del perfil, y cómo sabe el cliente al entrar si debe proponerlo.
-- [NECESITA ACLARACIÓN] D-7. Límite de cambios de alias por cuenta (cuántos por hora o por día).
-- [NECESITA ACLARACIÓN] D-8. Quien abre una conversación («Contactar») ve el alias del propietario aunque este no haya respondido ni haya visto la conversación: ¿se acepta, o se enseña solo tras su primer mensaje?
+- [NECESITA ACLARACIÓN] D-2. Dónde vive el campo y qué migración exige. Opciones:
+  - A. Columna nueva en la tabla de cuentas (texto de hasta 30 caracteres, vacío por defecto; con la opción 2 de D-3 se suma una segunda columna de fecha que admite nulo). Una sola migración que solo añade; vuelta atrás: quitar las columnas, que pierde los aliases guardados.
+  - B. Tabla de perfil aparte, una fila por cuenta. Vuelta atrás: borrar la tabla. Cada lectura de la mensajería une una tabla más y hay que decidir cuándo se crea la fila.
+  - C. Reutilizar un campo de nombre que la cuenta ya hereda y no usa: sin migración, pero arrastra el sentido de «nombre real» que esta spec excluye y su tamaño no es el de la regla.
+- [NECESITA ACLARACIÓN] D-3. Cómo se reconoce la primera entrada (sin escribir nada extra en la sesión), qué pasa con las cuentas que ya entraron y si una entrada con destino de vuelta válido gasta o aplaza la propuesta. Opciones:
+  - 1. La fecha de última entrada que la cuenta ya guarda (vacía hasta la primera): se lee antes de abrir sesión. Sin migración; las cuentas que ya entraron no verán nunca la propuesta; una primera entrada con destino de vuelta la gasta.
+  - 2. Un indicador propio de «ya decidió» (fecha que admite nulo), que escribe guardar o «Ahora no». Exige migración (D-2); las cuentas actuales recibirían la propuesta en su próxima entrada; una entrada con destino de vuelta la aplaza. Variante 2b: una sola columna donde nulo significa «no decidió» y vacío «decidió no poner»; menos columnas, pero dos «vacíos» distintos.
+  - 3. Almacenamiento del navegador: choca con la línea seguida hasta ahora de no guardar nada en él y no vale entre dispositivos.
+  - 4. Proponer mientras el alias esté vacío: rompe «solo una vez».
+- [NECESITA ACLARACIÓN] D-4. Un alias cambiado: ¿se ve en las conversaciones antiguas (se lee el alias vigente) o cada mensaje conserva el alias de cuando se envió (hay que guardarlo en cada mensaje)? Con la segunda, quitar el alias no lo retira de lo ya enviado.
+- [NECESITA ACLARACIÓN] D-5. Interfaz:
+  - Cómo se ven el campo, el texto de ayuda y «Ahora no» a 375 × 667, 1280 × 800 y 667 × 375, y si en la propuesta de la primera entrada la sección va la primera de la página.
+  - Dónde queda el foco al llegar a `/profile` tras entrar: en la zona de la página, como hoy, o en el campo (en un móvil, enfocar el campo abre el teclado y puede tapar los botones a 667 × 375).
+  - A dónde lleva «Ahora no» y a dónde guardar (quedarse en `/profile` con la confirmación anunciada, o seguir al destino habitual).
+  - Si el alias sustituye al papel («Ana») o lo acompaña como texto secundario («Ana · Propietario»), en la bandeja y en la cabecera.
+- [NECESITA ACLARACIÓN] D-6. Dónde viaja el alias propio hacia el cliente y cómo sabe el cliente al entrar si debe proponerlo. Opciones:
+  - a. Con los datos de la sesión (al entrar y al consultarla): una sola petición, pero crece el esquema estricto de la sesión y todo lo que lo usa.
+  - b. En un recurso propio del perfil (leer y cambiar), siguiendo el patrón de los bienes propios; la respuesta de entrar añade solo un indicador de «proponer» (sin alias).
+  - c. En un recurso propio, y tras entrar el cliente lo pide para decidir; no cambia ninguna respuesta existente, pero añade una petición en el camino de entrada y, si falla, no se propone.
+- [NECESITA ACLARACIÓN] D-7. Límite de cambios de alias por cuenta: cuántos por hora o por día (por ejemplo 5 o 10 por hora, o 20 por día) y si un guardado sin cambio de valor cuenta.
+- [NECESITA ACLARACIÓN] D-8. Quien abre una conversación («Contactar») vería el alias del propietario aunque este no haya respondido ni sepa que existe la conversación. Opciones: a. se acepta y `/privacy` lo dice; b. el alias de cada parte se enseña a la otra solo desde su primer mensaje (antes, el papel). Con a, cualquier cuenta con sesión puede leer el alias del propietario de cada bien visible (hasta el límite de conversaciones nuevas al día de la 030) y enlazar bienes del mismo propietario.
+
+## Riesgos aceptados (propuestos)
+- R-1. Dos cuentas pueden tener el mismo alias y alguien puede escoger uno que engañe sin estar en la lista reservada; solo lo ve la otra parte y la moderación es de la 014.
+- R-2. Un alias cambiado en mitad de una conversación no avisa ni deja historial.
+- R-3. El responsable no puede ver ni bloquear aliases (el panel de administración no los muestra).
+- R-4. Un alias puede insinuar un nombre real, un teléfono o una dirección web: no se impide, porque el texto de los mensajes ya lo permite.
+- R-5. Las variantes de una palabra reservada que las reglas elegidas en D-1 no cubren (por ejemplo cifras por letras) no se detectan.
+- R-6. Si la decisión de la primera entrada no se puede registrar, la propuesta se repite una vez más.
+- R-7. Una conversación abierta no recibe el cambio de alias por tiempo real, solo al volver a leer.
