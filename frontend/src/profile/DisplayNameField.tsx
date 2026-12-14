@@ -29,7 +29,7 @@ export function DisplayNameField({ state, onTextChange, onSave, onRetryLoad, onS
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-2">
+    <form noValidate onSubmit={submit} className={`flex flex-col gap-2 ${onSkip ? "[@media(max-height:26rem)]:gap-1" : ""}`}>
       <label htmlFor="display-name" className="text-sm text-muted">
         {es.profile.displayName.label}
       </label>
