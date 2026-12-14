@@ -59,7 +59,7 @@ Esta spec añade un **alias** opcional a la cuenta: un nombre corto que la perso
 - RF-2: SI el alias, ya normalizado, no cumple las reglas, ENTONCES EL SISTEMA lo rechaza con el motivo en castellano y no cambia el alias guardado.
   - Normalización: forma de composición canónica de Unicode, recorte de los espacios de los extremos y colapso de los espacios dobles en uno; solo vale el espacio ordinario como espacio.
   - Reglas: de 2 a 30 caracteres; solo letras latinas (con acentos, «ñ» y «ç»), dígitos, espacio, guion, punto y guion bajo; al menos una letra; sin «@» (con un motivo propio que dice que no se ponga el correo); sin tope de dígitos; no puede ser «Propietario» ni «Interesado»; no puede contener «rentradar», «admin» ni «soporte». Las palabras reservadas se comparan sin mayúsculas, sin acentos y sin espacios, puntos, guiones ni guiones bajos. El alias no es único.
-  - Se dice el motivo de la primera regla incumplida, en el orden de la lista; cada motivo tiene su texto propio y ninguno repite el texto recibido (tampoco los registros del servidor).
+  - Se dice el motivo de la primera regla incumplida, en el orden de la lista, salvo el «@», que se comprueba antes que la longitud y los caracteres para que su motivo propio se alcance; cada motivo tiene su texto propio y ninguno repite el texto recibido (tampoco los registros del servidor).
   - Caracteres de control, de formato, de dirección y de uso privado nunca valen, aunque el listado de arriba no los nombre.
 
 ### Interfaz del perfil
