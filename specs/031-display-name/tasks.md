@@ -71,7 +71,7 @@ Reglas para todas las tareas:
     - `openapi.json` y `schema.gen.ts` regenerados con `api:check` a 0;
     - pytest, ruff, vitest, build y eslint en verde.
 
-- [ ] **T5. Alias de la otra parte en la mensajería (servidor y esquemas).** RF-5, RF-6, RNF-1, RNF-2, RNF-3, RNF-5
+- [x] **T5. Alias de la otra parte en la mensajería (servidor y esquemas).** RF-5, RF-6, RNF-1, RNF-2, RNF-3, RNF-5
   - Commit: `feat(messaging): show the other party display name after their first message`
   - Toca privacidad y el contrato de la API.
   - Hecho cuando:

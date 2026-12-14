@@ -18,6 +18,10 @@ class ConversationSerializer(serializers.Serializer):
     id = serializers.UUIDField(read_only=True)
     # Texto y no opciones: un enum aquí chocaría con el de otro contrato
     role = serializers.CharField(read_only=True)
+    # Nulo hasta que la otra parte escribe, y también si no tiene alias
+    other_display_name = serializers.CharField(
+        read_only=True, allow_null=True, max_length=30
+    )
     asset = ConversationAssetSerializer(read_only=True)
 
 
@@ -91,6 +95,7 @@ def conversation_data(row: dict) -> dict:
     return {
         "id": row["public_id"],
         "role": row["role"],
+        "other_display_name": row["other_display_name"],
         "asset": {
             "id": row["asset_public_id"],
             "title": row["asset_title"],

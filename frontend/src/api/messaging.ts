@@ -21,6 +21,7 @@ export const MAX_INBOX_PAGE = 30;
 export const MAX_MESSAGE_PAGE = 50;
 const MAX_TEXT_CODE_POINTS = 2000;
 const MAX_PREVIEW_CODE_POINTS = 120;
+const DISPLAY_NAME_MAX_CODE_POINTS = 30;
 // Una cota barata antes de contar puntos de código: 2000 puntos caben en 4000 unidades UTF-16
 const MAX_TEXT_UNITS = 4 * MAX_TEXT_CODE_POINTS;
 const INBOX_CURSOR = /^\d{1,17}\.[0-9a-f-]{36}$/;
@@ -63,8 +64,11 @@ function availabilityMatchesRole(item: { role: "interested" | "owner"; asset: { 
 
 const roleSchema = z.enum(["interested", "owner"]);
 
+// Nulo hasta que la otra parte escribe o si no tiene alias; nunca una cadena vacía
+const otherDisplayNameSchema = z.string().max(DISPLAY_NAME_MAX_CODE_POINTS * 4).refine(codePointsBetween(2, DISPLAY_NAME_MAX_CODE_POINTS)).nullable();
+
 export const conversationSchema = z
-  .strictObject({ id: publicIdSchema, role: roleSchema, asset: conversationAssetSchema })
+  .strictObject({ id: publicIdSchema, role: roleSchema, other_display_name: otherDisplayNameSchema, asset: conversationAssetSchema })
   .refine(availabilityMatchesRole);
 
 export const lastMessageSchema = z.strictObject({
@@ -77,6 +81,7 @@ export const conversationListItemSchema = z
   .strictObject({
     id: publicIdSchema,
     role: roleSchema,
+    other_display_name: otherDisplayNameSchema,
     asset: conversationAssetSchema,
     activity_at: isoDateTime,
     unread_count: z.int().min(0),

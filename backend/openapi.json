@@ -2045,6 +2045,12 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "other_display_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true,
+                        "maxLength": 30
+                    },
                     "asset": {
                         "allOf": [
                             {
@@ -2057,6 +2063,7 @@
                 "required": [
                     "asset",
                     "id",
+                    "other_display_name",
                     "role"
                 ]
             },
@@ -2107,6 +2114,12 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "other_display_name": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true,
+                        "maxLength": 30
+                    },
                     "asset": {
                         "allOf": [
                             {
@@ -2139,6 +2152,7 @@
                     "asset",
                     "id",
                     "last_message",
+                    "other_display_name",
                     "role",
                     "unread_count"
                 ]

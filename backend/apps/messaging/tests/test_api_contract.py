@@ -113,12 +113,17 @@ def test_the_request_bodies_are_the_three_documented_ones(spec):
         assert set(schema_of(spec, name)["required"]) == fields
 
 
-def test_the_conversation_has_three_required_read_only_keys(spec):
+def test_the_conversation_has_four_required_read_only_keys(spec):
     schema = schema_of(spec, "Conversation")
 
-    assert set(schema["properties"]) == {"id", "role", "asset"}
-    assert set(schema["required"]) == {"id", "role", "asset"}
+    keys = {"id", "role", "other_display_name", "asset"}
+    assert set(schema["properties"]) == keys
+    assert set(schema["required"]) == keys
     assert schema["properties"]["id"]["format"] == "uuid"
+    other = schema["properties"]["other_display_name"]
+    assert other["nullable"] is True
+    assert other["maxLength"] == 30
+    assert other["readOnly"] is True
 
 
 def test_the_asset_of_a_conversation_has_five_required_keys(spec):
@@ -135,7 +140,15 @@ def test_the_asset_of_a_conversation_has_five_required_keys(spec):
 def test_a_list_item_adds_the_activity_the_unread_count_and_the_last_message(spec):
     schema = schema_of(spec, "ConversationListItem")
 
-    keys = {"id", "role", "asset", "activity_at", "unread_count", "last_message"}
+    keys = {
+        "id",
+        "role",
+        "other_display_name",
+        "asset",
+        "activity_at",
+        "unread_count",
+        "last_message",
+    }
     assert set(schema["properties"]) == keys
     assert set(schema["required"]) == keys
     assert schema["properties"]["unread_count"]["minimum"] == 0

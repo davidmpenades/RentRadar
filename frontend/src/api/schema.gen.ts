@@ -324,6 +324,7 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             readonly role: string;
+            readonly other_display_name: string | null;
             readonly asset: components["schemas"]["ConversationAsset"];
         };
         ConversationAsset: {
@@ -339,6 +340,7 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             readonly role: string;
+            readonly other_display_name: string | null;
             readonly asset: components["schemas"]["ConversationAsset"];
             /** Format: date-time */
             readonly activity_at: string;

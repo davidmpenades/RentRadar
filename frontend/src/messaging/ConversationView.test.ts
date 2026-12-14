@@ -15,6 +15,7 @@ const NOW = new Date("2026-12-12T11:00:00Z");
 const conversation = (overrides: Partial<Conversation> = {}, availability: Conversation["asset"]["availability"] = "available"): Conversation => ({
   id: uuid(500),
   role: "interested",
+  other_display_name: null,
   asset: { id: uuid(900), title: "Patinete eléctrico", category_slug: "kayak", photo_id: null, availability },
   ...overrides,
 });

@@ -43,7 +43,7 @@ function asset(overrides: Json = {}): Json {
 }
 
 function conversation(overrides: Json = {}): Json {
-  return { id: CONVERSATION_ID, role: "interested", asset: asset(), ...overrides };
+  return { id: CONVERSATION_ID, role: "interested", other_display_name: null, asset: asset(), ...overrides };
 }
 
 function lastMessage(overrides: Json = {}): Json {
@@ -274,6 +274,27 @@ describe("esquemas de respuesta", () => {
   it("una conversación válida pasa, también con la foto nula", () => {
     expect(conversationSchema.safeParse(conversation()).success).toBe(true);
     expect(conversationSchema.safeParse(conversation({ asset: asset({ photo_id: null }) })).success).toBe(true);
+  });
+
+  it("el alias de la otra parte puede ser texto de 2 a 30 puntos de código o nulo", () => {
+    for (const alias of [null, "Ana", "ab", "a".repeat(30), "é".repeat(30)]) {
+      expect(conversationSchema.safeParse(conversation({ other_display_name: alias })).success).toBe(true);
+      expect(conversationListItemSchema.safeParse(listItem({ other_display_name: alias })).success).toBe(true);
+    }
+  });
+
+  it.each([
+    ["ausente", undefined],
+    ["vacío", ""],
+    ["de un punto de código", "a"],
+    ["de 31 puntos de código", "a".repeat(31)],
+    ["de 31 puntos de código con acentos", "é".repeat(31)],
+    ["un número", 5],
+    ["un booleano", false],
+    ["una lista", ["Ana"]],
+  ])("un alias de la otra parte %s es inválido en la conversación y en la bandeja", (_name, alias) => {
+    expect(conversationSchema.safeParse(conversation({ other_display_name: alias })).success).toBe(false);
+    expect(conversationListItemSchema.safeParse(listItem({ other_display_name: alias })).success).toBe(false);
   });
 
   it.each([

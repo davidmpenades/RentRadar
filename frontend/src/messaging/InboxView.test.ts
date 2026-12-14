@@ -16,6 +16,7 @@ const NOW = new Date("2026-12-12T11:00:00Z");
 const item = (n: number, overrides: Partial<ConversationListItem> = {}): ConversationListItem => ({
   id: uuid(n),
   role: "interested",
+  other_display_name: null,
   asset: { id: uuid(900 + n), title: `Bien ${n}`, category_slug: "kayak", photo_id: null, availability: "available" },
   activity_at: "2026-12-12T08:05:00Z",
   unread_count: 0,

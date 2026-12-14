@@ -1,5 +1,6 @@
 from django.db.models import (
     Case,
+    CharField,
     Count,
     Exists,
     F,
@@ -10,7 +11,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Coalesce, Substr
+from django.db.models.functions import Coalesce, NullIf, Substr
 
 from apps.messaging.models import Conversation, Message
 from apps.photos.selectors import first_photo_public_id
@@ -28,6 +29,7 @@ ASSET_FIELDS = (
 INBOX_FIELDS = (
     "public_id",
     "role",
+    "other_display_name",
     *ASSET_FIELDS,
     "activity_at",
     "unread_count",
@@ -55,6 +57,31 @@ def _with_role(user_id):
         default=Value("owner"),
     )
     return Conversation.objects.annotate(role=role)
+
+
+def _with_other_display_name(queryset, user_id):
+    # El alias de la otra parte sale solo si ya ha escrito en esta conversación;
+    # sin alias y oculto dan lo mismo: None, nunca una cadena vacía
+    other_wrote = Exists(
+        Message.objects.filter(
+            conversation_id=OuterRef("pk"), sender_id=OuterRef("other_party_id")
+        )
+    )
+    other_alias = Case(
+        When(interested_id=user_id, then=F("owner__display_name")),
+        default=F("interested__display_name"),
+    )
+    return queryset.annotate(
+        other_party_id=Case(
+            When(interested_id=user_id, then=F("owner_id")),
+            default=F("interested_id"),
+        ),
+        other_display_name=Case(
+            When(other_wrote, then=NullIf(other_alias, Value(""))),
+            default=Value(None),
+            output_field=CharField(),
+        ),
+    )
 
 
 def _conversation_rows(user_id):
@@ -86,9 +113,9 @@ def conversation_for_participant(*, public_id, user_id) -> dict | None:
 def conversation_detail(*, public_id, user_id) -> dict | None:
     # Con el mismo predicado de participante que el resto de lecturas
     return (
-        _with_asset(_with_role(user_id))
+        _with_other_display_name(_with_asset(_with_role(user_id)), user_id)
         .filter(participant_condition(user_id), public_id=public_id)
-        .values("public_id", "role", *ASSET_FIELDS)
+        .values("public_id", "role", "other_display_name", *ASSET_FIELDS)
         .first()
     )
 
@@ -125,7 +152,9 @@ def _unread_count_column(user_id):
 
 def inbox_page(*, user_id, after, limit) -> tuple[list[dict], bool]:
     # «after» es (actividad, id interno) de la última fila de la página anterior
-    queryset = _with_asset(_with_role(user_id)).annotate(
+    queryset = _with_other_display_name(
+        _with_asset(_with_role(user_id)), user_id
+    ).annotate(
         activity_at=F("last_message_at"),
         unread_count=_unread_count_column(user_id),
         last_preview=_last_message_column(Substr("text", 1, PREVIEW_CODE_POINTS)),

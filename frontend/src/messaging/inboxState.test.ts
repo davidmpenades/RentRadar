@@ -20,6 +20,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 const item = (n: number, minute: number): ConversationListItem => ({
   id: uuid(n),
   role: "interested",
+  other_display_name: null,
   asset: { id: uuid(900 + n), title: `Bien ${n}`, category_slug: "kayak", photo_id: null, availability: "available" },
   activity_at: `2026-12-10T10:${String(minute).padStart(2, "0")}:00Z`,
   unread_count: 0,

@@ -16,6 +16,7 @@ import {
 const CONVERSATION: Conversation = {
   id: "6f0c1d52-8c1a-4b7e-9f55-2f6c2f0b7a10",
   role: "interested",
+  other_display_name: null,
   asset: {
     id: "87508ffc-8a25-4c3f-8bb2-fecb7bab8957",
     title: "Patinete",
