@@ -45,3 +45,21 @@ class LoginErrorSerializer(serializers.Serializer):
     params = serializers.DictField(
         child=serializers.ListField(child=serializers.CharField()), required=False
     )
+
+
+class ProfileSerializer(serializers.Serializer):
+    # Vacío: la cuenta no tiene alias
+    display_name = serializers.CharField(
+        read_only=True, allow_blank=True, max_length=30
+    )
+
+
+# Solo describe la petición: la vista lee el cuerpo con su lector acotado y las
+# reglas del alias dan el motivo, así que aquí no hay tope de longitud
+@extend_schema_serializer(component_name="ProfileUpdate")
+class ProfileUpdateRequestSerializer(serializers.Serializer):
+    display_name = serializers.CharField(allow_blank=True)
+
+
+class ProfileErrorSerializer(LoginErrorSerializer):
+    pass

@@ -3,7 +3,8 @@ from math import ceil
 
 from django.core.cache import caches
 from django.utils.crypto import salted_hmac
-from rest_framework.throttling import BaseThrottle, SimpleRateThrottle
+from rest_framework.exceptions import Throttled
+from rest_framework.throttling import BaseThrottle, SimpleRateThrottle, UserRateThrottle
 
 from apps.core.ip import ip_bucket
 from apps.users.models import User
@@ -92,3 +93,17 @@ class LoginFailureLimit:
     def _recent(self, key, now):
         history = self.cache.get(key, [])
         return [mark for mark in history if mark > now - self.window]
+
+
+class DisplayNameSaveAllowance(UserRateThrottle):
+    # La tasa va en la clase: THROTTLE_RATES se lee al importar y no se puede cambiar
+    rate = "10/hour"
+    scope = "display_name_saves"
+
+
+def spend_display_name_save(request, view):
+    # A mano y no en throttle_classes: solo un cambio real gasta cupo, y un 400 o
+    # un guardado igual al guardado no deben dar 429 ni gastarlo
+    throttle = DisplayNameSaveAllowance()
+    if not throttle.allow_request(request, view):
+        raise Throttled(wait=throttle.wait())

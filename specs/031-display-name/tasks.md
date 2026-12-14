@@ -40,7 +40,7 @@ Reglas para todas las tareas:
     - el panel no muestra los campos;
     - pytest y ruff en verde.
 
-- [ ] **T3. API del perfil, límite y contrato.** RF-1, RF-2, RNF-1, RNF-4, RNF-6
+- [x] **T3. API del perfil, límite y contrato.** RF-1, RF-2, RNF-1, RNF-4, RNF-6
   - Commit: `feat(users): expose the profile display name api`
   - Requiere: la 0002 aplicada en desarrollo antes de la petición de punta a punta.
   - Toca seguridad, privacidad y el contrato de la API.
