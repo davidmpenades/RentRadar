@@ -20,7 +20,7 @@ export function ProfileView({ email, displayName, view, onRetry, statusRef }: Pr
   const compact = displayName.onSkip !== undefined;
   return (
     <div className="h-full overflow-y-auto">
-      <main className={`mx-auto flex max-w-[40rem] flex-col gap-6 p-4 ${compact ? '[@media(max-height:26rem)]:gap-2 [@media(max-height:26rem)]:pt-2' : ""}`}>
+      <main className={`mx-auto flex max-w-[40rem] flex-col gap-6 p-4${compact ? " [@media(max-height:26rem)]:gap-2 [@media(max-height:26rem)]:pt-2" : ""}`}>
         <h1 className="text-3xl font-bold text-balance">{es.profile.title}</h1>
         <section className={`flex flex-col gap-2 ${compact ? "[@media(max-height:26rem)]:gap-1" : ""}`}>
           <h2 className="text-xl font-bold">{es.profile.account}</h2>

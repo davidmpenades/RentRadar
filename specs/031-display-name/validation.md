@@ -1,7 +1,7 @@
 # Validación — 031-display-name
 Rama: `feature/031-display-name` · Entorno: backend, base de datos y Redis en Docker Compose, frontend en el host (Vite de desarrollo, puerto 5173) y Chrome DevTools MCP con `emulate` de viewport.
 
-Estado: **validada** (T1 a T9 hechas; una vuelta de revisión con tres revisores y una corrección acotada con reviewer-quality). Los límites que quedan están en «Límites».
+Estado: **validada** (T1 a T9 hechas; una vuelta de revisión y dos correcciones acotadas). Los límites que quedan están en «Límites».
 
 Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo probar como dice el RF, descrita en «Límites») y **defecto** (la prueba falla o muestra un comportamiento que el RF no admite).
 
@@ -56,7 +56,8 @@ Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo proba
 | T7 | la propuesta pisa el destino (10), sobrevive a toda ruta (10), «quién soy» propone (1), cerrar la propuesta sin efecto (1) | caen |
 | T8 | papel propio en vez del contrario (12), sin alias no muestra el papel (2), alias como HTML (2) | caen |
 | T9 | quitar el párrafo del alias de la página | cae (1) |
-| Revisión (RNF-1) | añadir `display_name` a la ficha pública, a la lista pública, a los bienes propios, a la sesión y a la respuesta de entrar, una cada vez sobre una copia en el contenedor (hash del fichero antes y después, en una carpeta fuera del repositorio; con `apps/users` y `apps/assets` tras cada una: 6, al menos 8, 6, al menos 8 y 6 fallos) | cae el test de privacidad de cada una. Al añadir el 200 de la foto, esa familia daba 404 (sin fichero) y no miraba nada: el test ahora escribe un fichero real |
+| Revisión (RNF-6) | quitar `@sensitive_variables()` de `save_display_name`, sobre una copia | cae `test_a_failure_inside_the_service_leaves_the_alias_out_of_the_error_report` (1 fallo en `apps/users`); el test llama al servicio sin la vista porque el decorador de la vista ya tapa los marcos que cuelgan de ella |
+| Revisión (RNF-1) | añadir `display_name` a la ficha pública, a la lista pública, a los bienes propios, a la sesión y a la respuesta de entrar, una cada vez sobre una copia en el contenedor (hash del fichero antes y después, en una carpeta fuera del repositorio; con `apps/users` y `apps/assets` tras cada una: 6, 10, 6, 17 y 6 fallos; la de la ficha toca el serializer y el selector, porque la lista blanca del serializer es la barrera real) | cae el test de privacidad de cada una. Al añadir el 200 de la foto, esa familia daba 404 (sin fichero) y no miraba nada: el test ahora escribe un fichero real |
 
 ## Límites
 1. **Inicio de sesión simulado.** La respuesta de la entrada de la primera entrada se sustituyó en la página porque la cuenta no tiene contraseña utilizable; el servidor y el cliente de la entrada se cubren con pytest y vitest.
@@ -68,7 +69,7 @@ Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo proba
 7. **Datos que quedan en la base de desarrollo:** los alias de `t30-a` («Lucía Interesada») y `t30-b` («Pedro Propietario») y la conversación de `t31-a` con «Prueba 030 patinete de t30-b». Las sesiones de prueba se borran al cierre.
 
 ## Comprobaciones finales
-- Backend: `pytest` 5 716 pasadas y 58 omitidas (una menos que antes de la revisión: se quitó un test que comprobaba un atributo interno de Django ya cubierto por el de comportamiento; la línea base era 5 542); `ruff check` y `ruff format --check` limpios; `spectacular --validate --fail-on-warn` correcto.
+- Backend: `pytest` 5 717 pasadas y 58 omitidas (la línea base era 5 542; se cambió un test que comprobaba un atributo interno de Django por uno de comportamiento sobre el servicio); `ruff check` y `ruff format --check` limpios; `spectacular --validate --fail-on-warn` correcto.
 - Frontend: `vitest` 94 ficheros y 3 258 pruebas (línea base 3 124); `npm run build`, `eslint` y `npm run api:check` correctos.
 - Consola sin errores en las páginas de las tres cuentas a 375 × 667, 1280 × 800 y 667 × 375; el único mensaje es el 400 nativo de la prueba de rechazo de un alias con «@».
 - Veredicto: **la spec se cumple**, con los límites anotados.

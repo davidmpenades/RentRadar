@@ -11,7 +11,7 @@ from django.views.debug import SafeExceptionReporterFilter
 from apps.assets.services import create_asset, update_asset
 from apps.categories.models import Category
 from apps.photos.models import Photo
-from apps.users import views
+from apps.users import services, views
 from apps.users.models import User
 from apps.users.tests.test_profile_api import (
     JSON,
@@ -189,5 +189,24 @@ def test_a_failure_while_saving_leaves_the_alias_out_of_the_error_report(monkeyp
 
     with pytest.raises(RuntimeError) as failed:
         put_name(client, SENTINEL)
+
+    assert SENTINEL not in frame_variables(failed.value)
+
+
+def test_a_failure_inside_the_service_leaves_the_alias_out_of_the_error_report(
+    monkeypatch,
+):
+    user = User.objects.create(email="ana@correo.es")
+
+    def boom(moment):
+        raise RuntimeError("fallo del reloj")
+
+    # Sin la vista: su decorador ya tapa los marcos que cuelgan de ella
+    monkeypatch.setattr(services, "_aware", boom)
+
+    with pytest.raises(RuntimeError) as failed:
+        services.save_display_name(
+            user_id=user.pk, display_name=SENTINEL, clock=lambda: NOW
+        )
 
     assert SENTINEL not in frame_variables(failed.value)
