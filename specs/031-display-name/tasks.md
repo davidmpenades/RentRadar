@@ -1,0 +1,156 @@
+# Tareas 031 — Alias visible en la mensajería
+Plan: specs/031-display-name/plan.md · Spec: specs/031-display-name/spec.md (aprobada)
+
+Reglas para todas las tareas:
+- Cada tarea termina con los tests de su capa en verde, un commit y `git log --oneline -3`. En el backend, `pytest` y `ruff`; en el frontend, `npx vitest run`, `npm run build` y `npx eslint` de los ficheros tocados.
+- La casilla se marca en el commit de su tarea.
+- Contrato, tipos generados y esquemas Zod cambian en el mismo commit que su backend (`npm run api:check` a 0).
+- Las mutaciones siguen el procedimiento D-I de la 030, sobre una copia fuera del repositorio.
+- `migrate` sobre la BD de desarrollo solo para `users 0002`, autorizado por el responsable; cualquier otra migración, se para. No se levanta, para ni reinicia el stack fuera de lo autorizado.
+- Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
+
+- [ ] **T1. Reglas puras del alias.** RF-2
+  - Commit: `feat(users): add the display name rules`
+  - Toca seguridad (entrada del usuario).
+  - Hecho cuando:
+    - `apps/users/display_name.py` no importa Django;
+    - normaliza con NFC y solo U+0020, y valida en el orden de DV-1;
+    - aplica la regla de letra latina de DV-3 y el plegado de las reservadas;
+    - `display_name_change` distingue rechazo, sin cambio y cambio;
+    - `test_display_name.py` cubre cada fila de RF-2 de la estrategia (ı, ſ, ʔ, ﬁ, ancho completo, marca suelta, NBSP, controles, sustituto suelto, extras válidos, reservadas con separadores y acentos, «Propietarios» válido, solo espacios → vacío);
+    - los tests no llevan caracteres invisibles literales (`chr()`);
+    - pytest y ruff en verde.
+
+- [ ] **T2. Campos, migración 0002 y servicios.** RF-1, RF-4
+  - Commit: `feat(users): store the display name and the proposal decision`
+  - Requiere:
+    - `makemigrations users --name display_name` con `DB_HOST=db-inexistente.invalid`;
+    - el SQL revisado con `sqlmigrate users 0002` sobre la BD de test.
+    - Tras el commit, `migrate users` sobre la BD de desarrollo autorizado por el responsable, anotando antes la vuelta atrás. Vuelta atrás: `migrate users 0001`, que borra los alias.
+    - Hasta migrar, toda petición con cuenta da 500.
+  - Toca migraciones y datos personales.
+  - Hecho cuando:
+    - `User` tiene `display_name` (`max_length=30`, `default=""`, `blank=True`) y `display_name_decided_at` (`null=True`, `blank=True`);
+    - la 0002 son dos `AddField` y su SQL es el del plan;
+    - `test_migrations.py` sin cambios pendientes;
+    - el registro sigue pasando su validación;
+    - `save_display_name` hace un solo `UPDATE` con solo las dos columnas, marca la decisión con `Coalesce` y rechaza un valor sin limpiar;
+    - `mark_display_name_decided` no sobrescribe una fecha;
+    - un reloj sin zona da `ValueError`;
+    - el panel no muestra los campos;
+    - pytest y ruff en verde.
+
+- [ ] **T3. API del perfil, límite y contrato.** RF-1, RF-2, RNF-1, RNF-4, RNF-6
+  - Commit: `feat(users): expose the profile display name api`
+  - Requiere: la 0002 aplicada en desarrollo antes de la petición de punta a punta.
+  - Toca seguridad, privacidad y el contrato de la API.
+  - Hecho cuando:
+    - `GET` y `PUT /api/v1/me/profile/` y `POST /api/v1/me/profile/skip/` responden según el contrato, con el orden CSRF → sesión → cuerpo → forma → reglas → comparación → cupo → escritura;
+    - `{}`, `null`, un número y una clave de más dan `invalid_request` sin cambios;
+    - cada regla da su código sin repetir el texto;
+    - el undécimo cambio en una hora da 429 y conserva el alias, y los guardados sin cambio, los 400, los 401 y los 403 no gastan;
+    - todas las respuestas, también los errores, llevan `no-store` y `Vary: Cookie`;
+    - las familias de RNF-1 de esta tarea (lista pública, ficha, foto, `/me/assets/`, `auth/session`, registros e informe de excepción) no llevan el centinela;
+    - `test_csrf_guard.py` y `test_api_import.py` siguen verdes;
+    - `openapi.json` y `schema.gen.ts` regenerados, la comparación y `api:check` dan 0;
+    - pytest, ruff, vitest, build y eslint en verde;
+    - mutaciones M2 y M3 hechas;
+    - petición real de punta a punta: el visitante recibe 401 en `GET /api/v1/me/profile/`.
+
+- [ ] **T4. Indicador de propuesta al entrar.** RF-4, RNF-3
+  - Commit: `feat(auth): tell the client when to propose a display name`
+  - Toca el contrato de la API.
+  - Hecho cuando:
+    - el 200 de la entrada es `{"user": {"email"}, "propose_display_name": bool}` con el componente `LoginResult`;
+    - `true` sin decidir, también en dos entradas seguidas, y `false` tras guardar o «Ahora no»;
+    - los 400 no lo llevan;
+    - la entrada no escribe nada más que `last_login`;
+    - `Session` y `SessionUser` no cambian;
+    - `loggedInSchema` exige el booleano, `LoginOutcome.loggedIn` lleva `proposeDisplayName` y la rama `askWhoAmI` da `false`;
+    - `test_login_api.py`, `test_auth_contract.py` y `session.test.ts` actualizados en este commit;
+    - `openapi.json` y `schema.gen.ts` regenerados con `api:check` a 0;
+    - pytest, ruff, vitest, build y eslint en verde.
+
+- [ ] **T5. Alias de la otra parte en la mensajería (servidor y esquemas).** RF-5, RF-6, RNF-1, RNF-2, RNF-3, RNF-5
+  - Commit: `feat(messaging): show the other party display name after their first message`
+  - Toca privacidad y el contrato de la API.
+  - Hecho cuando:
+    - `conversation_detail` e `inbox_page` anotan `other_display_name` con la condición de RF-6 en la misma consulta, y nunca `CONVERSATION_FIELDS` ni `conversation_for_participant`;
+    - apertura (201 y 200), detalle y bandeja dan `null` hasta el primer mensaje de la otra parte y el alias vigente después;
+    - «sin alias» y «oculto» dan los dos `null`;
+    - cambiado, quitado y con la cuenta desactivada se comportan como dice la spec;
+    - el tercero recibe el 404 de siempre y el alias de A no aparece en la conversación entre B y C;
+    - el aviso del canal sigue con tres claves y sin el centinela;
+    - el número de consultas de la bandeja es igual con 1 y con 6 conversaciones (con alias y con una mezcla de conversaciones con y sin mensajes de la otra parte), y el del detalle y la apertura no cambia;
+    - `test_api_privacy.py`, `test_api_contract.py`, `test_inbox_selectors.py` y `test_api_conversations.py` actualizados;
+    - `ConversationSerializer`, `openapi.json`, `schema.gen.ts` y los dos esquemas Zod estrictos llevan el campo (texto de 2 a 30 puntos de código, o `null`), con sus fixtures de vitest arreglados en este commit;
+    - pytest, ruff, vitest, build y eslint en verde;
+    - mutación (a) hecha: caen los tests de la bandeja, del detalle y de la apertura.
+
+- [ ] **T6. Alias en `/profile`.** RF-1, RF-3
+  - Commit: `feat(profile): edit the display name on the profile page`
+  - Toca datos personales.
+  - Hecho cuando:
+    - `api/profile.ts` lee y guarda con PUT, CSRF y un reintento, y valida con un esquema estricto;
+    - clasifica 200, 400 por código, 401, 403, 413, 429, 5xx, red y plazo;
+    - `displayNameState.ts` conserva lo escrito ante cualquier fallo y pone el valor del servidor al guardar;
+    - `/profile` muestra en «Cuenta», tras el correo, el campo «Alias» con la ayuda, el estado y «Guardar», con la carga y el guardado separados de la lista de bienes;
+    - guardando, «Alias guardado», «Alias quitado» y cada error se anuncian, con `aria-invalid` en los rechazos;
+    - vitest, build y eslint en verde;
+    - navegador a 375 × 667, 1280 × 800 y 667 × 375: poner, cambiar y quitar; un rechazo de cada tipo; fallo de red simulado; botones de 44 px que pasan a dos filas; campo de hasta 400 px; foco a la zona al llegar; teclado completo; texto al 200 %; consola sin errores.
+
+- [ ] **T7. Propuesta en la primera entrada.** RF-4
+  - Commit: `feat(profile): propose the display name after the first login`
+  - Hecho cuando:
+    - la bandera vive solo en memoria, en la instantánea `authenticated`;
+    - la entrada sin `next` válido y con propuesta lleva a `/profile` con «Ahora no», y con `next` válido va al destino y apaga la bandera;
+    - cualquier ruta que no sea el perfil, decidir, salir o caducar la apagan;
+    - «Ahora no» llama a `skip` y hace `replace("/map")` vaya bien o mal;
+    - «Guardar» con éxito apaga la propuesta y se queda en `/profile`;
+    - la sección no cambia de sitio;
+    - `afterLoginDestination`, `proposalSurvives`, el estado de la sesión y `skipDisplayNameProposal` tienen sus tests;
+    - vitest, build y eslint en verde;
+    - navegador, en el orden de «Riesgos» del plan:
+      - `?next=` desde «Contactar» en la primera entrada vuelve a la ficha;
+      - después, la propuesta;
+      - F5 no la reabre;
+      - Atrás tras «Ahora no» no vuelve a `/profile`;
+      - un fallo simulado no bloquea y la propuesta se repite;
+      - una cuenta que ya decidió entra en `/map`;
+      - el foco se queda en «Guardar» al decidir;
+      - consola sin errores.
+
+- [ ] **T8. «Alias · Papel» en la bandeja y en la cabecera.** RF-5
+  - Commit: `feat(messaging): present the other party by display name and role`
+  - Hecho cuando:
+    - `otherPartyPresentation` y su test existen;
+    - la bandeja y la cabecera pintan el alias en `<bdi>` truncado, con el separador visual oculto a los lectores, uno `sr-only` y el papel; sin alias, solo el papel;
+    - no hay `aria-label` en elementos genéricos;
+    - el anuncio de mensaje nuevo y las burbujas siguen con el papel;
+    - vitest, build y eslint en verde;
+    - navegador con dos cuentas a los tres anchos:
+      - el alias se ve en las dos partes tras escribir y no antes;
+      - un alias de 30 caracteres anchos se corta sin desbordar a 375 px;
+      - el árbol de accesibilidad nombra el enlace y el `h2` con el alias y el papel;
+      - consola sin errores.
+
+- [ ] **T9. `/privacy`, documentación y validación.** RF-7, RNF-1, RNF-6
+  - Commit: `docs(privacy): explain who sees the display name`
+  - Toca privacidad.
+  - Hecho cuando:
+    - `/privacy`, en «Mensajes entre usuarios», dice:
+      - que la otra parte ve el alias desde el primer mensaje de esa persona y antes el papel;
+      - que no es el nombre real ni el correo;
+      - que se puede cambiar o quitar y que se ve el vigente;
+      - que se conserva mientras exista la cuenta y no se usa para nada más;
+      - y ya no dice «sin correo ni otros datos»;
+    - `LegalPages.test.ts` lo fija;
+    - `docs/security.md` recoge el límite LocMem por proceso, el alias fuera de registros y del panel, la vuelta atrás de la 0002 y que la 014 debe borrar el alias;
+    - `docs/architecture.md` recoge el recurso del perfil y la regla de visibilidad;
+    - `specs/031-display-name/validation.md` está preparado con:
+      - el recorrido ordenado de las cuentas;
+      - los tres anchos, teclado, consola y capturas;
+      - la petición real de punta a punta (correo fuera de la mensajería; alias solo para la otra parte);
+      - el `grep` de RNF-6;
+      - las mutaciones;
+    - vitest, build, eslint, pytest y ruff en verde.
