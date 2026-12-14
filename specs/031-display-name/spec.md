@@ -1,5 +1,5 @@
 # Spec 031 — Alias visible en la mensajería
-Estado: aprobada
+Estado: implementada
 Depende de: spec 009 (sesión y salida), spec 015 (entrada y vuelta a la página de origen), spec 027 (cuentas aprobadas), spec 028 (perfil de usuario), spec 030 (mensajería).
 Relacionada con: spec 014 (cuenta, moderación y borrado), spec 029 (rediseño del perfil, aún sin spec).
 Cambia de otras specs: la 030 (la otra parte deja de verse solo por su papel y cambia una frase de `/privacy`), la 028 (el perfil deja de ser solo de lectura) y la 015 (tras la primera entrada sin alias se puede ir a `/profile`).

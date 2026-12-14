@@ -66,10 +66,11 @@ Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo proba
 4. **Cambio frente a la maqueta:** `autocomplete="off"` en el campo del alias (anotado en `plan.md`).
 5. **Riesgos R-1 a R-7** aceptados en la spec.
 6. **Aceptado como riesgo tras la revisión:** un frontend y un backend de versiones distintas dan «respuesta inválida» hasta recargar (se despliegan a la vez, `docs/security.md`); «Guardar» y «Ahora no» pueden coincidir y el último guardado gana; sin carga del perfil, con la propuesta activa, solo hay «Reintentar»; no hay un test del propietario que escribe solo (el código es simétrico); el tope de 30 puntos de código está en dos esquemas del cliente.
-7. **Datos que quedan en la base de desarrollo:** los alias de `t30-a` («Lucía Interesada») y `t30-b` («Pedro Propietario») y la conversación de `t31-a` con «Prueba 030 patinete de t30-b». Las sesiones de prueba se borran al cierre.
+7. **Datos que quedan en la base de desarrollo:** los alias de `t30-a` («Lucía Interesada») y `t30-b` («Pedro Propietario») y la conversación de `t31-a` con «Prueba 030 patinete de t30-b». Las sesiones de prueba se borraron al cierre. La cuenta `t31-a` no se pudo borrar: sus conversaciones y mensajes la protegen (`ProtectedError`); queda, sin sesión y sin alias.
 
 ## Comprobaciones finales
 - Backend: `pytest` 5 717 pasadas y 58 omitidas (la línea base era 5 542; se cambió un test que comprobaba un atributo interno de Django por uno de comportamiento sobre el servicio); `ruff check` y `ruff format --check` limpios; `spectacular --validate --fail-on-warn` correcto.
 - Frontend: `vitest` 94 ficheros y 3 258 pruebas (línea base 3 124); `npm run build`, `eslint` y `npm run api:check` correctos.
 - Consola sin errores en las páginas de las tres cuentas a 375 × 667, 1280 × 800 y 667 × 375; el único mensaje es el 400 nativo de la prueba de rechazo de un alias con «@».
+- Segunda pasada de revisión: encontró un bloqueante (el `sensitive_variables` del servicio no tenía test). Se corrigió con un test cuya mutación cae, y ese último diff no se volvió a revisar: la mutación es su prueba.
 - Veredicto: **la spec se cumple**, con los límites anotados.
