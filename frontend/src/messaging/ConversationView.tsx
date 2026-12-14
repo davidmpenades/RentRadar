@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, type Ref } from "react";
+import { Fragment, useEffect, useRef, type ReactNode, type Ref } from "react";
 
 import type { Conversation, Message } from "../api/messaging";
 import { es } from "../i18n/es";
@@ -13,6 +13,8 @@ import {
   type ConversationState,
 } from "./conversationState";
 import { MessageComposer } from "./MessageComposer";
+import { otherPartyRole } from "./party";
+import { PartyName } from "./PartyName";
 import { formatMessageTime } from "./time";
 import { useMessageScroll, useTabVisible } from "./useMessageScroll";
 
@@ -57,9 +59,6 @@ function BackButton({ onBack }: { onBack: () => void }) {
   );
 }
 
-// La otra parte se nombra solo por su papel: la API no entrega nombres ni correos
-const otherParty = (role: Conversation["role"]) => (role === "owner" ? es.messaging.party.interested : es.messaging.party.owner);
-
 const stripText = (availability: Conversation["asset"]["availability"]): string | null => {
   if (availability === "paused") return es.messaging.conversation.pausedStrip;
   if (availability === "unavailable") return es.messaging.conversation.unavailableStrip;
@@ -73,7 +72,7 @@ function Header({
   headingRef,
 }: {
   conversation: Conversation | null;
-  title: string;
+  title: ReactNode;
   onBack: (() => void) | null;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
@@ -132,7 +131,7 @@ function History({
   const { messages, hasOlder, loadingOlder, olderFailure, markedUpTo } = state;
   const { scrollerRef, atBottom, showJump, onScroll, jumpToEnd } = useMessageScroll(messages);
   const visible = useTabVisible();
-  const party = otherParty(conversation.role);
+  const party = otherPartyRole(conversation.role);
   const groups = groupByDay(messages, now);
 
   // Marca como leído hasta el último mostrado, solo con la pestaña visible y el final a la vista; sin cambios en el estado no se repite
@@ -220,7 +219,13 @@ function ErrorBody({ failure, onRetry }: { failure: ConversationFailure | null; 
 export function ConversationView({ state, now, onBack, onRetry, onLoadOlder, onSend, onMarkRead, headingRef }: ConversationViewProps) {
   const { status, conversation } = state;
   const ready = status === "ready" && conversation !== null;
-  const title = ready ? otherParty(conversation.role) : status === "notFound" ? es.messaging.conversation.notFound : es.messaging.conversation.title;
+  const title = ready ? (
+    <PartyName role={conversation.role} otherDisplayName={conversation.other_display_name} />
+  ) : status === "notFound" ? (
+    es.messaging.conversation.notFound
+  ) : (
+    es.messaging.conversation.title
+  );
   const strip = ready ? stripText(conversation.asset.availability) : null;
   return (
     <section aria-labelledby={TITLE_ID} className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">

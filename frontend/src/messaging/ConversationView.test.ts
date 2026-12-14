@@ -62,6 +62,15 @@ describe("ConversationView: la zona anunciada", () => {
     expect(tagOf(html, "h2")).toContain('id="conversation-title"');
   });
 
+  it("con alias, el h2 lo nombra como texto antes del papel", () => {
+    const html = render(ready({}, conversation({ other_display_name: "Marta <i>Núñez</i>" })));
+    const heading = html.slice(html.indexOf("<h2"), html.indexOf("</h2>"));
+
+    expect(heading).toContain("Marta &lt;i&gt;Núñez&lt;/i&gt;</bdi>");
+    expect(heading).not.toContain("<i>");
+    expect(heading.indexOf("Marta")).toBeLessThan(heading.indexOf(es.messaging.party.owner));
+  });
+
   it("el h2 nombra a la otra parte por su papel y debajo va el título del bien", () => {
     expect(render(ready())).toContain(`>${es.messaging.party.owner}</h2>`);
     expect(render(ready({}, conversation({ role: "owner" }, "active")))).toContain(`>${es.messaging.party.interested}</h2>`);

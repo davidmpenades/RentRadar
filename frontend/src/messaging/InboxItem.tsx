@@ -5,6 +5,7 @@ import { es } from "../i18n/es";
 import { AssetThumbnail } from "./AssetThumbnail";
 import { assetStatusLabel } from "./conversationState";
 import { previewText, unreadPill } from "./inboxState";
+import { PartyName } from "./PartyName";
 import { formatInboxTime } from "./time";
 
 type InboxItemProps = {
@@ -14,12 +15,10 @@ type InboxItemProps = {
   onNavigate: (path: string) => void;
 };
 
-// La otra parte se nombra solo por su papel: la API no entrega nombres ni correos
 export function InboxItem({ item, now, current, onNavigate }: InboxItemProps) {
   const unread = item.unread_count > 0;
   const pill = unreadPill(item.unread_count);
   const statusLabel = assetStatusLabel(item.asset.availability);
-  const otherParty = item.role === "owner" ? es.messaging.party.interested : es.messaging.party.owner;
   return (
     <li className="border-b border-ink/10">
       {/* El anillo de foco va hacia dentro (el ! porque la regla global :focus-visible no va en una capa): la lista recorta por los lados */}
@@ -32,7 +31,9 @@ export function InboxItem({ item, now, current, onNavigate }: InboxItemProps) {
         <AssetThumbnail asset={item.asset} />
         <div className="grid min-w-0 flex-1 grid-cols-1 gap-0.5">
           <div className="flex items-baseline justify-between gap-2">
-            <span className={`truncate ${unread ? "font-bold" : "font-medium"}`}>{otherParty}</span>
+            <span className={`min-w-0 truncate ${unread ? "font-bold" : "font-medium"}`}>
+              <PartyName role={item.role} otherDisplayName={item.other_display_name} />
+            </span>
             <time dateTime={item.activity_at} className="shrink-0 text-xs text-muted tabular-nums">
               {formatInboxTime(item.activity_at, now)}
             </time>

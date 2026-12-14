@@ -120,7 +120,7 @@ Reglas para todas las tareas:
       - el foco se queda en «Guardar» al decidir;
       - consola sin errores.
 
-- [ ] **T8. «Alias · Papel» en la bandeja y en la cabecera.** RF-5
+- [x] **T8. «Alias · Papel» en la bandeja y en la cabecera.** RF-5
   - Commit: `feat(messaging): present the other party by display name and role`
   - Hecho cuando:
     - `otherPartyPresentation` y su test existen;

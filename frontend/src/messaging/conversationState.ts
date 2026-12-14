@@ -1,5 +1,6 @@
 import type { Conversation, GetConversationOutcome, ListMessagesOutcome, Message, MessagePage } from "../api/messaging";
 import { es } from "../i18n/es";
+import { otherPartyRole } from "./party";
 import { dayKey, formatDayLabel } from "./time";
 
 export const MESSAGE_PAGE_SIZE = 30;
@@ -120,9 +121,8 @@ function oneLine(text: string): string {
 
 // El mensaje que se anuncia lo escribe la otra parte: su papel es el contrario al propio
 export function incomingAnnouncement(message: Message, role: Conversation["role"]): string {
-  const party = role === "interested" ? es.messaging.party.owner : es.messaging.party.interested;
   return es.messaging.conversation.newMessage
-    .replace("{party}", party.toLocaleLowerCase("es"))
+    .replace("{party}", otherPartyRole(role).toLocaleLowerCase("es"))
     .replace("{text}", oneLine(message.text));
 }
 
