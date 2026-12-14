@@ -164,7 +164,7 @@ def test_removing_the_alias_gives_null_and_never_an_empty_text(
 def test_a_hidden_alias_and_no_alias_look_the_same(
     conversation, owner, interested, make_message
 ):
-    # Sin alias y alias oculto por RF-6 dan la misma respuesta completa
+    # Sin alias y alias aún oculto dan la misma respuesta completa
     make_message(sender=interested)
     hidden_set = logged_in(interested).get(conversation_url(conversation.public_id))
     set_alias(owner, OWNER_ALIAS)

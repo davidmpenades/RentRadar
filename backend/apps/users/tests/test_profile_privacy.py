@@ -11,7 +11,7 @@ from django.views.debug import SafeExceptionReporterFilter
 from apps.assets.services import create_asset, update_asset
 from apps.categories.models import Category
 from apps.photos.models import Photo
-from apps.users import services, views
+from apps.users import views
 from apps.users.models import User
 from apps.users.tests.test_profile_api import (
     JSON,
@@ -56,11 +56,15 @@ def everything_in(response):
     return response.content.decode(errors="replace") + str(dict(response.headers))
 
 
-def test_the_alias_is_in_no_public_answer(asset):
+def test_the_alias_is_in_no_public_answer(asset, tmp_path, settings):
     anonymous = Client()
+    # Un fichero real: sin él la foto daría 404 y la prueba no miraría nada
+    settings.PHOTO_STORAGE_ROOT = tmp_path
+    storage_key = secrets.token_hex(16)
+    (tmp_path / f"{storage_key}-large.webp").write_bytes(b"RIFF0000WEBP")
     Photo.objects.create(
         asset_id=asset.pk,
-        storage_key=secrets.token_hex(16),
+        storage_key=storage_key,
         width=1600,
         height=1200,
         created_at=NOW,
@@ -78,6 +82,8 @@ def test_the_alias_is_in_no_public_answer(asset):
     for response in answers:
         assert SENTINEL not in everything_in(response)
     assert answers[0].status_code == 200 and "Taladro" in answers[0].content.decode()
+    assert answers[1].status_code == 200
+    assert answers[2].status_code == 200
 
 
 def test_the_alias_is_in_no_answer_about_the_own_assets_or_the_session(owner, asset):
@@ -185,8 +191,3 @@ def test_a_failure_while_saving_leaves_the_alias_out_of_the_error_report(monkeyp
         put_name(client, SENTINEL)
 
     assert SENTINEL not in frame_variables(failed.value)
-
-
-def test_the_view_and_the_service_hide_every_variable_from_the_error_report():
-    assert views.ProfileView.put.sensitive_variables == "__ALL__"
-    assert services.save_display_name.sensitive_variables == "__ALL__"

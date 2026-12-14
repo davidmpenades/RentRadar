@@ -68,5 +68,6 @@ class ProfileUpdateRequestSerializer(serializers.Serializer):
     display_name = serializers.CharField(allow_blank=True)
 
 
+# Solo da nombre propio al componente de error del perfil en el contrato
 class ProfileErrorSerializer(LoginErrorSerializer):
     pass

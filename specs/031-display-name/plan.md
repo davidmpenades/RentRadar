@@ -172,7 +172,7 @@ Formas nuevas en `openapi.json`:
 - `ProfileError`, subclase de `LoginErrorSerializer`: mismas claves y componente propio;
 - `LoginResult`.
 
-PUT y no PATCH: con `COMPONENT_SPLIT_REQUEST`, un PATCH genera un componente `Patched…Request` que hoy no existe en el contrato.
+PUT y no PATCH: un PATCH genera un componente `Patched…Request` (`COMPONENT_SPLIT_PATCH`, activo por defecto) que hoy no existe en el contrato, y el cuerpo exige siempre la clave.
 
 Regeneración, sin tocar la BD de desarrollo:
 ```
@@ -330,6 +330,8 @@ Dónde se usa:
 - Sin colores nuevos, así que no hace falta medir el contraste.
 
 ## Maqueta aprobada
+Cambio frente a la maqueta: el campo lleva `autoComplete="off"` y no un valor de autocompletado, porque Chrome marca `nickname` como no estándar y el alias no debe autorrellenarse. Aprobado por el responsable.
+
 - /profile, sección «Cuenta»: correo de solo lectura; campo «Alias» con etiqueta visible; debajo, el texto de ayuda asociado y el hueco del error; botones «Guardar» (principal) y «Ahora no» (secundario) de 44 px de alto, en una fila que pasa a dos si no caben. El campo ocupa el ancho de la sección, con un máximo de 400 px en pantallas anchas.
 - En la primera entrada, la sección va la primera de la página; «Ahora no» solo aparece ahí. En una visita normal, la sección sigue en su sitio actual y solo hay «Guardar».
 - Al guardar: el valor se queda normalizado en el campo y se anuncia «Alias guardado». Vaciar el campo y guardar quita el alias.

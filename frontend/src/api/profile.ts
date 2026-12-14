@@ -59,7 +59,7 @@ export type SaveDisplayNameOutcome =
   | Failed;
 export type SkipOutcome = { kind: "skipped" } | Expired | Failed;
 
-// Los resultados públicos son subconjuntos de este: el spec decide cuáles pueden darse
+// Los resultados públicos son subconjuntos de este: cada operación solo puede dar algunos
 type Outcome<Ok extends { kind: string }> =
   | Ok
   | Expired
