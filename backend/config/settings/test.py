@@ -28,3 +28,7 @@ DATABASES = build_database(
     port=parse_port("DB_PORT", _env["DB_PORT"]),
 )
 DATABASES["default"]["TEST"] = {"NAME": TEST_DATABASE_NAME}
+
+# Sin Redis en los tests: la capa vive en la memoria del proceso
+CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+REALTIME_ALLOWED_ORIGINS = ("http://testserver",)

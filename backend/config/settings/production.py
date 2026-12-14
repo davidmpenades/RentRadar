@@ -6,7 +6,11 @@ from config.env import (
 )
 from config.log_redaction import build_production_logging
 from config.settings.base import *  # noqa: F403
-from config.settings.base import build_database, smtp_email_settings
+from config.settings.base import (
+    build_database,
+    exact_https_origins,
+    smtp_email_settings,
+)
 
 # Lo lee el comando de demostración; sin este valor se niega a ejecutarse
 ENVIRONMENT = "production"
@@ -23,6 +27,9 @@ CSRF_COOKIE_SECURE = True
 
 SECRET_KEY = _config.secret_key
 ALLOWED_HOSTS = list(_config.allowed_hosts)
+
+# Sin CHANNEL_LAYERS: el canal en tiempo real aún no se despliega en producción
+REALTIME_ALLOWED_ORIGINS = exact_https_origins(ALLOWED_HOSTS)
 
 DATABASES = build_database(
     name=_config.db_name,

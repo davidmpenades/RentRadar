@@ -14,11 +14,18 @@ export type Route =
   | "privacy"
   | "redirectToProfile"
   | "profile"
+  | "redirectToMessages"
+  | "messages"
+  | "redirectToConversation"
+  | "conversation"
   | "notFound";
 
 // Cualquier segmento no vacío llega a la ficha, que dice «no disponible» si no es un id
 const ASSET_PATH = /^\/map\/assets\/([^/]+)(\/?)$/;
 const ASSET_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+// Igual que la ficha: cualquier segmento no vacío llega a la página, que dice «no encontrada» si no es un id
+const CONVERSATION_PATH = /^\/messages\/([^/]+)(\/?)$/;
 
 const REDIRECTS: Partial<Record<Route, string>> = {
   redirectToMap: "/map",
@@ -27,11 +34,14 @@ const REDIRECTS: Partial<Record<Route, string>> = {
   redirectToLegal: "/legal",
   redirectToPrivacy: "/privacy",
   redirectToProfile: "/profile",
+  redirectToMessages: "/messages",
 };
 
 export function resolveRoute(pathname: string): Route {
   const asset = ASSET_PATH.exec(pathname);
   if (asset) return asset[2] === "/" ? "redirectToAssetDetail" : "assetDetail";
+  const conversation = CONVERSATION_PATH.exec(pathname);
+  if (conversation) return conversation[2] === "/" ? "redirectToConversation" : "conversation";
   if (pathname === "/") return "home";
   if (pathname === "/map/") return "redirectToMap";
   if (pathname === "/map") return "map";
@@ -45,6 +55,8 @@ export function resolveRoute(pathname: string): Route {
   if (pathname === "/privacy") return "privacy";
   if (pathname === "/profile/") return "redirectToProfile";
   if (pathname === "/profile") return "profile";
+  if (pathname === "/messages/") return "redirectToMessages";
+  if (pathname === "/messages") return "messages";
   return "notFound";
 }
 
@@ -61,10 +73,23 @@ export function isAssetId(id: string): boolean {
   return ASSET_ID.test(id);
 }
 
+export function conversationIdOf(pathname: string): string | null {
+  return CONVERSATION_PATH.exec(pathname)?.[1] ?? null;
+}
+
+export function conversationPath(id: string): string {
+  return `/messages/${id}`;
+}
+
+// Los identificadores públicos de las conversaciones son UUID v4 canónicos, como los de los bienes
+export function isConversationId(id: string): boolean {
+  return ASSET_ID.test(id);
+}
+
 // replaceState y no pushState al normalizar: Atrás no debe devolver a la dirección sin normalizar
 export function redirectTarget(pathname: string): string | null {
   const route = resolveRoute(pathname);
-  if (route === "redirectToAssetDetail") return pathname.slice(0, -1);
+  if (route === "redirectToAssetDetail" || route === "redirectToConversation") return pathname.slice(0, -1);
   return REDIRECTS[route] ?? null;
 }
 
@@ -73,7 +98,13 @@ function isMapArea(pathname: string): boolean {
   return route === "map" || route === "assetDetail";
 }
 
-// El mapa y su ficha son la misma pantalla: abrir o cerrar la ficha no mueve el foco
+function isMessagingArea(pathname: string): boolean {
+  const route = resolveRoute(pathname);
+  return route === "messages" || route === "conversation";
+}
+
+// El mapa y su ficha son la misma pantalla, y la bandeja y sus conversaciones también: ahí no se mueve el foco
 export function movesFocusToZone(previous: string, next: string): boolean {
-  return previous !== next && !(isMapArea(previous) && isMapArea(next));
+  if (previous === next) return false;
+  return !(isMapArea(previous) && isMapArea(next)) && !(isMessagingArea(previous) && isMessagingArea(next));
 }

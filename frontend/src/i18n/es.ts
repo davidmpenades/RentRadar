@@ -9,7 +9,7 @@ export const es = {
     demo: {
       title: "Esto es una demostración",
       intro:
-        "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes son de ejemplo: aquí no se alquila, no se paga ni se contacta con nadie.",
+        "RentRadar es una demostración de una plataforma de alquiler de bienes entre particulares y profesionales. Los bienes son de ejemplo: aquí no se alquila ni se paga, y los mensajes a los bienes de ejemplo no llegan a ningún propietario real.",
       browse:
         "Sin iniciar sesión puedes ver el mapa y los bienes de ejemplo: busca un municipio y mira los de esa zona. Cada bien aparece en una zona aproximada, no en su dirección exacta.",
       question: "¿Quieres entrar con una cuenta? Crea la tuya: podrás entrar cuando se apruebe.",
@@ -41,6 +41,16 @@ export const es = {
     controller: "Quién trata tus datos",
     data: "Qué datos tratamos y para qué",
     rights: "Cómo ejercer tus derechos",
+    messages: {
+      title: "Mensajes entre usuarios",
+      stored:
+        "De cada mensaje se guarda el texto, quién lo envía, a qué conversación pertenece, cuándo se envió y cuándo lo ha leído la otra persona. De la conversación se guarda el bien por el que se abrió y quiénes son sus dos participantes.",
+      seen:
+        "Solo lo ven las dos personas de la conversación, y cada una ve a la otra por su papel («Propietario» o «Interesado»), sin correo ni otros datos. El personal técnico con acceso a la base de datos podría verlos para mantenerla, aunque la aplicación no tiene ninguna herramienta para leer conversaciones. No se envían por correo ni a terceros, y el aviso de un mensaje nuevo no lleva su texto.",
+      kept:
+        "Se conservan sin límite de tiempo: no hay borrado automático y, en esta versión, nadie puede editar ni borrar un mensaje. El borrado de la cuenta aún no existe y sus reglas, que dirán qué pasa con los mensajes, aún no están definidas.",
+      purpose: "Los mensajes no se usan para nada más: ni para publicidad, ni para estadísticas, ni se ceden a terceros.",
+    },
     thirdParties: {
       title: "Terceros que reciben datos",
       intro: "Estos servicios reciben algún dato tuyo, cada uno en su momento:",
@@ -80,6 +90,92 @@ export const es = {
     logout: "Salir",
     accountMenu: "Menú de la cuenta",
     profile: "Mi perfil",
+    messages: "Mensajes",
+    messagesUnreadOne: "Mensajes: 1 conversación con mensajes sin leer",
+    messagesUnreadMany: "Mensajes: {count} conversaciones con mensajes sin leer",
+    messagesAnnounceNone: "No tienes conversaciones con mensajes sin leer.",
+    messagesAnnounceOne: "Tienes mensajes sin leer en 1 conversación.",
+    messagesAnnounceMany: "Tienes mensajes sin leer en {count} conversaciones.",
+  },
+  messaging: {
+    reconnecting: "Reconectando… los mensajes nuevos pueden tardar",
+    title: "Mensajes",
+    party: {
+      owner: "Propietario",
+      interested: "Interesado",
+    },
+    assetStatus: {
+      paused: "Pausado",
+      unavailable: "No disponible",
+    },
+    day: {
+      today: "Hoy",
+      yesterday: "Ayer",
+    },
+    inbox: {
+      loading: "Cargando las conversaciones…",
+      loadingMore: "Cargando más conversaciones…",
+      empty: "Aún no tienes conversaciones.",
+      countOne: "1 conversación",
+      countMany: "{count} conversaciones",
+      countMore: "{count} conversaciones cargadas. Hay más.",
+      youPrefix: "Tú: ",
+      unread: "{count} sin leer",
+      loadMore: "Cargar más",
+      retry: "Reintentar",
+      pick: "Elige una conversación",
+      errors: {
+        network: "No hay conexión. Comprueba tu red y vuelve a intentarlo.",
+        timeout: "El servidor tarda demasiado en responder.",
+        server: "Ha habido un problema en el servidor.",
+        throttled: "Demasiadas peticiones seguidas. Espera un momento y vuelve a intentarlo.",
+        invalid: "No se han podido leer las conversaciones.",
+        unexpected: "Ha ocurrido un error inesperado. Vuelve a intentarlo.",
+      },
+    },
+    conversation: {
+      title: "Conversación",
+      notFound: "Conversación no encontrada",
+      empty: "Aún no hay mensajes. Escribe el primero.",
+      loading: "Cargando la conversación…",
+      retry: "Reintentar",
+      back: "Volver a los mensajes",
+      history: "Historial de mensajes",
+      messages: "Mensajes",
+      loadOlder: "Cargar anteriores",
+      loadingOlder: "Cargando mensajes anteriores…",
+      jumpToEnd: "Ir al último mensaje",
+      you: "Tú",
+      // {party} va en minúscula y {text} recortado a una línea
+      newMessage: "Nuevo mensaje del {party}: {text}",
+      pausedStrip: "Este bien está en pausa. Podéis seguir escribiéndoos.",
+      unavailableStrip: "Este bien no está disponible. Podéis seguir escribiéndoos.",
+      errors: {
+        network: "No hay conexión. Comprueba tu red y vuelve a intentarlo.",
+        timeout: "El servidor tarda demasiado en responder.",
+        server: "Ha habido un problema en el servidor.",
+        throttled: "Demasiadas peticiones seguidas. Espera un momento y vuelve a intentarlo.",
+        invalid: "No se ha podido leer la conversación.",
+        unexpected: "Ha ocurrido un error inesperado. Vuelve a intentarlo.",
+      },
+    },
+    composer: {
+      label: "Escribe un mensaje",
+      send: "Enviar",
+      errors: {
+        empty: "Escribe algo antes de enviar.",
+        throttled: "Has enviado muchos mensajes seguidos. Espera un minuto.",
+        text_invisible: "El mensaje no tiene ningún carácter visible.",
+        text_too_long: "El mensaje no puede tener más de 2000 caracteres.",
+        text_forbidden_character: "El mensaje tiene caracteres no permitidos.",
+        network: "No hay conexión. Comprueba tu red y vuelve a enviarlo.",
+        timeout: "El servidor tarda demasiado en responder. Vuelve a enviarlo.",
+        server: "Ha habido un problema en el servidor. Vuelve a enviarlo.",
+        expired: "La sesión ha caducado. Vuelve a entrar.",
+        notFound: "Esta conversación ya no está disponible.",
+        other: "No se ha podido enviar el mensaje. Inténtalo de nuevo.",
+      },
+    },
   },
   session: {
     loggedOut: "Has salido",
@@ -215,6 +311,21 @@ export const es = {
     backToMap: "Volver al mapa",
     retry: "Reintentar",
     approximate: "Zona aproximada de unos {radius}. La ubicación exacta no se publica.",
+    contact: {
+      label: "Contactar",
+      retry: "Reintentar",
+      errors: {
+        own: "Este bien es tuyo: no puedes escribirte a ti mismo.",
+        unavailable: "Este bien no está disponible.",
+        throttled: "Has abierto muchas conversaciones hoy. Inténtalo dentro de {wait}.",
+      },
+      wait: {
+        minute: "1 minuto",
+        minutes: "{count} minutos",
+        hour: "1 hora",
+        hours: "{count} horas",
+      },
+    },
     carousel: {
       label: "Fotos del bien",
       roleDescription: "carrusel",

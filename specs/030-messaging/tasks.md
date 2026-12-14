@@ -1,0 +1,153 @@
+# Tareas 030 — Mensajería entre interesado y propietario
+Plan: specs/030-messaging/plan.md · Spec: specs/030-messaging/spec.md (aprobada)
+
+Reglas para todas las tareas:
+- Cada tarea termina con los tests de su capa en verde, un commit y `git log --oneline -3`. En el backend, `pytest` y `ruff`; en el frontend, `npx vitest run`, `npm run build` y `npx eslint` de los ficheros tocados.
+- La casilla se marca en el commit de su tarea.
+- Las mutaciones se hacen con el procedimiento de D-I del plan, en una carpeta fuera del repositorio.
+- El stack solo lo construye o levanta la sesión principal, y solo con `docker compose build backend` y `docker compose up -d --no-deps redis backend`. Nunca `migrate` sobre la BD de desarrollo sin el OK expreso del responsable en ese momento.
+- Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
+
+- [x] **T1. Redis, dependencias del canal y ajustes por entorno.** RF-8, RF-12
+  - Commit: `build(backend): add redis and the channels dependencies`
+  - Requiere: antes, el responsable añade `REDIS_HOST` y `REDIS_PORT` a su `.env`. Después, la sesión principal ejecuta `docker compose build backend` y `docker compose up -d --no-deps redis backend`.
+  - Toca seguridad: dependencias nuevas, servicio nuevo y orígenes permitidos.
+  - Hecho cuando:
+    - `requirements.in` lleva `channels`, `channels-redis`, `uvicorn` y `websockets`;
+    - los locks llevan hashes, la línea 1 de los `.in` no cambia y el diff del lock está revisado;
+    - Compose tiene el servicio `redis` por digest, sin puertos ni volumen, sin persistencia, con `user`, `cap_drop: ALL`, `no-new-privileges` y healthcheck, y `backend` depende de él;
+    - `.env.example` y `KNOWN_VARIABLES` incluyen `REDIS_HOST` y `REDIS_PORT`, y `DEVELOPMENT_ENVIRON` también;
+    - `CHANNEL_LAYERS` es Redis en desarrollo, en memoria en test y no existe en producción;
+    - `REALTIME_ALLOWED_ORIGINS` es exacto en cada entorno y un `.dominio` nunca entra; lo prueban los tests nuevos de `test_settings.py`;
+    - `build` y `up` correctos, Redis `healthy` y el backend responde en 8000 como antes;
+    - pytest, ruff, `check-pins.sh` y `pip-audit` en verde.
+
+- [x] **T2. Modelo, migración, reglas del texto y servicios.** RF-1, RF-2, RF-3, RF-6, RF-10, RF-11
+  - Commit: `feat(messaging): add conversations, messages and their services`
+  - Requiere: `makemigrations` con `DB_HOST=db-inexistente.invalid` (sin `migrate`). `runserver` recarga al cambiar `base.py`.
+  - Toca migraciones, privacidad y seguridad.
+  - Hecho cuando:
+    - la app `messaging` tiene `Conversation` y `Message` con las restricciones e índices del plan, y la `0001` está revisada con `sqlmigrate` sobre la BD de test;
+    - `test_migrations.py` no tiene cambios pendientes;
+    - las reglas del texto aceptan y rechazan cada caso de RF-2 (2000 y 2001, U+200D, selectores de variante, U+200B, U+3164, U+2800, U+202E, tabulador, NUL y sustituto suelto);
+    - abrir crea o reabre una sola conversación por pareja, rechaza el bien propio y trata igual inexistente, pausado y de propietario inactivo;
+    - enviar guarda una sola vez por `client_id` y rechaza otro texto con el mismo id;
+    - marcar como leído solo cambia lo recibido hasta X;
+    - los límites de 20 por minuto y 10 por día se cuentan bajo el bloqueo por cuenta, con el reloj leído dentro, y no los gastan ni la reapertura, ni el reintento, ni el rechazo;
+    - ningún modelo está en el panel y las claves protegen del borrado;
+    - pytest y ruff en verde;
+    - mutaciones M3 y M4 hechas.
+
+- [x] **T3. API REST de la mensajería y contrato publicado.** RF-1, RF-2, RF-3, RF-4, RF-5, RF-6, RF-7, RF-10, RF-11, RF-12
+  - Commit: `feat(messaging): expose the messaging api`
+  - Requiere: antes de la petición de punta a punta, `migrate` sobre la BD de desarrollo con el OK expreso del responsable en ese momento.
+  - Toca seguridad, privacidad y contrato de la API.
+  - Hecho cuando:
+    - las siete operaciones responden según el contrato, con `no-store` y `Vary: Cookie`;
+    - un tercero recibe en conversación, mensajes, envío y leído el mismo estado, cuerpo y cabeceras que un id inexistente o mal formado, y antes que cualquier 429;
+    - el visitante y la cuenta desactivada reciben 401 sin consultar la mensajería;
+    - la bandeja pagina de 30 en 30 y los mensajes de 30 (50 como máximo) sin repetir ni saltar, con cursores rechazados si son ajenos, están mal formados o son largos;
+    - el número de consultas es constante;
+    - ninguna respuesta lleva correo ni ids internos;
+    - las guardas CSRF del URLconf siguen verdes;
+    - `openapi.json` y `schema.gen.ts` están regenerados en este commit, su diff solo añade, y el desfase y `npm run api:check` dan 0;
+    - pytest, ruff, vitest, build y eslint en verde;
+    - mutación (a) hecha;
+    - petición real de punta a punta: el visitante recibe 401 y una cuenta aprobada, su bandeja vacía.
+
+- [x] **T4. Canal en tiempo real y publicación de avisos.** RF-8, RF-12
+  - Commit: `feat(messaging): push change notices over a websocket channel`
+  - Requiere: la sesión principal ejecuta `docker compose up -d --no-deps redis backend` (nuevo `command` y puerto 8001); en el host, reiniciar `npm run dev` tras cambiar `vite.config.ts`.
+  - Toca seguridad y privacidad.
+  - Hecho cuando:
+    - `config/realtime_asgi.py` atiende solo `websocket` y responde 404 a HTTP;
+    - `test_entrypoints.py` lo cubre;
+    - `dev-start.sh` arranca los dos procesos y el contenedor muere si cae uno;
+    - el origen ausente, nulo o ajeno cierra con 4403, sin sesión o con la sesión terminada con 4401, una trama del cliente con 4400 y el exceso de conexiones con 4429, siempre tras aceptar y sin enviar nada más;
+    - la revalidación cierra en el siguiente ciclo;
+    - el resolutor no escribe;
+    - los avisos salen solo tras confirmar, con tres claves y sin texto, al destinatario y al remitente con su contador;
+    - si Redis falla o tarda, el mensaje se guarda igual, con un registro sin texto;
+    - el ensayo de 1000 publicaciones mantiene estable el número de clientes de Redis;
+    - pytest, ruff, vitest, build y eslint en verde;
+    - mutaciones (b) y M5 hechas;
+    - navegador: la conexión por `/ws/messaging/` desde `localhost:5173` se abre con una sesión y se cierra con 4401 sin ella.
+
+- [x] **T5. Cliente de la API, cliente del canal, rutas y vuelta tras entrar.** RF-1, RF-3, RF-8, RF-9, RF-12
+  - Commit: `feat(messaging): add the messaging and realtime clients`
+  - Toca seguridad (validación de respuestas y destino de vuelta).
+  - Hecho cuando:
+    - el cliente REST valida cada respuesta con esquemas estrictos comprobados contra el tipo generado y las claves de `openapi.json`;
+    - clasifica 201, 200, 400 por motivo, 401, 404, 413, 429, red y plazo, y reintenta una vez ante `csrf_failed`;
+    - la reconexión es creciente, acotada y aleatoria, no reintenta con la pestaña oculta ni con un 44xx, y avisa al reconectar;
+    - los avisos inválidos se ignoran;
+    - `/messages` y `/messages/<id>` resuelven y su barra final se normaliza;
+    - `validReturnPath` y `loginPathFor` aceptan una ruta relativa de una sola barra y rechazan `//evil.example`, `https://evil.example`, `/\evil.example`, `javascript:alert(1)` y caracteres de control, con test de rechazo;
+    - mutación: quitar la validación del destino hace caer el test;
+    - vitest, build y eslint en verde;
+    - mutaciones M6 y M7 hechas.
+
+- [x] **T6. Campana, ciclo de vida del canal y aviso de conexión.** RF-7, RF-8, RF-9, RF-12
+  - Commit: `feat(app): add the unread bell and the realtime connection`
+  - Hecho cuando:
+    - con sesión hay un solo socket por pestaña, que se cierra al salir, al caducar y con la sesión por comprobar;
+    - la campana muestra el número de conversaciones sin leer, «9+» desde 10 y nada si es 0 o falla, y lo actualiza por aviso con una recarga agrupada;
+    - un cambio se anuncia de forma educada;
+    - el aviso discreto aparece con el canal caído y se retira al reconectar, y un 4401 lleva a la sesión caducada;
+    - vitest, build y eslint en verde;
+    - navegador a 375 × 667, 667 × 375 y 1280 × 800: la campana de 44 × 44 no tapa el logo ni el avatar; teclado; dos pestañas actualizan la campana; consola sin errores.
+
+- [x] **T7. Bandeja de entrada y disposición de la mensajería.** RF-3, RF-4, RF-13
+  - Commit: `feat(messaging): add the inbox page`
+  - Hecho cuando:
+    - `/messages` espera con la sesión por comprobar y sin sesión lleva a entrar y vuelve;
+    - lista las conversaciones con miniatura, título, papel, vista previa, hora de Madrid y no leídos, con cargando, vacía y error con «Reintentar» anunciados;
+    - «Cargar más» pagina sin repetir;
+    - un aviso refresca la primera página;
+    - una columna por debajo de 900 px y dos columnas (340 px) desde 900;
+    - vitest, build y eslint en verde;
+    - navegador a tres anchos sin desplazamiento horizontal, con teclado y foco en la zona anunciada.
+
+- [x] **T8. Conversación: historial, redactor y leído.** RF-2, RF-5, RF-6, RF-10, RF-11, RF-13
+  - Commit: `feat(messaging): add the conversation view`
+  - Hecho cuando:
+    - el historial abre en el último mensaje, carga los anteriores a petición, tiene separadores por día y horas de Madrid, y ofrece volver al final sin tirar de la vista;
+    - el estado del bien se dice en texto según el papel;
+    - Intro envía y Mayús+Intro salta de línea;
+    - Enviar está desactivado sin texto válido o mientras envía, sin perder el foco;
+    - un fallo o un 429 conservan el texto y reintentan con el mismo id;
+    - se marca como leído solo con la pestaña visible y el final a la vista, y un fallo no se ve;
+    - un id ajeno o mal formado dice «no encontrada»;
+    - «Volver» y Atrás recuperan la bandeja;
+    - vitest, build y eslint en verde;
+    - navegador a tres anchos con dos cuentas: tiempo real, 2000 caracteres sin espacios, etiquetas como texto, ráfaga de 21 y teclado completo.
+
+- [x] **T9. «Contactar» en la ficha y vuelta tras entrar.** RF-1, RF-3, RF-10, RF-11
+  - Commit: `feat(detail): contact the owner from the asset detail`
+  - Requiere: D-L resuelta por el responsable: si «ni se contacta con nadie» habla de usuarios que se escriben, se corrige en este commit y se anota como desviación; si habla de servidores de terceros, no se toca.
+  - Toca seguridad (destino de vuelta).
+  - Hecho cuando:
+    - «Contactar» abre o reabre y lleva a la conversación;
+    - sin sesión lleva a entrar y, tras entrar, vuelve a la ficha sin abrir nada;
+    - con la sesión por comprobar espera;
+    - el bien propio, el no disponible, el límite y los fallos se dicen en castellano, anunciados y con reintento;
+    - sin `next` o con uno no válido, entrar sigue llevando a `/map`; con uno válido, vuelve a la ficha;
+    - vitest, build y eslint en verde;
+    - navegador a tres anchos: Contactar sin sesión y con sesión, reapertura, dos pestañas a la vez, bien propio y consola sin errores.
+
+- [x] **T10. `/privacy`, documentación y validación.** RF-1 a RF-14
+  - Commit: `docs(messaging): document messaging privacy and the realtime channel`
+  - Toca privacidad.
+  - Hecho cuando:
+    - `/privacy` tiene la sección «Mensajes entre usuarios» con lo que se guarda, quién lo ve, cuánto tiempo y que no se usan para nada más, con el marcador de pendiente;
+    - `docs/security.md` recoge:
+      - ASGI solo para el canal (la nota «borrar `config/asgi.py`» se matiza);
+      - Redis sin contraseña solo en desarrollo, y su licencia;
+      - orígenes en producción;
+      - registro y límite de lecturas por proceso;
+      - el cierre inmediato al salir como mejora;
+      - Sentry sin variables locales;
+    - `docs/architecture.md` recoge la app `messaging`, el canal y el cliente;
+    - `AGENTS.md` nombra Redis y el canal en la línea de Stack, con un cambio mínimo;
+    - vitest, build, eslint, pytest y ruff en verde;
+    - `specs/030-messaging/validation.md` está preparado con el recorrido de la spec: dos cuentas aisladas, 375 × 667, 1280 × 800 y 667 × 375, capturas, teclado, consola, caída simulada, salida con el canal abierto en 60 s como mucho, tercero con 404, «9+» y bien pausado simulados y anotados.

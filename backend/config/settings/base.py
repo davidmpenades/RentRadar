@@ -1,5 +1,6 @@
 """Settings comunes a todos los entornos. No lee el entorno: eso es cosa de env.py."""
 
+from collections.abc import Iterable
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -22,6 +23,7 @@ INSTALLED_APPS = [
     "apps.assets",
     "apps.photos",
     "apps.places",
+    "apps.messaging",
 ]
 
 AUTH_USER_MODEL = "users.User"
@@ -182,3 +184,21 @@ def build_database(name: str, user: str, password: str, host: str, port: int) ->
             "OPTIONS": {"connect_timeout": 5},
         }
     }
+
+
+def build_channel_layers(host: str, port: int) -> dict:
+    return {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {"hosts": [(host, port)]},
+        }
+    }
+
+
+def exact_https_origins(hosts: Iterable[str]) -> tuple[str, ...]:
+    # Un host con punto inicial o comodín es un patrón: nunca se convierte en origen
+    return tuple(
+        f"https://{host}"
+        for host in hosts
+        if not host.startswith(".") and "*" not in host
+    )

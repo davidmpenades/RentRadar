@@ -8,6 +8,7 @@ type HistoryLike = {
 type NavigatorOptions = {
   history: HistoryLike;
   getPathname: () => string;
+  getSearch: () => string;
   addPopStateListener: (listener: () => void) => void;
 };
 
@@ -19,8 +20,17 @@ export function closeDetailAction(state: unknown): "back" | "toMap" {
   return fromMap ? "back" : "toMap";
 }
 
+// Estado de la conversación abierta desde la bandeja: volver puede ir atrás sin añadir entradas
+export const FROM_INBOX_STATE = { fromInbox: true } as const;
+
+export function closeConversationAction(state: unknown): "back" | "toInbox" {
+  const fromInbox = typeof state === "object" && state !== null && "fromInbox" in state && state.fromInbox === true;
+  return fromInbox ? "back" : "toInbox";
+}
+
 export type AppNavigator = {
   getPath(): string;
+  getSearch(): string;
   navigate(path: string, state?: unknown): void;
   replace(path: string): void;
   back(): void;
@@ -37,7 +47,7 @@ type ClickLike = {
   defaultPrevented: boolean;
 };
 
-export function createNavigator({ history, getPathname, addPopStateListener }: NavigatorOptions): AppNavigator {
+export function createNavigator({ history, getPathname, getSearch, addPopStateListener }: NavigatorOptions): AppNavigator {
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of listeners) listener();
@@ -47,6 +57,7 @@ export function createNavigator({ history, getPathname, addPopStateListener }: N
 
   return {
     getPath: getPathname,
+    getSearch,
     navigate(path, state = null) {
       if (path === getPathname()) return;
       history.pushState(state, "", path);

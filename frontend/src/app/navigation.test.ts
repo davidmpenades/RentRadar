@@ -1,11 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { closeDetailAction, createNavigator, FROM_MAP_STATE, isPlainLeftClick } from "./navigation";
+import {
+  closeConversationAction,
+  closeDetailAction,
+  createNavigator,
+  FROM_INBOX_STATE,
+  FROM_MAP_STATE,
+  isPlainLeftClick,
+} from "./navigation";
 
 function fakeBrowser(initialPath: string, initialState: unknown = null) {
   let path = initialPath;
   let state = initialState;
   let popStateListener: (() => void) | null = null;
+  const search = "?next=%2Fmessages";
   const history = {
     get state() {
       return state;
@@ -28,6 +36,7 @@ function fakeBrowser(initialPath: string, initialState: unknown = null) {
   const navigator = createNavigator({
     history,
     getPathname: () => path,
+    getSearch: () => search,
     addPopStateListener: (listener) => {
       popStateListener = listener;
     },
@@ -44,6 +53,11 @@ describe("createNavigator", () => {
   it("getPath devuelve la dirección actual del navegador", () => {
     const { navigator } = fakeBrowser("/map");
     expect(navigator.getPath()).toBe("/map");
+  });
+
+  it("getSearch devuelve la consulta actual del navegador", () => {
+    const { navigator } = fakeBrowser("/login");
+    expect(navigator.getSearch()).toBe("?next=%2Fmessages");
   });
 
   it("navigate añade una entrada al historial y avisa a quien escucha", () => {
@@ -224,4 +238,18 @@ describe("closeDetailAction", () => {
   ])("va al mapa con el estado %j", (state) => {
     expect(closeDetailAction(state)).toBe("toMap");
   });
+});
+
+describe("closeConversationAction", () => {
+  it("vuelve atrás solo con el estado de haber llegado desde la bandeja", () => {
+    expect(closeConversationAction({ fromInbox: true })).toBe("back");
+    expect(closeConversationAction(FROM_INBOX_STATE)).toBe("back");
+  });
+
+  it.each([null, undefined, {}, { fromInbox: false }, { fromInbox: "true" }, { fromInbox: 1 }, { fromMap: true }, true, "fromInbox", 0])(
+    "va a la bandeja con el estado %j",
+    (state) => {
+      expect(closeConversationAction(state)).toBe("toInbox");
+    },
+  );
 });

@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   assetIdOf,
   assetPath,
+  conversationIdOf,
+  conversationPath,
   isAssetId,
+  isConversationId,
   movesFocusToZone,
   redirectTarget,
   resolveRoute,
@@ -135,6 +138,79 @@ describe("la ficha de un bien", () => {
   });
 });
 
+describe("la mensajería", () => {
+  it("muestra la bandeja en /messages y normaliza la barra final", () => {
+    expect(resolveRoute("/messages")).toBe("messages");
+    expect(resolveRoute("/messages/")).toBe("redirectToMessages");
+  });
+
+  it("muestra la conversación en /messages/<id> y normaliza la barra final", () => {
+    expect(resolveRoute(`/messages/${ID}`)).toBe("conversation");
+    expect(resolveRoute(`/messages/${ID}/`)).toBe("redirectToConversation");
+  });
+
+  it.each(["no-es-un-uuid", ID.toUpperCase(), "123", "%E0%A4%A", "a".repeat(500)])(
+    "cualquier segmento no vacío (%j) resuelve a la conversación, que dirá «no encontrada» sin pedir nada",
+    (segment) => {
+      expect(resolveRoute(`/messages/${segment}`)).toBe("conversation");
+      expect(resolveRoute(`/messages/${segment}/`)).toBe("redirectToConversation");
+    },
+  );
+
+  it.each([
+    "/MESSAGES",
+    "/messages//",
+    "//messages",
+    "/message",
+    "/messagess",
+    "/messages.html",
+    `/messages/${ID}//`,
+    `/messages/${ID}/x`,
+    "/messages/a/b",
+    `/Messages/${ID}`,
+    `/message/${ID}`,
+    `/map/messages/${ID}`,
+  ])("muestra la página no encontrada en %j", (pathname) => {
+    expect(resolveRoute(pathname)).toBe("notFound");
+  });
+});
+
+describe("conversationIdOf", () => {
+  it("devuelve el segmento de la conversación, con o sin barra final", () => {
+    expect(conversationIdOf(`/messages/${ID}`)).toBe(ID);
+    expect(conversationIdOf(`/messages/${ID}/`)).toBe(ID);
+    expect(conversationIdOf("/messages/no-es-un-uuid")).toBe("no-es-un-uuid");
+  });
+
+  it.each(["/messages", "/messages/", "/", `/map/assets/${ID}`, `/messages/${ID}/x`, ""])(
+    "devuelve null en %j",
+    (pathname) => {
+      expect(conversationIdOf(pathname)).toBeNull();
+    },
+  );
+});
+
+describe("conversationPath", () => {
+  it("construye la dirección de la conversación y resuelve de vuelta al mismo id", () => {
+    expect(conversationPath(ID)).toBe(`/messages/${ID}`);
+    expect(resolveRoute(conversationPath(ID))).toBe("conversation");
+    expect(conversationIdOf(conversationPath(ID))).toBe(ID);
+  });
+});
+
+describe("isConversationId", () => {
+  it("admite solo el UUID v4 en minúsculas con guiones", () => {
+    expect(isConversationId(ID)).toBe(true);
+  });
+
+  it.each(["", "no-es-un-uuid", ID.toUpperCase(), ID.replaceAll("-", ""), ` ${ID}`, `${ID}\n`, "../messages"])(
+    "rechaza %j",
+    (id) => {
+      expect(isConversationId(id)).toBe(false);
+    },
+  );
+});
+
 describe("assetIdOf", () => {
   it("devuelve el segmento de la ficha, con o sin barra final", () => {
     expect(assetIdOf(`/map/assets/${ID}`)).toBe(ID);
@@ -191,13 +267,15 @@ describe("redirectTarget", () => {
     ["/legal/", "/legal"],
     ["/privacy/", "/privacy"],
     ["/profile/", "/profile"],
+    ["/messages/", "/messages"],
+    [`/messages/${ID}/`, `/messages/${ID}`],
     [`/map/assets/${ID}/`, `/map/assets/${ID}`],
     ["/map/assets/no-es-un-uuid/", "/map/assets/no-es-un-uuid"],
   ])("normaliza %j a %j", (pathname, target) => {
     expect(redirectTarget(pathname)).toBe(target);
   });
 
-  it.each(["/", "/map", "/register", "/profile", `/map/assets/${ID}`, "/otra", "/map/assets/"])(
+  it.each(["/", "/map", "/register", "/profile", "/messages", `/messages/${ID}`, `/map/assets/${ID}`, "/otra", "/map/assets/"])(
     "no redirige %j",
     (pathname) => {
       expect(redirectTarget(pathname)).toBeNull();
@@ -210,6 +288,18 @@ describe("movesFocusToZone", () => {
     expect(movesFocusToZone("/map", `/map/assets/${ID}`)).toBe(false);
     expect(movesFocusToZone(`/map/assets/${ID}`, "/map")).toBe(false);
     expect(movesFocusToZone(`/map/assets/${ID}`, "/map/assets/no-es-un-uuid")).toBe(false);
+  });
+
+  it("no lo lleva entre la bandeja y una conversación, en ningún sentido: lo hace la página", () => {
+    expect(movesFocusToZone("/messages", `/messages/${ID}`)).toBe(false);
+    expect(movesFocusToZone(`/messages/${ID}`, "/messages")).toBe(false);
+    expect(movesFocusToZone(`/messages/${ID}`, "/messages/no-es-un-uuid")).toBe(false);
+  });
+
+  it("sí lo lleva al entrar o salir de la mensajería", () => {
+    expect(movesFocusToZone("/map", "/messages")).toBe(true);
+    expect(movesFocusToZone(`/messages/${ID}`, "/map")).toBe(true);
+    expect(movesFocusToZone("/messages", "/profile")).toBe(true);
   });
 
   it("no lo lleva si la dirección no cambia", () => {

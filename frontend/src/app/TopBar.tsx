@@ -4,18 +4,31 @@ import { es } from "../i18n/es";
 import type { TopBarAction } from "../session/sessionState";
 import { AccountDisclosure } from "./AccountDisclosure";
 import { AppLink } from "./AppLink";
+import { NotificationBell } from "./NotificationBell";
 
 type TopBarProps = {
   action: TopBarAction;
   path: string;
   logoutPending: boolean;
+  unreadCount: number | null;
+  unreadAnnouncement: string;
   onNavigate: (path: string) => void;
   onLogout: () => void;
   loginRef?: Ref<HTMLAnchorElement>;
   accountButtonRef: RefObject<HTMLButtonElement | null>;
 };
 
-export function TopBar({ action, path, logoutPending, onNavigate, onLogout, loginRef, accountButtonRef }: TopBarProps) {
+export function TopBar({
+  action,
+  path,
+  logoutPending,
+  unreadCount,
+  unreadAnnouncement,
+  onNavigate,
+  onLogout,
+  loginRef,
+  accountButtonRef,
+}: TopBarProps) {
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-ink/10 bg-white px-4">
       <AppLink
@@ -38,15 +51,18 @@ export function TopBar({ action, path, logoutPending, onNavigate, onLogout, logi
           </AppLink>
         </div>
       )}
-      {/* key: al cambiar de página el menú se monta de nuevo, cerrado */}
       {action === "account" && (
-        <AccountDisclosure
-          key={path}
-          logoutPending={logoutPending}
-          onNavigate={onNavigate}
-          onLogout={onLogout}
-          buttonRef={accountButtonRef}
-        />
+        <div className="flex items-center gap-2">
+          <NotificationBell count={unreadCount} announcement={unreadAnnouncement} onNavigate={onNavigate} />
+          {/* key: al cambiar de página el menú se monta de nuevo, cerrado */}
+          <AccountDisclosure
+            key={path}
+            logoutPending={logoutPending}
+            onNavigate={onNavigate}
+            onLogout={onLogout}
+            buttonRef={accountButtonRef}
+          />
+        </div>
       )}
     </header>
   );

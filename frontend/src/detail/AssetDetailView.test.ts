@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { AssetDetail } from "../api/assetDetail";
 import { classesOf } from "../testing/classesOf";
 import { AssetDetailView } from "./AssetDetailView";
+import type { ContactPresentation } from "./contact";
 import type { DetailView } from "./detailState";
 
 const NBSP = String.fromCharCode(160);
@@ -27,13 +28,23 @@ const escape = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const HOSTILE = ["<img src=x onerror=alert(1)>", "<script>alert(1)</script>", '"><svg onload=alert(1)>', "&lt;b&gt;"];
 
-function render(view: DetailView): string {
+const IDLE: ContactPresentation = { ariaDisabled: false, message: "", canRetry: false };
+
+function render(view: DetailView, contact: ContactPresentation = IDLE): string {
   return renderToStaticMarkup(
-    createElement(AssetDetailView, { assetId: ASSET_ID, view, onClose: noop, onRetry: noop }),
+    createElement(AssetDetailView, {
+      assetId: ASSET_ID,
+      view,
+      contact,
+      onClose: noop,
+      onRetry: noop,
+      onContact: noop,
+      onRetryContact: noop,
+    }),
   );
 }
-const loaded = (overrides: Partial<AssetDetail> = {}): string =>
-  render({ kind: "loaded", detail: { ...DETAIL, ...overrides } });
+const loaded = (overrides: Partial<AssetDetail> = {}, contact: ContactPresentation = IDLE): string =>
+  render({ kind: "loaded", detail: { ...DETAIL, ...overrides } }, contact);
 const tagOf = (html: string, tag: string) => html.match(new RegExp(`<${tag}\\b[^>]*>`))?.[0] ?? "";
 
 describe("AssetDetailView: el contenedor", () => {
@@ -185,5 +196,59 @@ describe("AssetDetailView: los demás estados", () => {
     ] satisfies DetailView[]) {
       expect(render(view)).toContain('aria-label="Cerrar la ficha"');
     }
+  });
+});
+
+describe("AssetDetailView: Contactar", () => {
+  const contactButton = (html: string) => html.match(/<button\b[^>]*>Contactar<\/button>/)?.[0] ?? "";
+
+  it("es un botón bajo el precio", () => {
+    const html = loaded();
+    const button = contactButton(html);
+    expect(button).toContain('type="button"');
+    expect(html.indexOf("hora")).toBeLessThan(html.indexOf("Contactar"));
+    expect(html.indexOf("Contactar")).toBeLessThan(html.indexOf("Zona aproximada"));
+  });
+
+  it("solo existe con la ficha cargada", () => {
+    for (const view of [
+      { kind: "loading" },
+      { kind: "notFound" },
+      { kind: "error", failure: "network" },
+    ] satisfies DetailView[]) {
+      expect(render(view)).not.toContain("Contactar");
+    }
+  });
+
+  it("activo lleva aria-disabled falso; por comprobar o enviando, verdadero", () => {
+    expect(contactButton(loaded())).toContain('aria-disabled="false"');
+    expect(contactButton(loaded({}, { ...IDLE, ariaDisabled: true }))).toContain('aria-disabled="true"');
+  });
+
+  it("nunca usa disabled, para que el foco no se pierda al pulsarlo", () => {
+    expect(contactButton(loaded({}, { ...IDLE, ariaDisabled: true }))).not.toMatch(/\sdisabled/);
+  });
+
+  it("junto al botón hay una región de estado educada, siempre presente", () => {
+    for (const contact of [IDLE, { ariaDisabled: false, message: "Este bien no está disponible.", canRetry: false }]) {
+      const html = loaded({}, contact);
+      // La primera región es la de la ficha; la segunda, la del botón
+      const region = html.match(/<div\b[^>]*role="status"[^>]*>/g)?.[1] ?? "";
+      expect(region).toContain('role="status"');
+      expect(region).toContain('aria-live="polite"');
+    }
+  });
+
+  it("el mensaje de error está en la región, como texto", () => {
+    const html = loaded({}, { ariaDisabled: false, message: "<b>Sin conexión</b>", canRetry: false });
+    expect(html).toContain("&lt;b&gt;Sin conexión&lt;/b&gt;");
+  });
+
+  it("«Reintentar» solo aparece si el error se puede reintentar", () => {
+    const retryButtons = (html: string) => html.match(/<button\b[^>]*>Reintentar<\/button>/g) ?? [];
+    expect(retryButtons(loaded())).toHaveLength(0);
+    expect(retryButtons(loaded({}, { ariaDisabled: false, message: "x", canRetry: false }))).toHaveLength(0);
+    const [retry] = retryButtons(loaded({}, { ariaDisabled: false, message: "x", canRetry: true }));
+    expect(retry).toContain('type="button"');
   });
 });

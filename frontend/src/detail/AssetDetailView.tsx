@@ -4,14 +4,19 @@ import type { AssetDetail } from "../api/assetDetail";
 import { es } from "../i18n/es";
 import { formatPrice, formatRadius } from "../i18n/format";
 import { CategoryImage } from "../ui/CategoryImage";
+import type { ContactPresentation } from "./contact";
 import { detailStatusText, type DetailView } from "./detailState";
 import { PhotoCarousel } from "./PhotoCarousel";
 
 type AssetDetailViewProps = {
   assetId: string;
   view: DetailView;
+  contact: ContactPresentation;
   onClose: () => void;
   onRetry: () => void;
+  onContact: () => void;
+  onRetryContact: () => void;
+  contactRef?: Ref<HTMLButtonElement>;
   sectionRef?: Ref<HTMLElement>;
   statusRef?: Ref<HTMLDivElement>;
   onKeyDown?: (event: { key: string }) => void;
@@ -34,7 +39,16 @@ function CloseIcon() {
 }
 
 // El texto del anuncio es de un tercero: entra siempre como texto de React, nunca como HTML
-function Loaded({ assetId, detail }: { assetId: string; detail: AssetDetail }) {
+type LoadedProps = {
+  assetId: string;
+  detail: AssetDetail;
+  contact: ContactPresentation;
+  onContact: () => void;
+  onRetryContact: () => void;
+  contactRef?: Ref<HTMLButtonElement>;
+};
+
+function Loaded({ assetId, detail, contact, onContact, onRetryContact, contactRef }: LoadedProps) {
   const price = formatPrice(detail.price, detail.price_unit);
   return (
     <>
@@ -62,6 +76,27 @@ function Loaded({ assetId, detail }: { assetId: string; detail: AssetDetail }) {
           <p className="text-lg tabular-nums">
             <span className="font-bold text-accent">{price.amount}</span>&nbsp;/&nbsp;{price.unit}
           </p>
+          <div className="grid justify-items-start gap-2">
+            {/* aria-disabled y no disabled: el foco no se pierde al pulsarlo ni mientras se envía */}
+            <button
+              ref={contactRef}
+              type="button"
+              aria-disabled={contact.ariaDisabled}
+              onClick={onContact}
+              className="btn btn-primary"
+            >
+              {es.detail.contact.label}
+            </button>
+            {/* Siempre presente: un anuncio solo se produce si cambia su texto */}
+            <div role="status" aria-live="polite" className="grid justify-items-start gap-2">
+              {contact.message && <p className="wrap-anywhere">{contact.message}</p>}
+              {contact.message && contact.canRetry && (
+                <button type="button" onClick={onRetryContact} className="btn btn-secondary">
+                  {es.detail.contact.retry}
+                </button>
+              )}
+            </div>
+          </div>
           <p className="text-sm text-muted">
             {es.detail.approximate.replace("{radius}", formatRadius(detail.privacy_radius))}
           </p>
@@ -75,8 +110,12 @@ function Loaded({ assetId, detail }: { assetId: string; detail: AssetDetail }) {
 export function AssetDetailView({
   assetId,
   view,
+  contact,
   onClose,
   onRetry,
+  onContact,
+  onRetryContact,
+  contactRef,
   sectionRef,
   statusRef,
   onKeyDown,
@@ -110,7 +149,16 @@ export function AssetDetailView({
             </button>
           )}
         </div>
-        {view.kind === "loaded" && <Loaded assetId={assetId} detail={view.detail} />}
+        {view.kind === "loaded" && (
+          <Loaded
+            assetId={assetId}
+            detail={view.detail}
+            contact={contact}
+            onContact={onContact}
+            onRetryContact={onRetryContact}
+            contactRef={contactRef}
+          />
+        )}
       </div>
     </section>
   );

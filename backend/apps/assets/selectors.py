@@ -131,6 +131,20 @@ def asset_access(*, public_id, user_id) -> AssetAccess:
     return AssetAccess(AccessLevel.VISIBLE, None)
 
 
+def contactable_asset(*, public_id) -> dict | None:
+    # Pausado, de propietario desactivado e inexistente son lo mismo: None
+    return (
+        Asset.objects.filter(visible_asset_condition(), public_id=public_id)
+        .values("pk", "owner_id")
+        .first()
+    )
+
+
+def owned_asset_exists(*, public_id, user_id) -> bool:
+    # Sin filtro de estado: un bien propio pausado también es propio
+    return Asset.objects.filter(public_id=public_id, owner_id=user_id).exists()
+
+
 def lock_asset_row(*, asset_id) -> bool:
     # Sirve para serializar las altas de fotos de un bien; debe ir dentro de atomic
     locked = (

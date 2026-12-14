@@ -74,9 +74,10 @@ type MapPageProps = {
   detailId: string | null;
   onOpenAsset: (id: string) => void;
   onCloseAsset: () => void;
+  onNavigate: (path: string, state?: unknown) => void;
 };
 
-export function MapPage({ handoff, detailId, onOpenAsset, onCloseAsset }: MapPageProps) {
+export function MapPage({ handoff, detailId, onOpenAsset, onCloseAsset, onNavigate }: MapPageProps) {
   // Se lee sin borrar (React puede ejecutar el inicializador dos veces) y se consume al montarse
   const [arrival] = useState(() => {
     const pending = handoff.peek();
@@ -412,7 +413,9 @@ export function MapPage({ handoff, detailId, onOpenAsset, onCloseAsset }: MapPag
           />
         </div>
       </main>
-      {detailId !== null && <AssetDetail key={detailId} assetId={detailId} onClose={onCloseAsset} />}
+      {detailId !== null && (
+        <AssetDetail key={detailId} assetId={detailId} onClose={onCloseAsset} onNavigate={onNavigate} />
+      )}
     </>
   );
 }
