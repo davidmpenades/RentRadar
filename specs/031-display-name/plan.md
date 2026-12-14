@@ -282,7 +282,7 @@ Dónde se usa:
 - Debajo, el formulario del alias (`DisplayNameField`):
   - `form` con `noValidate` y Intro para guardar;
   - `label` visible «Alias» con `htmlFor`;
-  - `input` `type="text"` con `autoComplete="nickname"`, `spellCheck={false}`, sin `maxLength` (un texto largo recibe su motivo), las clases del campo de `LoginForm`, `w-full max-w-[400px] min-h-11`, `aria-describedby="display-name-help display-name-status"` y `aria-invalid` con un rechazo;
+  - `input` `type="text"` con `autoComplete="off"` (Chrome marca «nickname» como valor no estándar y el alias no debe autorrellenarse), `spellCheck={false}`, sin `maxLength` (un texto largo recibe su motivo), las clases del campo de `LoginForm`, `w-full max-w-[400px] min-h-11`, `aria-describedby="display-name-help display-name-status"` y `aria-invalid` con un rechazo;
   - ayuda `p#display-name-help` con «Así te verán otros usuarios en los mensajes» (`text-sm text-muted`);
   - hueco del error y del estado: `p#display-name-status`, `role="status"` siempre montado, `min-h-5`, `text-danger` si hay rechazo o fallo y `text-muted` si no;
   - botones en `flex flex-wrap gap-2` (pasan a dos filas si no caben): «Guardar» (`btn btn-primary min-h-11`, `aria-disabled` mientras guarda, sin perder el foco) y, solo en modo propuesta, «Ahora no» (`btn btn-secondary min-h-11`).

@@ -87,7 +87,7 @@ Reglas para todas las tareas:
     - pytest, ruff, vitest, build y eslint en verde;
     - mutación (a) hecha: caen los tests de la bandeja, del detalle y de la apertura.
 
-- [ ] **T6. Alias en `/profile`.** RF-1, RF-3
+- [x] **T6. Alias en `/profile`.** RF-1, RF-3
   - Commit: `feat(profile): edit the display name on the profile page`
   - Toca datos personales.
   - Hecho cuando:

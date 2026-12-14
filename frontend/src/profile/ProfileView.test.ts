@@ -7,6 +7,7 @@ import { formatPrice } from "../i18n/format";
 import { es } from "../i18n/es";
 import { categoryImage } from "../panel/categoryImage";
 import { classesOf } from "../testing/classesOf";
+import { INITIAL_DISPLAY_NAME } from "./displayNameState";
 import { ProfileView } from "./ProfileView";
 import type { OwnAssetsView } from "./profileState";
 
@@ -23,10 +24,11 @@ const asset = (overrides: Partial<OwnAsset> = {}): OwnAsset => ({
 });
 
 const LOADING: OwnAssetsView = { kind: "loading" };
+const DISPLAY_NAME = { state: INITIAL_DISPLAY_NAME, onTextChange: () => {}, onSave: () => {}, onRetryLoad: () => {} };
 
 const view = (email: string, assets: OwnAssetsView = LOADING) =>
   renderToStaticMarkup(
-    createElement(ProfileView, { email, view: assets, onRetry: () => {}, statusRef: createRef<HTMLDivElement>() }),
+    createElement(ProfileView, { email, displayName: DISPLAY_NAME, view: assets, onRetry: () => {}, statusRef: createRef<HTMLDivElement>() }),
   );
 
 const tagOf = (html: string, name: string) => html.match(new RegExp(`<${name}\\b[^>]*>`))?.[0] ?? "";

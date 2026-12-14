@@ -1,11 +1,13 @@
 import type { Ref } from "react";
 
 import { es } from "../i18n/es";
+import { DisplayNameField, type DisplayNameFieldProps } from "./DisplayNameField";
 import { OwnAssetCard } from "./OwnAssetCard";
 import { ownAssetsStatusText, type OwnAssetsView } from "./profileState";
 
 type ProfileViewProps = {
   email: string;
+  displayName: DisplayNameFieldProps;
   view: OwnAssetsView;
   onRetry: () => void;
   // Recibe el foco al pulsar «Reintentar»: el botón desaparece y el foco no debe perderse
@@ -13,7 +15,7 @@ type ProfileViewProps = {
 };
 
 // Solo marcado: el acceso y las peticiones los decide la página
-export function ProfileView({ email, view, onRetry, statusRef }: ProfileViewProps) {
+export function ProfileView({ email, displayName, view, onRetry, statusRef }: ProfileViewProps) {
   return (
     <div className="h-full overflow-y-auto">
       <main className="mx-auto flex max-w-[40rem] flex-col gap-6 p-4">
@@ -26,6 +28,7 @@ export function ProfileView({ email, view, onRetry, statusRef }: ProfileViewProp
               <bdi>{email}</bdi>
             </dd>
           </dl>
+          <DisplayNameField {...displayName} />
         </section>
         <section className="flex flex-col gap-2">
           <div ref={statusRef} tabIndex={-1} className="flex flex-col gap-2 outline-none!">
