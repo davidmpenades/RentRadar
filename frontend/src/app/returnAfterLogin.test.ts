@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { leaveAfterLogin, loginPathFor, returnDestination, validReturnPath } from "./returnAfterLogin";
+import { afterLoginDestination, leaveAfterLogin, loginPathFor, proposalSurvives, validReturnPath } from "./returnAfterLogin";
 
 const ID = "6f0c1d52-8c1a-4b7e-9f55-2f6c2f0b7a10";
 
@@ -66,17 +66,20 @@ describe("loginPathFor", () => {
 
 const asQuery = (next: string) => `?next=${encodeURIComponent(next)}`;
 
-describe("returnDestination", () => {
+// El destino sin propuesta: lo que antes devolvía returnDestination
+const destination = (search: string) => afterLoginDestination(search, false).path;
+
+describe("afterLoginDestination sin propuesta", () => {
   it.each([`/map/assets/${ID}`, `/messages/${ID}`, "/messages", "/map?x=1"])("vuelve a %j si viene en next", (path) => {
-    expect(returnDestination(asQuery(path))).toBe(path);
+    expect(destination(asQuery(path))).toBe(path);
   });
 
   it("acepta next sin codificar, como lo escribiría una persona", () => {
-    expect(returnDestination(`?next=/map/assets/${ID}`)).toBe(`/map/assets/${ID}`);
+    expect(destination(`?next=/map/assets/${ID}`)).toBe(`/map/assets/${ID}`);
   });
 
   it.each(["", "?", "?next=", "?other=/messages", "?nexts=/messages"])("sin next (%j) el destino es /map", (search) => {
-    expect(returnDestination(search)).toBe("/map");
+    expect(destination(search)).toBe("/map");
   });
 
   it.each([
@@ -88,7 +91,7 @@ describe("returnDestination", () => {
     ["salto de línea", "/\n/evil.example"],
     ["nulo", "/map\u0000"],
   ])("ignora un next con %s y va a /map", (_label, next) => {
-    expect(returnDestination(asQuery(next))).toBe("/map");
+    expect(destination(asQuery(next))).toBe("/map");
   });
 
   it.each([
@@ -100,12 +103,12 @@ describe("returnDestination", () => {
     ["esquema con los dos puntos codificados", "?next=https%3A%2F%2Fevil.example"],
     ["destino codificado dos veces (no empieza por barra)", "?next=%252F%252Fevil.example"],
   ])("ignora un next con %s y va a /map", (_label, search) => {
-    expect(returnDestination(search)).toBe("/map");
+    expect(destination(search)).toBe("/map");
   });
 
   it("con varios next manda el primero, y si no vale no busca otro", () => {
-    expect(returnDestination("?next=%2F%2Fevil.example&next=%2Fmessages")).toBe("/map");
-    expect(returnDestination("?next=%2Fmessages&next=%2F%2Fevil.example")).toBe("/messages");
+    expect(destination("?next=%2F%2Fevil.example&next=%2Fmessages")).toBe("/map");
+    expect(destination("?next=%2Fmessages&next=%2F%2Fevil.example")).toBe("/messages");
   });
 });
 
@@ -120,19 +123,19 @@ describe("leaveAfterLogin", () => {
 
   it("navega con replace al destino de la dirección en el momento de salir", () => {
     const { navigator, replaced } = fakeNavigator(asQuery(`/map/assets/${ID}`));
-    leaveAfterLogin(navigator);
+    leaveAfterLogin(navigator, false);
     expect(replaced).toEqual([`/map/assets/${ID}`]);
   });
 
   it("con una conversación como destino vuelve a ella", () => {
     const { navigator, replaced } = fakeNavigator(asQuery(`/messages/${ID}`));
-    leaveAfterLogin(navigator);
+    leaveAfterLogin(navigator, false);
     expect(replaced).toEqual([`/messages/${ID}`]);
   });
 
   it("sin next el destino sigue siendo /map", () => {
     const { navigator, replaced } = fakeNavigator("");
-    leaveAfterLogin(navigator);
+    leaveAfterLogin(navigator, false);
     expect(replaced).toEqual(["/map"]);
   });
 
@@ -145,7 +148,62 @@ describe("leaveAfterLogin", () => {
     "/map\u0000",
   ])("con el destino %j no sale a ningún sitio ajeno: va a /map", (next) => {
     const { navigator, replaced } = fakeNavigator(asQuery(next));
-    leaveAfterLogin(navigator);
+    leaveAfterLogin(navigator, false);
     expect(replaced).toEqual(["/map"]);
   });
+});
+
+describe("afterLoginDestination: la propuesta del alias", () => {
+  it("con una cuenta sin decidir y sin destino pedido va al perfil con la propuesta", () => {
+    expect(afterLoginDestination("", true)).toEqual({ path: "/profile", proposal: true });
+  });
+
+  it("con una cuenta que ya decidió va al mapa sin propuesta", () => {
+    expect(afterLoginDestination("", false)).toEqual({ path: "/map", proposal: false });
+  });
+
+  it("un destino válido pedido manda y aplaza la propuesta", () => {
+    expect(afterLoginDestination(asQuery(`/messages/${ID}`), true)).toEqual({
+      path: `/messages/${ID}`,
+      proposal: false,
+    });
+  });
+
+  it.each(["//evil.example", "https://evil.example", "/\\evil.example", "/map\u0000"])(
+    "un destino no válido (%j) no aplaza la propuesta ni sale del sitio",
+    (next) => {
+      expect(afterLoginDestination(asQuery(next), true)).toEqual({ path: "/profile", proposal: true });
+    },
+  );
+});
+
+describe("leaveAfterLogin con propuesta", () => {
+  it("va al perfil con replace y dice que la propuesta sigue", () => {
+    const replaced: string[] = [];
+    const navigator = { getSearch: () => "", replace: (path: string) => replaced.push(path) };
+
+    expect(leaveAfterLogin(navigator, true)).toBe(true);
+    expect(replaced).toEqual(["/profile"]);
+  });
+
+  it("con un destino pedido dice que la propuesta no sigue", () => {
+    const replaced: string[] = [];
+    const navigator = { getSearch: () => asQuery(`/messages/${ID}`), replace: (path: string) => replaced.push(path) };
+
+    expect(leaveAfterLogin(navigator, true)).toBe(false);
+    expect(replaced).toEqual([`/messages/${ID}`]);
+  });
+});
+
+describe("proposalSurvives", () => {
+  it.each(["profile", "redirectToProfile"] as const)("la ruta %s conserva la propuesta", (route) => {
+    expect(proposalSurvives(route)).toBe(true);
+  });
+
+  it.each(["home", "map", "assetDetail", "login", "register", "legal", "privacy", "messages", "conversation", "notFound"] as const)(
+    "la ruta %s la deja atrás",
+    (route) => {
+      expect(proposalSurvives(route)).toBe(false);
+    },
+  );
 });

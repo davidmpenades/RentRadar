@@ -9,12 +9,13 @@ import { useSession } from "../session/SessionProvider";
 
 const LOADING: OwnAssetsView = { kind: "loading" };
 
-export function ProfilePage({ onLeave }: { onLeave: () => void }) {
-  const { status, email, expire } = useSession();
+export function ProfilePage({ onLeave, onLeaveToMap }: { onLeave: () => void; onLeaveToMap: () => void }) {
+  const { status, email, expire, proposeDisplayName, endDisplayNameProposal } = useSession();
   const access = profileAccess(status);
   const [view, setView] = useState<OwnAssetsView>(LOADING);
   const [attempt, setAttempt] = useState(0);
   const statusRef = useRef<HTMLDivElement>(null);
+  const skipInFlight = useRef(false);
   const [name, dispatchName] = useReducer(displayNameReducer, INITIAL_DISPLAY_NAME);
   const [nameAttempt, setNameAttempt] = useState(0);
 
@@ -79,6 +80,8 @@ export function ProfilePage({ onLeave }: { onLeave: () => void }) {
             break;
           case "saved":
             dispatchName({ kind: "saved", displayName: outcome.displayName });
+            // Decidir guardando cierra la propuesta y deja a la persona en su perfil
+            endDisplayNameProposal();
             break;
           case "rejected":
             dispatchName({ kind: "rejected", code: outcome.code });
@@ -96,7 +99,30 @@ export function ProfilePage({ onLeave }: { onLeave: () => void }) {
         dispatchName({ kind: "saveFailed", reason: "request" });
       },
     );
-  }, [name.text, expire]);
+  }, [name.text, expire, endDisplayNameProposal]);
+
+  // Sea cual sea el resultado, «Ahora no» cierra la propuesta y sigue al mapa: un fallo no debe retener a nadie
+  const skip = useCallback(() => {
+    if (skipInFlight.current || name.phase === "saving") return;
+    skipInFlight.current = true;
+    const finish = () => {
+      skipInFlight.current = false;
+      endDisplayNameProposal();
+      onLeaveToMap();
+    };
+    profileClient.skipDisplayNameProposal().then(
+      (outcome) => {
+        if (outcome.kind === "expired") {
+          skipInFlight.current = false;
+          expire();
+        } else finish();
+      },
+      (error: unknown) => {
+        console.error(error);
+        finish();
+      },
+    );
+  }, [name.phase, expire, endDisplayNameProposal, onLeaveToMap]);
 
   const retry = useCallback(() => {
     setView(LOADING);
@@ -110,6 +136,7 @@ export function ProfilePage({ onLeave }: { onLeave: () => void }) {
     onTextChange: (text: string) => dispatchName({ kind: "edited", text }),
     onSave: saveName,
     onRetryLoad: retryName,
+    onSkip: proposeDisplayName ? skip : undefined,
   };
   return <ProfileView email={email} displayName={displayName} view={view} onRetry={retry} statusRef={statusRef} />;
 }

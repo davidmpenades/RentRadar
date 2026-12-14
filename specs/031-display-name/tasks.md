@@ -99,7 +99,7 @@ Reglas para todas las tareas:
     - vitest, build y eslint en verde;
     - navegador a 375 × 667, 1280 × 800 y 667 × 375: poner, cambiar y quitar; un rechazo de cada tipo; fallo de red simulado; botones de 44 px que pasan a dos filas; campo de hasta 400 px; foco a la zona al llegar; teclado completo; texto al 200 %; consola sin errores.
 
-- [ ] **T7. Propuesta en la primera entrada.** RF-4
+- [x] **T7. Propuesta en la primera entrada.** RF-4
   - Commit: `feat(profile): propose the display name after the first login`
   - Hecho cuando:
     - la bandera vive solo en memoria, en la instantánea `authenticated`;

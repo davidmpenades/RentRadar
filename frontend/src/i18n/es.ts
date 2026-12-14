@@ -86,6 +86,7 @@ export const es = {
       label: "Alias",
       help: "Así te verán otros usuarios en los mensajes",
       save: "Guardar",
+      skip: "Ahora no",
       loading: "Cargando tu alias…",
       saving: "Guardando el alias…",
       saved: "Alias guardado",

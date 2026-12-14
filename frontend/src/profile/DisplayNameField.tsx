@@ -13,10 +13,12 @@ export type DisplayNameFieldProps = {
   onTextChange: (text: string) => void;
   onSave: () => void;
   onRetryLoad: () => void;
+  // Solo en la primera entrada: sin él no hay botón «Ahora no»
+  onSkip?: () => void;
 };
 
 // Solo marcado: la carga y el guardado los decide la página
-export function DisplayNameField({ state, onTextChange, onSave, onRetryLoad }: DisplayNameFieldProps) {
+export function DisplayNameField({ state, onTextChange, onSave, onRetryLoad, onSkip }: DisplayNameFieldProps) {
   const saving = state.phase === "saving";
   const invalid = isDisplayNameInvalid(state);
 
@@ -63,6 +65,11 @@ export function DisplayNameField({ state, onTextChange, onSave, onRetryLoad }: D
           <button type="submit" aria-disabled={saving || undefined} className="btn btn-primary min-h-11">
             {es.profile.displayName.save}
           </button>
+          {onSkip && (
+            <button type="button" onClick={onSkip} className="btn btn-secondary min-h-11">
+              {es.profile.displayName.skip}
+            </button>
+          )}
         </div>
       )}
       {state.load === "failed" && (

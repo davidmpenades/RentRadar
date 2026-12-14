@@ -12,6 +12,7 @@ import {
   settleUnexpected,
   shouldLeaveAuthForm,
   topBarAction,
+  withoutProposal,
   type SessionSnapshot,
   type SessionStatus,
 } from "./sessionState";
@@ -38,16 +39,20 @@ describe("topBarAction", () => {
 });
 
 describe("sessionAfterWhoAmI: la respuesta de quién soy solo decide el arranque", () => {
-  it.each(WHO_AM_I_RESULTS)("en unknown se aplica %o", (result) => {
-    expect(sessionAfterWhoAmI({ status: "unknown" }, result)).toEqual(result);
+  it("en unknown sin sesión se aplica anonymous", () => {
+    expect(sessionAfterWhoAmI({ status: "unknown" }, ANONYMOUS)).toEqual(ANONYMOUS);
   });
 
-  it("con sesión, el email de quién soy es el que se guarda", () => {
-    expect(sessionAfterWhoAmI({ status: "unknown" }, AUTHENTICATED)).toEqual({ status: "authenticated", email: EMAIL });
+  it("con sesión, el email de quién soy es el que se guarda y no hay propuesta", () => {
+    expect(sessionAfterWhoAmI({ status: "unknown" }, AUTHENTICATED)).toEqual({
+      status: "authenticated",
+      email: EMAIL,
+      proposeDisplayName: false,
+    });
   });
 
   it("una respuesta sin sesión que llega tras entrar no deshace la entrada", () => {
-    const current: SessionSnapshot = { status: "authenticated", email: EMAIL };
+    const current: SessionSnapshot = { status: "authenticated", email: EMAIL, proposeDisplayName: true };
     expect(sessionAfterWhoAmI(current, ANONYMOUS)).toBe(current);
   });
 
@@ -57,7 +62,7 @@ describe("sessionAfterWhoAmI: la respuesta de quién soy solo decide el arranque
   });
 
   it("una respuesta con otra cuenta que llega con la sesión ya abierta no cambia el email", () => {
-    const current: SessionSnapshot = { status: "authenticated", email: EMAIL };
+    const current: SessionSnapshot = { status: "authenticated", email: EMAIL, proposeDisplayName: true };
     expect(sessionAfterWhoAmI(current, { status: "authenticated", email: "otra@example.com" })).toBe(current);
   });
 });
@@ -214,17 +219,45 @@ describe("dismissResult", () => {
   });
 });
 
+describe("la propuesta del alias en la sesión", () => {
+  it("entrar con una cuenta sin decidir guarda la propuesta", () => {
+    expect(authenticatedResult("loggedIn", EMAIL, true).session).toEqual({
+      status: "authenticated",
+      email: EMAIL,
+      proposeDisplayName: true,
+    });
+  });
+
+  it("cerrar la propuesta deja la sesión abierta con el mismo email", () => {
+    const open: SessionSnapshot = { status: "authenticated", email: EMAIL, proposeDisplayName: true };
+
+    expect(withoutProposal(open)).toEqual({ status: "authenticated", email: EMAIL, proposeDisplayName: false });
+  });
+
+  it("cerrarla sin propuesta, sin sesión o con la sesión por comprobar no cambia nada", () => {
+    const closed: SessionSnapshot = { status: "authenticated", email: EMAIL, proposeDisplayName: false };
+
+    expect(withoutProposal(closed)).toBe(closed);
+    expect(withoutProposal({ status: "anonymous" })).toEqual({ status: "anonymous" });
+    expect(withoutProposal({ status: "unknown" })).toEqual({ status: "unknown" });
+  });
+
+  it("la caducidad olvida la sesión entera, y con ella la propuesta", () => {
+    expect(expiredResult().session).toEqual({ status: "anonymous" });
+  });
+});
+
 describe("authenticatedResult: lo que hace markAuthenticated", () => {
   it("con loggedIn pasa a la sesión abierta con su email y anuncia su texto", () => {
-    expect(authenticatedResult("loggedIn", EMAIL)).toEqual({
-      session: { status: "authenticated", email: EMAIL },
+    expect(authenticatedResult("loggedIn", EMAIL, false)).toEqual({
+      session: { status: "authenticated", email: EMAIL, proposeDisplayName: false },
       announcement: es.session.loggedIn,
     });
     expect(es.session.loggedIn).toBe("Has entrado.");
   });
 
   it("la respuesta de quién soy del arranque que llega después no la deshace ni cambia el email", () => {
-    const { session } = authenticatedResult("loggedIn", EMAIL);
+    const { session } = authenticatedResult("loggedIn", EMAIL, true);
     expect(sessionAfterWhoAmI(session, ANONYMOUS)).toBe(session);
     expect(sessionAfterWhoAmI(session, { status: "authenticated", email: "otra@example.com" })).toBe(session);
   });
