@@ -21,7 +21,7 @@ Reglas para todas las tareas:
     - los tests no llevan caracteres invisibles literales (`chr()`);
     - pytest y ruff en verde.
 
-- [ ] **T2. Campos, migración 0002 y servicios.** RF-1, RF-4
+- [x] **T2. Campos, migración 0002 y servicios.** RF-1, RF-4
   - Commit: `feat(users): store the display name and the proposal decision`
   - Requiere:
     - `makemigrations users --name display_name` con `DB_HOST=db-inexistente.invalid`;
