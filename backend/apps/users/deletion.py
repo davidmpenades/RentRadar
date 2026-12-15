@@ -1,9 +1,14 @@
+from dataclasses import dataclass
+
 from django.contrib.admin.models import DELETION, LogEntry
 from django.db import transaction
 from django.views.decorators.debug import sensitive_variables
 
+from apps.assets.selectors import owned_asset_count
 from apps.assets.services import delete_owned_assets
+from apps.messaging.selectors import account_messaging_totals
 from apps.messaging.services import detach_account, lock_account
+from apps.photos.selectors import owned_photo_count
 from apps.photos.services import delete_photo_records_of_owner, discard_photo_files
 from apps.users.models import User
 
@@ -14,6 +19,16 @@ class AccountGone(Exception):
 
 class StaffAccount(Exception):
     pass
+
+
+@dataclass(frozen=True)
+class DeletionSummary:
+    email: str
+    assets: int
+    photos: int
+    messages: int
+    conversations_deleted: int
+    conversations_kept: int
 
 
 def _is_protected(*, is_staff, is_superuser):
@@ -52,3 +67,28 @@ def delete_account(*, user_id, actor_id, storage) -> int:
         raise failure
     # Ya confirmado: un fichero que falla queda para la limpieza de huérfanos
     return discard_photo_files(storage=storage, storage_keys=keys)
+
+
+# Todas las variables: trae el correo de la cuenta
+@sensitive_variables()
+def deletion_summary(*, user_id) -> DeletionSummary:
+    # Solo lee: las cifras son las de este momento y pueden cambiar antes de confirmar
+    row = (
+        User.objects.filter(pk=user_id)
+        .values_list("email", "is_staff", "is_superuser")
+        .first()
+    )
+    if row is None:
+        raise AccountGone
+    email, is_staff, is_superuser = row
+    if _is_protected(is_staff=is_staff, is_superuser=is_superuser):
+        raise StaffAccount
+    messages, deleted, kept = account_messaging_totals(user_id=user_id)
+    return DeletionSummary(
+        email=email,
+        assets=owned_asset_count(owner_id=user_id),
+        photos=owned_photo_count(owner_id=user_id),
+        messages=messages,
+        conversations_deleted=deleted,
+        conversations_kept=kept,
+    )

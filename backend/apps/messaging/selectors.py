@@ -279,3 +279,18 @@ def unread_counts(*, user_ids) -> dict[int, int]:
         }
     )
     return {user_id: totals[f"user_{user_id}"] for user_id in ids}
+
+
+def account_messaging_totals(*, user_id) -> tuple[int, int, int]:
+    # Mensajes de la cuenta, y conversaciones que se borrarán y que se conservarán
+    written = Message.objects.filter(sender_id=user_id).count()
+    others_wrote = Exists(
+        Message.objects.filter(conversation_id=OuterRef("pk")).exclude(
+            sender_id=user_id
+        )
+    )
+    # Las dos claves a secas: una conversación abierta sin escribir también se borra
+    totals = Conversation.objects.filter(
+        Q(interested_id=user_id) | Q(owner_id=user_id)
+    ).aggregate(total=Count("pk"), kept=Count("pk", filter=others_wrote))
+    return written, totals["total"] - totals["kept"], totals["kept"]

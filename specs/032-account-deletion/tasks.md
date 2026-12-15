@@ -65,7 +65,7 @@ Reglas para todas las tareas:
     - `PROTECT` sigue parando un borrado directo; la medición opcional (25 bienes × 10 fotos) ejecutada y su tiempo anotado;
     - mutaciones M4 y M5 (servicio) hechas y anotadas; pytest y ruff en verde.
 
-- [ ] **T6. Cifras de la confirmación y textos del panel.** RF-1, RF-2, RF-4, RNF-8
+- [x] **T6. Cifras de la confirmación y textos del panel.** RF-1, RF-2, RF-4, RNF-8
   - Commit: `feat(users): count what an account deletion removes`
   - Hecho cuando:
     - `deletion_summary` cuenta bienes, fotos, mensajes y conversaciones borradas y conservadas, sin escribir, en un número fijo de consultas con una cuenta vacía y con una grande;
