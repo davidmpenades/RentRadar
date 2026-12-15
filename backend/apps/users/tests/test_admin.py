@@ -199,21 +199,26 @@ def test_staff_with_the_change_permission_is_offered_the_action():
     assert 'value="approve"' in client.get(LIST_URL).content.decode()
 
 
-def test_the_delete_selected_action_is_not_offered(boss, pending):
+def test_the_standard_delete_action_is_never_offered_not_even_to_a_superuser(
+    boss, pending
+):
     body = logged_in(boss).get(LIST_URL).content.decode()
 
     assert 'value="delete_selected"' not in body
 
 
-def test_accounts_cannot_be_added_or_deleted_from_the_panel(boss, pending):
-    client = logged_in(boss)
+def test_the_standard_delete_page_is_closed_to_everyone_and_nothing_is_added(
+    boss, pending
+):
+    for user in (boss, staff_with("view_user", "change_user", "delete_user")):
+        client = logged_in(user)
 
-    assert client.get("/backoffice/users/user/add/").status_code == 403
-    assert client.get(f"{LIST_URL}{pending.pk}/delete/").status_code == 403
-    assert (
-        client.post(f"{LIST_URL}{pending.pk}/delete/", {"post": "yes"}).status_code
-        == 403
-    )
+        assert client.get("/backoffice/users/user/add/").status_code == 403
+        assert client.get(f"{LIST_URL}{pending.pk}/delete/").status_code == 403
+        assert (
+            client.post(f"{LIST_URL}{pending.pk}/delete/", {"post": "yes"}).status_code
+            == 403
+        )
     assert User.objects.filter(pk=pending.pk).exists()
 
 

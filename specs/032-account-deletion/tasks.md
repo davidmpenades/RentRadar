@@ -72,7 +72,7 @@ Reglas para todas las tareas:
     - los textos del panel y los plurales con 0, 1 y 2 (incluida la concordancia de «se conserva(n)» y «se queda(n)») están en un módulo puro con test;
     - pytest y ruff en verde.
 
-- [ ] **T7. Acción del panel.** RF-1, RF-2, RF-8, RNF-1, RNF-3
+- [x] **T7. Acción del panel.** RF-1, RF-2, RF-8, RNF-1, RNF-3
   - Commit: `feat(users): delete an account from the admin panel`
   - Toca seguridad.
   - Hecho cuando:
