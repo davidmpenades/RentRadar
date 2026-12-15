@@ -178,9 +178,26 @@ describe("/privacy", () => {
       es.privacy.rights,
       es.privacy.thirdParties.title,
     ]);
-    for (const title of [es.privacy.controller, es.privacy.data, es.privacy.rights]) {
+    for (const title of [es.privacy.controller, es.privacy.data]) {
       expect(textOf(sectionOf(privacy(), title))).toBe(title + PENDING);
     }
+  });
+
+  it("los derechos explican el borrado de la cuenta y lo que queda, y acaban pendientes del responsable", () => {
+    const html = sectionOf(privacy(), es.privacy.rights);
+    const section = textOf(html);
+    expect(section.startsWith(es.privacy.rights + "Puedes pedir que se elimine tu cuenta escribiendo a admin@rentradar.es desde el correo de la cuenta.")).toBe(true);
+    expect(section).toMatch(/Te responderemos a ese correo para confirmar que la petición es tuya y, una vez confirmada, la eliminaremos en el plazo de un mes/);
+    expect(section).toMatch(/Se borran tu cuenta, tu alias, tus bienes con sus fotos y los mensajes que has escrito/);
+    expect(section).toMatch(/La otra persona de cada conversación conserva la conversación y sus propios mensajes y verá «Cuenta eliminada» en lugar de tu alias/);
+    expect(section).toMatch(/una conversación que se queda sin mensajes se borra entera/);
+    expect(section).toMatch(/tendrás que registrarte de nuevo como cuenta nueva, sin tu historial/);
+    expect(section).toMatch(/Tras eliminarla se conserva el registro interno de que se eliminó \(la fecha y un número interno, sin tu correo ni tu alias\)/);
+    expect(section).toMatch(/el correo de tu petición y de su confirmación durante 12 meses/);
+    expect(section).toMatch(/pueden seguir viéndose en la memoria del navegador hasta 5 minutos/);
+    expect(section.endsWith(PENDING)).toBe(true);
+    // El correo va como texto: la página no lleva enlaces
+    expect(html).not.toContain("<a ");
   });
 
   it("explica los mensajes entre usuarios tras los datos: qué se guarda, quién los ve, cuánto y para qué", () => {
@@ -198,8 +215,11 @@ describe("/privacy", () => {
     expect(section).toMatch(/Se conserva mientras exista la cuenta y no se usa para nada más: ni para publicidad, ni para estadísticas/);
     expect(section).toMatch(/personal técnico con acceso a la base de datos/);
     expect(section).toMatch(/No se envían por correo ni a terceros/);
-    expect(section).toMatch(/sin límite de tiempo: no hay borrado automático/);
-    expect(section).toMatch(/nadie puede editar ni borrar un mensaje/);
+    expect(section).toMatch(/Los mensajes se conservan mientras exista la cuenta de la persona que los escribió; no hay borrado automático/);
+    expect(section).toMatch(/nadie puede editar ni borrar un mensaje suelto/);
+    expect(section).not.toMatch(/sin límite de tiempo/);
+    expect(section).not.toMatch(/aún no existe/);
+    expect(section).not.toMatch(/aún no están definidas/);
     expect(section).toMatch(/ni para publicidad, ni para estadísticas/);
     expect(section.endsWith(PENDING)).toBe(true);
     expect(sectionOf(privacy(), es.privacy.messages.title)).not.toContain("<li");

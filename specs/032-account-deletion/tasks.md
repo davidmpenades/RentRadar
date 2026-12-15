@@ -83,7 +83,7 @@ Reglas para todas las tareas:
     - los dos tests de «sin borrado» renombrados y ampliados; `manage.py check` sin avisos;
     - mutación M5 (panel) hecha y anotada; pytest y ruff en verde.
 
-- [ ] **T8. `/privacy`.** RF-9
+- [x] **T8. `/privacy`.** RF-9
   - Commit: `feat(legal): explain account deletion in the privacy page`
   - Toca privacidad.
   - Hecho cuando:
