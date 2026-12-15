@@ -1,5 +1,5 @@
 # Spec 032 — Borrado de cuenta desde el panel de administración
-Estado: borrador
+Estado: implementada
 Depende de: spec 004 (cuentas), spec 005 (bienes), spec 010 (fotos), spec 027 (panel de administración y cuentas aprobadas), spec 030 (mensajería), spec 031 (alias).
 Relacionada con: spec 014 (cuenta y legal: el botón de borrado en el perfil), spec 011 (despliegue), spec 013 (correo).
 Cambia de otras specs: la 027 (el panel ya no es «sin borrado»: gana una acción propia), la 030 (la conversación sobrevive a una de sus partes, el contrato de la conversación gana un campo y un valor nulo, y `/privacy` deja de decir «sin límite de tiempo»), la 031 (el alias se borra con la cuenta) y la 004, la 005 y la 010 (la cuenta, los bienes y las fotos solo se borran por el procedimiento de esta spec; sus claves protegidas se mantienen).
