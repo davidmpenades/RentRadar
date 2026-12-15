@@ -54,7 +54,7 @@ Reglas para todas las tareas:
     - la superviviente conserva solo sus mensajes; los no leídos no cuentan los borrados; dos conversaciones del mismo par se conservan; borrar después a la superviviente borra la conversación; no se publica ningún aviso;
     - mutaciones M1 y M3 hechas y anotadas; pytest y ruff en verde.
 
-- [ ] **T5. Servicio de borrado de cuenta.** RF-3, RF-4, RF-8, RNF-2, RNF-3, RNF-4
+- [x] **T5. Servicio de borrado de cuenta.** RF-3, RF-4, RF-8, RNF-2, RNF-3, RNF-4
   - Commit: `feat(users): delete an account with its assets, photos and messages`
   - Toca seguridad, privacidad y datos personales.
   - Hecho cuando:
