@@ -43,7 +43,7 @@ function asset(overrides: Json = {}): Json {
 }
 
 function conversation(overrides: Json = {}): Json {
-  return { id: CONVERSATION_ID, role: "interested", other_display_name: null, asset: asset(), ...overrides };
+  return { id: CONVERSATION_ID, role: "interested", other_display_name: null, other_party_deleted: false, asset: asset(), ...overrides };
 }
 
 function lastMessage(overrides: Json = {}): Json {
@@ -197,8 +197,8 @@ describe("esquemas Zod frente a openapi.json", () => {
 
   it("el bien de una conversación tiene las mismas claves que ConversationAsset", () => {
     const component = schemas.ConversationAsset;
-    expect(keysOf(conversationSchema.shape.asset.shape)).toEqual(keysOf(component.properties));
-    expect(keysOf(conversationSchema.shape.asset.shape)).toEqual([...component.required].sort());
+    expect(keysOf(conversationSchema.shape.asset.unwrap().shape)).toEqual(keysOf(component.properties));
+    expect(keysOf(conversationSchema.shape.asset.unwrap().shape)).toEqual([...component.required].sort());
   });
 
   it("los topes de las páginas son los del contrato", () => {
@@ -323,6 +323,27 @@ describe("esquemas de respuesta", () => {
   ])("el %s admite %s", (name, availability) => {
     const role = name === "interesado" ? "interested" : "owner";
     expect(conversationSchema.safeParse(conversation({ role, asset: asset({ availability }) })).success).toBe(true);
+  });
+
+  it("la otra parte eliminada va sin alias, y el bien puede faltar solo si era la propietaria", () => {
+    const gone = { other_party_deleted: true, other_display_name: null };
+
+    expect(conversationSchema.safeParse(conversation({ ...gone, asset: null })).success).toBe(true);
+    expect(conversationListItemSchema.safeParse(listItem({ ...gone, asset: null })).success).toBe(true);
+    // La superviviente propietaria conserva el bien
+    expect(conversationSchema.safeParse(conversation({ ...gone, role: "owner", asset: asset({ availability: "active" }) })).success).toBe(true);
+  });
+
+  it.each([
+    ["sin la marca de la otra parte (la forma anterior)", { other_party_deleted: undefined }],
+    ["con la marca como texto", { other_party_deleted: "false" }],
+    ["con la marca nula", { other_party_deleted: null }],
+    ["con alias aunque la otra parte esté eliminada", { other_party_deleted: true, other_display_name: "Ana" }],
+    ["sin bien con la otra parte viva", { other_party_deleted: false, asset: null }],
+    ["sin bien y con el papel de propietario", { other_party_deleted: true, role: "owner", asset: null }],
+  ])("una conversación %s es inválida", (_name, overrides) => {
+    expect(conversationSchema.safeParse(conversation(overrides)).success).toBe(false);
+    expect(conversationListItemSchema.safeParse(listItem(overrides)).success).toBe(false);
   });
 
   it("un elemento de la bandeja válido pasa", () => {

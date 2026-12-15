@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Conversation, Message } from "../api/messaging";
 import { es } from "../i18n/es";
+import { categoryImage } from "../panel/categoryImage";
 import type { SendResult } from "./composer";
 import { INITIAL_CONVERSATION, type ConversationState } from "./conversationState";
 import { ConversationView } from "./ConversationView";
@@ -12,10 +13,11 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 
 const NOW = new Date("2026-12-12T11:00:00Z");
 
-const conversation = (overrides: Partial<Conversation> = {}, availability: Conversation["asset"]["availability"] = "available"): Conversation => ({
+const conversation = (overrides: Partial<Conversation> = {}, availability: NonNullable<Conversation["asset"]>["availability"] = "available"): Conversation => ({
   id: uuid(500),
   role: "interested",
   other_display_name: null,
+  other_party_deleted: false,
   asset: { id: uuid(900), title: "Patinete eléctrico", category_slug: "kayak", photo_id: null, availability },
   ...overrides,
 });
@@ -51,6 +53,71 @@ const render = (state: ConversationState, onBack: (() => void) | null = null) =>
   );
 
 const tagOf = (html: string, name: string) => html.match(new RegExp(`<${name}\\b[^>]*>`))?.[0] ?? "";
+
+const goneOwner = (): Conversation => conversation({ other_party_deleted: true, asset: null });
+const goneInterested = (): Conversation => conversation({ role: "owner", other_party_deleted: true }, "active");
+
+describe("ConversationView: la otra parte eliminada", () => {
+  it("el h2 dice «Cuenta eliminada» sin papel ni alias", () => {
+    const html = render(ready({}, goneOwner()));
+    const heading = html.slice(html.indexOf("<h2"), html.indexOf("</h2>"));
+
+    expect(heading).toContain(es.messaging.party.deleted);
+    expect(heading).not.toContain(es.messaging.party.owner);
+    expect(heading).not.toContain("<bdi");
+  });
+
+  it("sustituye el cuadro de escribir por el texto, sin campo, sin botón y sin región viva", () => {
+    const html = render(ready({}, goneOwner()));
+    const after = html.slice(html.indexOf(es.messaging.conversation.partyGone));
+
+    expect(html).toContain(es.messaging.conversation.partyGone);
+    expect(html).not.toContain("<textarea");
+    expect(html).not.toContain("composer-error");
+    expect(after).not.toContain("<button");
+  });
+
+  it("sigue enseñando los mensajes que quedan", () => {
+    const html = render(ready({}, goneOwner()));
+
+    expect(html).toContain("mensaje 1");
+    expect(html).toContain("mensaje 2");
+  });
+
+  it("el bien eliminado se dice en texto, sin etiqueta de estado y con la imagen de «Otros»", () => {
+    const html = render(ready({}, goneOwner()));
+
+    expect(html).toContain(`<bdi>${es.messaging.assetDeleted}</bdi>`);
+    expect(html).not.toContain(es.messaging.assetStatus.unavailable);
+    expect(html).not.toContain("<a ");
+    expect(tagOf(html, "img")).toContain(`src="${categoryImage("other")}"`);
+    expect(tagOf(html, "img")).toContain('alt=""');
+  });
+
+  it("si la superviviente es la propietaria, el bien se ve como hoy y el papel no aparece", () => {
+    const html = render(ready({}, goneInterested()));
+
+    expect(html).toContain("<bdi>Patinete eléctrico</bdi>");
+    expect(html).toContain(es.messaging.party.deleted);
+    expect(html).not.toContain(`>${es.messaging.party.interested}</h2>`);
+    expect(html).not.toContain("<textarea");
+  });
+
+  it("no pinta la franja de pausa aunque el bien esté en pausa", () => {
+    const paused = conversation({ role: "owner", other_party_deleted: true }, "paused");
+    const html = render(ready({}, paused));
+
+    expect(html).not.toContain(es.messaging.conversation.pausedStrip);
+    expect(html).toContain(es.messaging.assetStatus.paused);
+  });
+
+  it("con la otra parte viva el cuadro de escribir sigue donde estaba", () => {
+    const html = render(ready());
+
+    expect(html).toContain("<textarea");
+    expect(html).not.toContain(es.messaging.conversation.partyGone);
+  });
+});
 
 describe("ConversationView: la zona anunciada", () => {
   it("la sección se nombra por un h2 que recibe el foco por código", () => {

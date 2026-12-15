@@ -37,6 +37,7 @@ def test_opening_creates_the_conversation_with_the_planned_shape(asset, interest
         "id": str(stored.public_id),
         "role": "interested",
         "other_display_name": None,
+        "other_party_deleted": False,
         "asset": {
             "id": str(asset.public_id),
             "title": asset.title,

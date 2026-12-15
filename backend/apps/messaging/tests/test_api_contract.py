@@ -113,10 +113,10 @@ def test_the_request_bodies_are_the_three_documented_ones(spec):
         assert set(schema_of(spec, name)["required"]) == fields
 
 
-def test_the_conversation_has_four_required_read_only_keys(spec):
+def test_the_conversation_has_five_required_read_only_keys(spec):
     schema = schema_of(spec, "Conversation")
 
-    keys = {"id", "role", "other_display_name", "asset"}
+    keys = {"id", "role", "other_display_name", "other_party_deleted", "asset"}
     assert set(schema["properties"]) == keys
     assert set(schema["required"]) == keys
     assert schema["properties"]["id"]["format"] == "uuid"
@@ -124,6 +124,12 @@ def test_the_conversation_has_four_required_read_only_keys(spec):
     assert other["nullable"] is True
     assert other["maxLength"] == 30
     assert other["readOnly"] is True
+    deleted = schema["properties"]["other_party_deleted"]
+    assert deleted["type"] == "boolean"
+    assert deleted["readOnly"] is True
+    assert "nullable" not in deleted
+    # El bien desaparece con la cuenta de su propietario
+    assert schema["properties"]["asset"]["nullable"] is True
 
 
 def test_the_asset_of_a_conversation_has_five_required_keys(spec):
@@ -144,6 +150,7 @@ def test_a_list_item_adds_the_activity_the_unread_count_and_the_last_message(spe
         "id",
         "role",
         "other_display_name",
+        "other_party_deleted",
         "asset",
         "activity_at",
         "unread_count",

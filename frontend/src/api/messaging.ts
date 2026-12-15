@@ -58,7 +58,17 @@ const ROLE_AVAILABILITY = {
   owner: ["active", "paused"],
 } as const;
 
-function availabilityMatchesRole(item: { role: "interested" | "owner"; asset: { availability: string } }): boolean {
+type ConversationShape = {
+  role: "interested" | "owner";
+  other_display_name: string | null;
+  other_party_deleted: boolean;
+  asset: { availability: string } | null;
+};
+
+// La otra parte eliminada no tiene alias, y el bien solo falta si lo tenía ella: la superviviente es entonces la interesada
+function isCoherent(item: ConversationShape): boolean {
+  if (item.other_party_deleted && item.other_display_name !== null) return false;
+  if (item.asset === null) return item.other_party_deleted && item.role === "interested";
   return (ROLE_AVAILABILITY[item.role] as readonly string[]).includes(item.asset.availability);
 }
 
@@ -68,8 +78,14 @@ const roleSchema = z.enum(["interested", "owner"]);
 const otherDisplayNameSchema = z.string().max(DISPLAY_NAME_MAX_CODE_POINTS * 4).refine(codePointsBetween(2, DISPLAY_NAME_MAX_CODE_POINTS)).nullable();
 
 export const conversationSchema = z
-  .strictObject({ id: publicIdSchema, role: roleSchema, other_display_name: otherDisplayNameSchema, asset: conversationAssetSchema })
-  .refine(availabilityMatchesRole);
+  .strictObject({
+    id: publicIdSchema,
+    role: roleSchema,
+    other_display_name: otherDisplayNameSchema,
+    other_party_deleted: z.boolean(),
+    asset: conversationAssetSchema.nullable(),
+  })
+  .refine(isCoherent);
 
 export const lastMessageSchema = z.strictObject({
   preview: z.string().max(MAX_PREVIEW_CODE_POINTS * 4).refine(codePointsBetween(1, MAX_PREVIEW_CODE_POINTS)),
@@ -82,12 +98,13 @@ export const conversationListItemSchema = z
     id: publicIdSchema,
     role: roleSchema,
     other_display_name: otherDisplayNameSchema,
-    asset: conversationAssetSchema,
+    other_party_deleted: z.boolean(),
+    asset: conversationAssetSchema.nullable(),
     activity_at: isoDateTime,
     unread_count: z.int().min(0),
     last_message: lastMessageSchema,
   })
-  .refine(availabilityMatchesRole);
+  .refine(isCoherent);
 
 export const conversationPageSchema = z.strictObject({
   results: z.array(conversationListItemSchema).max(MAX_INBOX_PAGE).refine(hasUniqueIds),

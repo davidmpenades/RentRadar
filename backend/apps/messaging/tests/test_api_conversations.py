@@ -27,6 +27,7 @@ ITEM_KEYS = {
     "id",
     "role",
     "other_display_name",
+    "other_party_deleted",
     "asset",
     "activity_at",
     "unread_count",
@@ -348,6 +349,7 @@ def test_the_detail_has_the_shape_of_a_conversation(
         "id": str(conversation.public_id),
         "role": "owner",
         "other_display_name": None,
+        "other_party_deleted": False,
         "asset": {
             "id": str(asset.public_id),
             "title": asset.title,

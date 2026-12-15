@@ -139,3 +139,28 @@ def layer(monkeypatch):
     channel_layers.backends.clear()
     yield get_channel_layer()
     channel_layers.backends.clear()
+
+
+def detach(conversation, **keys):
+    # Lo que deja el borrado de una cuenta: claves nulas, sin pasar por el servicio
+    Conversation.objects.filter(pk=conversation.pk).update(**keys)
+
+
+@pytest.fixture
+def owner_gone(conversation, make_message, interested, owner):
+    owner.display_name = "Marta"
+    owner.save()
+    make_message(sender=owner, text="hola desde el propietario")
+    make_message(sender=interested, text="gracias")
+    detach(conversation, owner=None, asset=None)
+    return conversation
+
+
+@pytest.fixture
+def interested_gone(conversation, make_message, interested, owner):
+    interested.display_name = "Pablo"
+    interested.save()
+    make_message(sender=interested, text="hola")
+    make_message(sender=owner, text="te respondo")
+    detach(conversation, interested=None)
+    return conversation

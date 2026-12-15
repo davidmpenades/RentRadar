@@ -35,7 +35,7 @@ Reglas para todas las tareas:
     - `mark_read`, `listMessages` y el contador siguen funcionando para la superviviente;
     - mutación M6 hecha y anotada; pytest y ruff en verde.
 
-- [ ] **T3. Contrato y pantalla de la superviviente.** RF-6, RF-7, RNF-2, RNF-6
+- [x] **T3. Contrato y pantalla de la superviviente.** RF-6, RF-7, RNF-2, RNF-6
   - Commit: `feat(messaging): show a deleted party and a deleted asset`
   - Toca contrato de la API, privacidad e interfaz.
   - Hecho cuando:

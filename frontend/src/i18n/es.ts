@@ -133,7 +133,9 @@ export const es = {
     party: {
       owner: "Propietario",
       interested: "Interesado",
+      deleted: "Cuenta eliminada",
     },
+    assetDeleted: "Bien eliminado",
     assetStatus: {
       paused: "Pausado",
       unavailable: "No disponible",
@@ -178,6 +180,7 @@ export const es = {
       you: "Tú",
       // {party} va en minúscula y {text} recortado a una línea
       newMessage: "Nuevo mensaje del {party}: {text}",
+      partyGone: "Esta cuenta ya no existe, así que no puedes enviar más mensajes en esta conversación.",
       pausedStrip: "Este bien está en pausa. Podéis seguir escribiéndoos.",
       unavailableStrip: "Este bien no está disponible. Podéis seguir escribiéndoos.",
       errors: {

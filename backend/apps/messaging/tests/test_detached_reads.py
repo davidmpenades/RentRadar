@@ -15,7 +15,7 @@ from apps.messaging.selectors import (
     inbox_page,
     unread_conversation_count,
 )
-from apps.messaging.tests.conftest import NOW
+from apps.messaging.tests.conftest import NOW, detach
 from apps.messaging.tests.helpers import (
     CONVERSATIONS,
     MISSING_ID,
@@ -30,31 +30,6 @@ from apps.messaging.tests.helpers import (
 from apps.messaging.text import MESSAGE_MAX_CODE_POINTS
 
 pytestmark = pytest.mark.django_db
-
-
-def detach(conversation, **keys):
-    # Lo que deja el borrado de una cuenta: claves nulas, sin pasar por el servicio
-    Conversation.objects.filter(pk=conversation.pk).update(**keys)
-
-
-@pytest.fixture
-def owner_gone(conversation, make_message, interested, owner):
-    owner.display_name = "Marta"
-    owner.save()
-    make_message(sender=owner, text="hola desde el propietario")
-    make_message(sender=interested, text="gracias")
-    detach(conversation, owner=None, asset=None)
-    return conversation
-
-
-@pytest.fixture
-def interested_gone(conversation, make_message, interested, owner):
-    interested.display_name = "Pablo"
-    interested.save()
-    make_message(sender=interested, text="hola")
-    make_message(sender=owner, text="te respondo")
-    detach(conversation, interested=None)
-    return conversation
 
 
 def test_the_rule_says_the_other_party_is_gone_when_either_key_is_null():

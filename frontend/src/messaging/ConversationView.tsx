@@ -59,7 +59,7 @@ function BackButton({ onBack }: { onBack: () => void }) {
   );
 }
 
-const stripText = (availability: Conversation["asset"]["availability"]): string | null => {
+const stripText = (availability: NonNullable<Conversation["asset"]>["availability"]): string | null => {
   if (availability === "paused") return es.messaging.conversation.pausedStrip;
   if (availability === "unavailable") return es.messaging.conversation.unavailableStrip;
   return null;
@@ -76,7 +76,7 @@ function Header({
   onBack: (() => void) | null;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
-  const statusLabel = conversation && assetStatusLabel(conversation.asset.availability);
+  const statusLabel = conversation?.asset ? assetStatusLabel(conversation.asset.availability) : null;
   return (
     <header className="flex shrink-0 items-center gap-3 border-b border-ink/10 bg-white px-3 py-2">
       {onBack && <BackButton onBack={onBack} />}
@@ -89,7 +89,7 @@ function Header({
         {conversation && (
           <div className="flex items-center gap-2">
             <p className="min-w-0 truncate text-sm text-muted">
-              <bdi>{conversation.asset.title}</bdi>
+              <bdi>{conversation.asset?.title ?? es.messaging.assetDeleted}</bdi>
             </p>
             {statusLabel && (
               <span className="shrink-0 rounded-full border border-ink/20 px-2 text-sm font-semibold">{statusLabel}</span>
@@ -197,7 +197,14 @@ function History({
           </button>
         )}
       </div>
-      <MessageComposer onSend={onSend} />
+      {conversation.other_party_deleted ? (
+        // Ocupa el sitio del cuadro de escribir; el relleno inferior respeta el área segura como él
+        <p className="min-h-11 shrink-0 border-t border-ink/10 bg-ink/6 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-muted">
+          {es.messaging.conversation.partyGone}
+        </p>
+      ) : (
+        <MessageComposer onSend={onSend} />
+      )}
     </>
   );
 }
@@ -220,13 +227,18 @@ export function ConversationView({ state, now, onBack, onRetry, onLoadOlder, onS
   const { status, conversation } = state;
   const ready = status === "ready" && conversation !== null;
   const title = ready ? (
-    <PartyName role={conversation.role} otherDisplayName={conversation.other_display_name} />
+    <PartyName
+      role={conversation.role}
+      otherDisplayName={conversation.other_display_name}
+      otherPartyDeleted={conversation.other_party_deleted}
+    />
   ) : status === "notFound" ? (
     es.messaging.conversation.notFound
   ) : (
     es.messaging.conversation.title
   );
-  const strip = ready ? stripText(conversation.asset.availability) : null;
+  // Con la otra parte eliminada no se puede seguir escribiendo: la franja de «podéis seguir escribiéndoos» sobra
+  const strip = ready && conversation.asset && !conversation.other_party_deleted ? stripText(conversation.asset.availability) : null;
   return (
     <section aria-labelledby={TITLE_ID} className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
       <Header conversation={ready ? conversation : null} title={title} onBack={onBack} headingRef={headingRef} />
