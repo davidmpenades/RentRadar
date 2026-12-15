@@ -41,7 +41,8 @@ D-3 admite valores nulos en las tres claves de la conversación sin cambiar su a
 
 ### Migración (descrita, no ejecutada)
 - Una migración nueva de la mensajería que cambia las tres claves de la conversación (bien, interesado, propietario) a «admite nulo», sin tocar su acción de borrado ni sus restricciones. [probable] En la base son tres `ALTER COLUMN … DROP NOT NULL`: solo metadatos, sin reescribir la tabla; se verificará con `sqlmigrate` sobre la base de test cuando exista.
-- **Vuelta atrás**: devolver las columnas a «no nulo». Solo es posible si ninguna conversación tiene una clave nula; con conversaciones conservadas de cuentas borradas, la vuelta atrás falla por diseño de la base. El plan decidirá si la vuelta atrás borra antes esas conversaciones (pierde historial de la parte superviviente) o se rechaza.
+- **Nombre previsto**: `messaging.0002_conversation_nullable_keys`.
+- **Vuelta atrás**: devolver las columnas a «no nulo». La base solo lo admite si ninguna conversación tiene una clave nula, así que la vuelta atrás exige borrar antes las conversaciones con alguna clave nula (con sus mensajes, que son el historial de la parte superviviente). En desarrollo solo hay datos de prueba. El plan fija si ese borrado lo hace la propia migración inversa o un paso previo explícito.
 - La migración se aplica con orden expreso del responsable; ninguna orden de esta fase la ejecuta.
 
 ## Usuarios
@@ -91,7 +92,7 @@ Nueve RF (tope 15, objetivo ~8).
   - No se avisa en tiempo real a la otra parte: lo ve al volver a leer la bandeja o la conversación.
 - RF-6: CUANDO la parte superviviente abre su bandeja o la conversación, EL SISTEMA marca que la otra parte está eliminada, no entrega su alias y la muestra como «Cuenta eliminada», sin papel y sin ningún otro dato suyo; si el bien ya no existe, lo muestra como «Bien eliminado».
   - Un bien que sigue existiendo se muestra como hoy.
-  - El bien eliminado no tiene título, foto ni enlace a la ficha.
+  - El bien eliminado no tiene título, foto ni enlace a la ficha; su miniatura es la imagen de la categoría «Otros», que ya existe en el proyecto y que el cliente ya usa como respaldo de cualquier categoría desconocida (no se crea ningún fichero de imagen).
   - La conversación sigue pudiendo leerse y marcarse como leída.
   - «Contactar» sobre un bien borrado responde como sobre un bien inexistente (030).
 - RF-7: SI la parte superviviente envía un mensaje a una conversación cuya otra parte ya no existe, ENTONCES EL SISTEMA no guarda nada y responde con el mismo 404 uniforme que ya existe; la interfaz sustituye el cuadro de escribir por un texto.
@@ -106,7 +107,7 @@ Nueve RF (tope 15, objetivo ~8).
 ### Privacidad
 - RF-9: CUANDO una persona abre `/privacy`, EL SISTEMA le explica cómo pedir el borrado, qué se borra, qué conserva y ve la otra parte, qué queda tras el borrado y en qué plazo se atiende, y deja de decir que los mensajes se conservan «sin límite de tiempo» y que el borrado «aún no existe».
   - Dice que la petición se atiende cuando llega desde el correo de la cuenta y se confirma respondiendo al correo del responsable.
-  - El texto sigue marcado «pendiente de revisión legal». El texto propuesto, palabra por palabra, está en «Textos nuevos».
+  - El texto sigue marcado «pendiente de revisión legal». El texto, palabra por palabra, está en «Textos nuevos».
 
 ## Requisitos no funcionales
 Ocho RNF.
@@ -186,7 +187,7 @@ Ocho RNF.
 |---|---|
 | Nombre de la otra parte, en la bandeja y en la cabecera | `Cuenta eliminada` (sin papel y sin alias) |
 | Título del bien cuando ya no existe | `Bien eliminado` |
-| Miniatura del bien cuando ya no existe | imagen neutra decorativa, sin texto alternativo |
+| Miniatura del bien cuando ya no existe | imagen de la categoría «Otros» (la que ya existe como respaldo), decorativa y sin texto alternativo |
 | Sustituto del cuadro de escribir | `Esta cuenta ya no existe, así que no puedes enviar más mensajes en esta conversación.` |
 | Error al enviar con la pantalla ya abierta (texto existente) | `Esta conversación ya no está disponible.` |
 
@@ -210,13 +211,13 @@ Ocho RNF.
 | Cuenta que ya no existe | `La cuenta ya no existe.` |
 
 ### Política de privacidad (sección «Mensajes entre usuarios» y «Cómo ejercer tus derechos»)
-Sustituye el párrafo de conservación y añade el del borrado. Texto propuesto; los plazos son decisión abierta (D-11):
+Sustituye el párrafo de conservación y añade el del borrado. Los plazos son los de D-11:
 - Conservación (sustituye a «Se conservan sin límite de tiempo…»): `Los mensajes se conservan mientras exista la cuenta de la persona que los escribió; no hay borrado automático. En esta versión nadie puede editar ni borrar un mensaje suelto.`
-- Borrado de la cuenta: `Puedes pedir que se elimine tu cuenta escribiendo a admin@rentradar.es desde el correo de la cuenta. Te responderemos a ese correo para confirmar que la petición es tuya y, una vez confirmada, la eliminaremos en un máximo de 30 días. Se borran tu cuenta, tu alias, tus bienes con sus fotos y los mensajes que has escrito. La otra persona de cada conversación conserva la conversación y sus propios mensajes y verá «Cuenta eliminada» en lugar de tu alias; una conversación que se queda sin mensajes se borra entera. Si más adelante quieres volver, tendrás que registrarte de nuevo como cuenta nueva, sin tu historial.`
+- Borrado de la cuenta: `Puedes pedir que se elimine tu cuenta escribiendo a admin@rentradar.es desde el correo de la cuenta. Te responderemos a ese correo para confirmar que la petición es tuya y, una vez confirmada, la eliminaremos en el plazo de un mes. Se borran tu cuenta, tu alias, tus bienes con sus fotos y los mensajes que has escrito. La otra persona de cada conversación conserva la conversación y sus propios mensajes y verá «Cuenta eliminada» en lugar de tu alias; una conversación que se queda sin mensajes se borra entera. Si más adelante quieres volver, tendrás que registrarte de nuevo como cuenta nueva, sin tu historial.`
 - Qué queda: `Tras eliminarla se conserva el registro interno de que se eliminó (la fecha y un número interno, sin tu correo ni tu alias) y el correo de tu petición y de su confirmación durante 12 meses. Las fotos y la ficha de tus bienes pueden seguir viéndose en la memoria del navegador hasta 5 minutos.`
 
 ## Decisiones
-Una sola serie D-n. «Tomada»: decidida por el responsable (15-12-2026). «Abierta»: propuesta de esta spec, pendiente de decisión.
+Una sola serie D-n, todas decididas por el responsable (15-12-2026). Ninguna queda abierta.
 | Decisión | Estado | Elegida | Qué evita |
 |---|---|---|---|
 | D-1 quién y cómo | tomada | Solo un superusuario, con una acción propia del panel, y solo sobre cuentas sin marca de personal ni de superusuario; la acción y la página estándar de borrado de Django para cuentas se desactivan | Borrar personal (último superusuario, historial de acciones que cae con la cuenta) y la página estándar, bloqueada por las claves protegidas |
@@ -229,9 +230,9 @@ Una sola serie D-n. «Tomada»: decidida por el responsable (15-12-2026). «Abie
 | D-8 carreras | tomada | Lo que pierde una carrera con el borrado recibe la respuesta existente de «no disponible» (el 404 uniforme), nunca un error del servidor; solo se prueba el caso determinista (escribir en una conversación cuya otra parte ya no existe); las ventanas de carrera, límite | Tests no deterministas |
 | D-9 identidad | tomada | Procedimiento y no código: solo se atiende la petición enviada desde el correo de la cuenta y confirmada respondiendo a un correo del responsable (una frase en `/privacy`); se pueden borrar cuentas pendientes; SPF, DKIM y el acceso al panel por túnel son de la 011 y el riesgo del panel se declara como límite | Código de verificación que no sustituye al procedimiento |
 | D-10 registro | tomada | La entrada del historial lleva solo «User N», la hora y quién borró; se comprobó que las entradas anteriores de la cuenta no guardan correo (el texto del modelo es «User N» desde su primer commit), así que el servicio no las borra; «sin datos personales» pasa a «seudónimo» | Prometer un anonimato que el número y la hora no dan |
-| D-11 plazos de `/privacy` | abierta | Propuesta: atender en un máximo de 30 días desde la confirmación (el RGPD pide un mes, art. 12.3); conservar el correo de la petición y de su confirmación 12 meses como prueba de haberla atendido; los mensajes, mientras exista la cuenta, sin borrado automático; revisión legal pendiente | Dejar «sin límite de tiempo» o prometer un plazo que no se cumple |
-| D-12 bien nulo en el contrato | abierta | Propuesta: cuando el bien ya no existe, el bien de la conversación llega nulo y la interfaz muestra «Bien eliminado» (el bien solo desaparece con el borrado de su propietario, así que es siempre a la vez que «Cuenta eliminada»); no se guarda una copia del título ni de la foto | Conservar datos del propietario borrado y un título «fantasma» |
-| D-13 respuesta de D-8 | abierta | Propuesta: «la respuesta que ya existe» es el 404 uniforme de la mensajería con el texto existente «Esta conversación ya no está disponible.»; hoy no hay otra respuesta específica de «no disponible» al enviar | Inventar un código nuevo |
+| D-11 plazos de `/privacy` | tomada | Atender la petición en el plazo de un mes desde la confirmación (RGPD, art. 12.3); conservar el correo de la petición y de su confirmación 12 meses como prueba de haberla atendido; los mensajes, mientras exista la cuenta, sin borrado automático; revisión legal pendiente | Dejar «sin límite de tiempo» o prometer un plazo que no se cumple |
+| D-12 bien nulo en el contrato | tomada | Cuando el bien ya no existe, el bien de la conversación llega nulo y la interfaz muestra «Bien eliminado» con la imagen de la categoría «Otros», que ya existe (el bien solo desaparece con el borrado de su propietario, así que es siempre a la vez que «Cuenta eliminada»); no se guarda una copia del título ni de la foto | Conservar datos del propietario borrado, un título «fantasma» y un fichero de imagen nuevo |
+| D-13 respuesta de D-8 | tomada | «La respuesta que ya existe» es el 404 uniforme de la mensajería con el texto existente «Esta conversación ya no está disponible.»; hoy no hay otra respuesta específica de «no disponible» al enviar | Inventar un código nuevo |
 
 ## Riesgos aceptados
 - El panel no limita intentos de entrada ni tiene segundo factor hasta la 011: una sesión de superusuario comprometida puede borrar cuentas (una a una, D-2) de forma irreversible. Lo mitigan el historial y la confirmación.
@@ -244,7 +245,4 @@ Una sola serie D-n. «Tomada»: decidida por el responsable (15-12-2026). «Abie
 - Nada en la base impide una conversación con las dos partes nulas; la evita el servicio.
 
 ## Dudas abiertas
-- [NECESITA ACLARACIÓN] D-11: plazo de atención (30 días) y conservación del correo de la petición (12 meses).
-- [NECESITA ACLARACIÓN] D-12: el bien nulo en el contrato y «Bien eliminado» con imagen neutra, sin copia del título.
-- [NECESITA ACLARACIÓN] D-13: confirmar que la respuesta de D-8 es el 404 uniforme existente y su texto.
-- [NECESITA ACLARACIÓN] Maqueta: la confirmación del panel y la conversación de la superviviente (bandeja, cabecera y sustituto del cuadro de escribir) deberían verse antes de aprobar; el panel nunca se ha abierto en navegador con diseño propio.
+Ninguna.
