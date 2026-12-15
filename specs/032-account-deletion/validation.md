@@ -40,7 +40,7 @@ Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo proba
 | RNF-1 permisos | cumple | pytest (`test_admin_deletion` por cada fila de la tabla de permisos; `test_admin`: la acción y la página estándar siguen cerradas). |
 | RNF-2 privacidad | cumple | pytest (`test_account_deletion`: ningún mensaje ni fila con el texto centinela, el alias y el texto no salen en ninguna respuesta de la superviviente; `test_api_detached`). Mutaciones M1, M2 y M2b. |
 | RNF-3 guarda | cumple | pytest (`test_account_deletion`: un borrado directo sigue parado por `PROTECT`; `test_architecture`: tres escrituras en los bienes). |
-| RNF-4 sesiones | con límite | pytest (`test_account_deletion`: la cookie antigua no autentica y la fila de sesión sigue; `test_consumer`: la revalidación cierra el canal cuando la sesión deja de resolverse). Navegador: con la cookie de la cuenta borrada, una conexión nueva se abre y se cierra con el código 4403. El cierre del canal que ya estaba abierto no se pudo observar directamente (ver «Límites»). |
+| RNF-4 sesiones | cumple | pytest (`test_account_deletion`: la cookie antigua no autentica y la fila de sesión sigue; `test_consumer`: la revalidación cierra el canal cuando la sesión deja de resolverse). Navegador: un canal abierto con la sesión de una cuenta que se borra se cierra con el código 4401 a los 21 s del borrado (ver «Datos de prueba y recorrido»). |
 | RNF-5 recurso ajeno | cumple | pytest (`test_detached_reads`: un tercero recibe el 404 uniforme en detalle, historial, envío y lectura, y un visitante 401). Mutación M6. |
 | RNF-6 contrato | cumple | pytest (`test_api_contract`), vitest (`messaging.test`: forma anterior, alias con la cuenta eliminada y bien nulo con la otra parte viva o con el papel de propietario son inválidos) y `api:check`. |
 | RNF-7 datos que quedan | cumple | `docs/security.md` y `docs/architecture.md` («Borrado de cuenta (032)»). |
@@ -48,6 +48,7 @@ Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo proba
 
 ## Mutaciones
 Cada una hace fallar algún test; después se restaura el fichero (hash igual al de antes) y la suite vuelve a pasar.
+Los hashes son los de cada fichero en el momento de la mutación; después, `_is_protected` se renombró a `is_protected_account` y se acortaron comentarios, y la suite completa se repitió al final: 5 856 pasadas y 59 omitidas, `ruff` limpio.
 | Mutación | Fichero | Hash de antes → mutado | Tests que fallan |
 |---|---|---|---|
 | M1 sin borrar los mensajes de la cuenta | `messaging/services.py` | `3c80b6c1…` → `dd7f44d7…` | 7 de `test_detach_account` |
@@ -74,7 +75,7 @@ Cada una hace fallar algún test; después se restaura el fichero (hash igual al
 
 **Ficheros del volumen.** 24 antes del borrado y 12 después; ninguno de los 12 ficheros (6 fotos, grande y miniatura) de `t32-a` existe. Las rutas públicas de los bienes de `t32-a` dan 404, la de una foto que su bandeja había cargado también, y el bien de `t32-b` sigue activo en su lista y en la ficha pública.
 
-**Canal de avisos.** Con la cookie de `t32-a`, una conexión nueva se abre y se cierra con el código 4403. Al cerrar la pestaña de `t32-a`, más de un minuto después del borrado, el número de conexiones establecidas del servidor no baja.
+**Canal de avisos.** Con el origen que el servidor admite en desarrollo (`http://localhost:5173`) y la sesión de `t32-b`, un canal queda abierto (comprobado a los 4 s). Se borra `t32-b` con el servicio a las 14:33:19 y el canal se cierra con el código 4401 («sin sesión») a las 14:33:40, 21 s después del borrado y dentro de los 30 s de la revalidación; la propia página pasa a la pantalla de acceso. Con el origen `http://127.0.0.1:5173` el servidor cierra todos los canales con el 4403 (guard de origen), también para una cuenta viva, así que las comprobaciones del canal se hacen siempre desde `localhost`.
 
 **Borrado de `t31-a` con `t30-b` como superviviente.** La confirmación de `t31-a` dice 0 bienes, 0 fotos, 1 mensaje de la cuenta y 1 conversación conservada. Tras confirmar, la bandeja de `t30-b` pasa de la conversación con un interesado sin nombre a la misma conversación con `other_party_deleted: true`, con su bien `Prueba 030 patinete de t30-b` y sin nombre (m09); la otra conversación de `t30-b` y la bandeja completa de `t30-a` son idénticas antes y después.
 
@@ -83,7 +84,6 @@ Cada una hace fallar algún test; después se restaura el fichero (hash igual al
 - Abrir una conversación o subir una foto en la ventana del borrado puede dar un error del servidor, sin dejar datos a medias; el envío sí está cubierto con la relectura bajo bloqueo.
 - Los botones de la confirmación miden 34 y 35 px de alto (estilo estándar del panel de Django, no un diseño propio): por debajo de los 44 px de la constitución.
 - El panel estándar de Django emite en consola «Permissions policy violation: unload» en la lista y en la ficha de usuario; la página de confirmación de esta spec no la emite.
-- El cierre del canal ya abierto de la cuenta borrada no se observó directamente: el servidor no registra los cierres. Lo cubren `test_consumer` y el rechazo con 4403 de una conexión nueva.
 - No se creó una conversación de `t32-a` con un bien ajeno sin respuesta, para no tocar datos de otras cuentas.
 - Las cifras de la confirmación son las del momento y pueden cambiar antes de confirmar.
 - El borrado no se puede deshacer y no hay copia del historial.

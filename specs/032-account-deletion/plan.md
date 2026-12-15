@@ -76,7 +76,7 @@ Ninguna cambia un RF. Lo que choca con la spec va en «Conflictos con la spec (r
 | `backend/apps/assets/services.py` | M (T5) | `delete_owned_assets(*, owner_id) -> None` | RF-3 |
 | `backend/apps/assets/selectors.py` | M (T6) | `owned_asset_count(*, owner_id)` | RF-1 |
 | `backend/apps/assets/tests/test_architecture.py` | M (T5) | `WRITE_FUNCTIONS` pasa a tres funciones | RNF-3 |
-| `backend/apps/users/deletion.py` | C (T5, T6) | `delete_account`, `deletion_summary`, `AccountGone`, `StaffAccount` y la regla `_is_protected` | RF-1–RF-5, RF-8, RNF-3 |
+| `backend/apps/users/deletion.py` | C (T5, T6) | `delete_account`, `deletion_summary`, `AccountGone`, `StaffAccount` y la regla `is_protected_account` | RF-1–RF-5, RF-8, RNF-3 |
 | `backend/apps/users/deletion_texts.py` | C (T6) | Textos del panel y plurales, puros | RF-1, RF-2, RF-4 |
 | `backend/apps/users/tests/conftest.py` | C (T5) | Cuentas, bienes, fotos con ficheros en `tmp_path`, conversaciones y mensajes (segunda copia de los ayudantes de la mensajería) | — |
 | `backend/apps/users/tests/test_account_deletion.py` | C (T5) | Servicio de borrado, la medición opcional incluida | RF-3, RF-4, RF-5, RF-8, RNF-2, RNF-3, RNF-4 |
@@ -179,7 +179,7 @@ Otros métodos en la URL propia → 405.
   1. `lock_account(user_id)`: el bloqueo consultivo de la mensajería con `sender_lock_key`. Un envío o una apertura de esa cuenta en curso termina antes o llega después.
   2. `User.objects.select_for_update().filter(pk=user_id).first()`:
      - si es `None`, se guarda `AccountGone` como fallo;
-     - si `_is_protected(is_staff, is_superuser)`, se guarda `StaffAccount`.
+     - si `is_protected_account(is_staff, is_superuser)`, se guarda `StaffAccount`.
   3. `detach_account(user_id=…)` (mensajería; ver abajo).
   4. `keys = delete_photo_records_of_owner(owner_id=…)` (fotos).
   5. `delete_owned_assets(owner_id=…)` (bienes). Si quedara una referencia, `PROTECT` lanza y la transacción entera se deshace.
@@ -192,7 +192,7 @@ Otros métodos en la URL propia → 405.
 
   Si la confirmación falla, la excepción sale antes de tocar ficheros: nunca queda un registro sin ficheros.
 - Orden de bloqueos: primero el consultivo y después la fila. Evita un abrazo mortal con un envío de la propia cuenta. Ese envío tiene el consultivo y, al confirmar, la FK diferida pide `FOR KEY SHARE` sobre la fila de la cuenta; si el borrado tuviera ya `FOR UPDATE` sobre la fila y esperara al consultivo, se bloquearían el uno al otro.
-- `_is_protected` es la **única** regla de «cuenta de personal». La usan el resumen, el servicio y el enlace de la ficha.
+- `is_protected_account` es la **única** regla de «cuenta de personal». La usan el resumen, el servicio y el enlace de la ficha.
 
 **`messaging/services.py`.**
 - `lock_account(user_id)`: es la `_lock_account` de hoy, hecha pública. Se actualizan sus dos llamadas.
@@ -269,7 +269,7 @@ Otros métodos en la URL propia → 405.
     | éxito | `result_message(n)` |
 
     Después, redirige a la lista.
-- `render_change_form` añade `can_delete_account` = permiso y no `_is_protected(obj)`.
+- `render_change_form` añade `can_delete_account` = permiso y no `is_protected_account(obj)`.
 
 ## Interfaz
 **Mensajería (cliente).**
@@ -330,7 +330,7 @@ En la ficha, un `li` en `object-tools-items` con «Eliminar la cuenta selecciona
 | D-P4 Historial | a) el servicio escribe `LogEntry.log_actions` dentro de la transacción; b) `log_deletions` del panel antes de llamar; c) el panel, después | a | b deja una entrada falsa si el borrado falla (o obliga a quitar `durable`). c puede perder la entrada | El servicio conoce `LogEntry` y recibe `actor_id` |
 | D-P5 Mecanismo del panel | a) URL propia `<id>/delete-account/` (GET confirma, POST ejecuta), la acción de la lista redirige y la ficha enlaza; b) la acción pinta la página y esta vuelve a la lista (patrón `delete_selected`), con otra vista para la ficha; c) solo la lista | a | b: dos caminos de confirmación. c incumple RF-1 | Sobrescribir `get_urls`, `changelist_view` y `render_change_form` |
 | D-P6 Permiso | a) `has_delete_account_permission` = superusuario activo; b) permiso de modelo `delete_account` en `Meta.permissions` | a | b se puede asignar a personal (contradice D-1) y necesita una migración en `users` | Ninguno |
-| D-P7 Regla de personal | a) una función `_is_protected` en el servicio, usada por todos; b) comprobar solo en el panel | a | b deja el servicio sin defensa y la mutación obligatoria sin efecto | Ninguno |
+| D-P7 Regla de personal | a) una función `is_protected_account` en el servicio, usada por todos; b) comprobar solo en el panel | a | b deja el servicio sin defensa y la mutación obligatoria sin efecto | Ninguno |
 | D-P8 Selección vacía | a) sobrescribir `changelist_view` para la acción propia; b) aceptar el mensaje de Django | a (P-4) | b incumple el texto de RF-2 | Depende de un detalle interno de Django: se revisa al actualizarlo |
 | D-P9 «Otra parte eliminada» | a) regla pura `other_party_gone` con `interested_id` y `owner_id` en las filas; b) anotación SQL | a | b repite la regla en SQL y en el envío | Dos columnas más en las filas (no salen por la lista blanca) |
 | D-P10 Envío con carrera | a) releer la conversación con `select_for_update` dentro de la transacción; b) solo la lectura de fuera; c) capturar el `IntegrityError` de la confirmación | a | b: 500 si la conversación se borra entre medias. c: un error de la BD como control de flujo | Una consulta más por envío |
@@ -433,7 +433,7 @@ Procedimiento de la 030, como en la 031:
 | M2b | Cliente: quitar la regla «otra parte eliminada ⇒ alias nulo» de los esquemas y la rama `deleted` de `party.ts` | vitest: «alias con la otra parte eliminada → `invalid`» y «la presentación eliminada ignora el alias» | T3 |
 | M3 | `messaging/services.py`: los `update` de `detach_account` sin `last_message_at` | «La actividad es el último mensaje de la superviviente» | T4 |
 | M4 | `users/deletion.py`: `delete_account` devuelve 0 sin llamar a `discard_photo_files` | «Los ficheros de la cuenta ya no están» y el aviso de fallos | T5 |
-| M5 | `users/deletion.py`: `_is_protected` devuelve siempre `False` | Servicio: «una cuenta de personal no se borra». Panel: el POST directo sobre una cuenta de personal y la del propio superusuario | T5 y T7 |
+| M5 | `users/deletion.py`: `is_protected_account` devuelve siempre `False` | Servicio: «una cuenta de personal no se borra». Panel: el POST directo sobre una cuenta de personal y la del propio superusuario | T5 y T7 |
 | M6 | `messaging/selectors.py`: `conversation_for_participant` sin `participant_condition(user_id)` | El tercero que lee una conversación con la cuenta eliminada (500 en lugar del 404 uniforme), además de los tests de la 030 | T2 |
 
 ## Datos de prueba y recorrido de validación

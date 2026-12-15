@@ -31,7 +31,7 @@ class DeletionSummary:
     conversations_kept: int
 
 
-def _is_protected(*, is_staff, is_superuser):
+def is_protected_account(*, is_staff, is_superuser):
     # La única regla de «cuenta de personal»: esas cuentas no se borran desde aquí
     return is_staff or is_superuser
 
@@ -47,7 +47,9 @@ def delete_account(*, user_id, actor_id, storage) -> int:
         user = User.objects.select_for_update().filter(pk=user_id).first()
         if user is None:
             failure = AccountGone()
-        elif _is_protected(is_staff=user.is_staff, is_superuser=user.is_superuser):
+        elif is_protected_account(
+            is_staff=user.is_staff, is_superuser=user.is_superuser
+        ):
             failure = StaffAccount()
         else:
             detach_account(user_id=user_id)
@@ -81,7 +83,7 @@ def deletion_summary(*, user_id) -> DeletionSummary:
     if row is None:
         raise AccountGone
     email, is_staff, is_superuser = row
-    if _is_protected(is_staff=is_staff, is_superuser=is_superuser):
+    if is_protected_account(is_staff=is_staff, is_superuser=is_superuser):
         raise StaffAccount
     messages, deleted, kept = account_messaging_totals(user_id=user_id)
     return DeletionSummary(

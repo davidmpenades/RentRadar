@@ -14,9 +14,9 @@ from apps.users import deletion_texts
 from apps.users.deletion import (
     AccountGone,
     StaffAccount,
-    _is_protected,
     delete_account,
     deletion_summary,
+    is_protected_account,
 )
 from apps.users.deletion_texts import deletion_lines, kept_line, result_message
 from apps.users.models import User
@@ -110,7 +110,9 @@ class UserAdmin(admin.ModelAdmin):
         can_delete = bool(
             obj is not None
             and self.has_delete_account_permission(request)
-            and not _is_protected(is_staff=obj.is_staff, is_superuser=obj.is_superuser)
+            and not is_protected_account(
+                is_staff=obj.is_staff, is_superuser=obj.is_superuser
+            )
         )
         context.update(
             can_delete_account=can_delete,

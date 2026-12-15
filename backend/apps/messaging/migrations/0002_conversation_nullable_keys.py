@@ -16,8 +16,7 @@ def delete_detached_conversations(apps, schema_editor):
     )
     message_model.objects.using(alias).filter(conversation__in=detached).delete()
     detached.delete()
-    # Las claves diferidas dejan comprobaciones pendientes y PostgreSQL no admite
-    # un ALTER TABLE con ellas en la misma transacción
+    # PostgreSQL no admite un ALTER TABLE con comprobaciones diferidas pendientes
     with schema_editor.connection.cursor() as cursor:
         cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
 
@@ -39,8 +38,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        # Un AlterField de Django suelta y recrea también cada restricción de clave
-        # foránea: aquí solo cambia la admisión de nulos, sin tocar las restricciones
+        # Un AlterField recrearía las claves foráneas; aquí solo cambia la admisión de nulos
         migrations.SeparateDatabaseAndState(
             database_operations=[
                 migrations.RunSQL(

@@ -12,8 +12,7 @@ from apps.messaging.text import MESSAGE_MAX_CODE_POINTS
 class Conversation(models.Model):
     # Opaco para el público: la clave primaria nunca sale de la API
     public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
-    # Las tres claves quedan nulas cuando se borra la cuenta de una de las partes:
-    # la otra conserva la conversación
+    # Las tres claves quedan nulas al borrar una cuenta; la otra parte la conserva
     # Por cadena: la app de mensajes no importa el modelo del bien
     asset = models.ForeignKey(
         "assets.Asset", on_delete=models.PROTECT, null=True, related_name="+"
