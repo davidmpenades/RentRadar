@@ -42,6 +42,11 @@ def sender_lock_key(user_id: int) -> int:
     return (MESSAGING_LOCK_NAMESPACE << 32) | user_id
 
 
+def other_party_gone(*, interested_id: int | None, owner_id: int | None) -> bool:
+    # La superviviente conserva una de las dos claves; la nula es la cuenta borrada
+    return interested_id is None or owner_id is None
+
+
 def availability_for(role: str, *, status: str, owner_active: bool) -> str:
     if role == "owner":
         return "active" if status == AssetStatus.ACTIVE else "paused"

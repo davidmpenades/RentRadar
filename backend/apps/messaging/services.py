@@ -20,6 +20,7 @@ from apps.messaging.rules import (
     MESSAGE_WINDOW,
     MESSAGES_PER_WINDOW,
     limit_wait,
+    other_party_gone,
     sender_lock_key,
 )
 from apps.messaging.selectors import (
@@ -27,6 +28,7 @@ from apps.messaging.selectors import (
     conversation_for_participant,
     conversations_opened_since,
     interested_conversation,
+    locked_conversation_for_participant,
     message_by_attempt,
     message_id_in,
     recent_message_count,
@@ -42,7 +44,7 @@ def _aware(moment):
     return moment
 
 
-def _lock_account(user_id):
+def lock_account(user_id):
     # Serializa las altas de una cuenta hasta el fin de la transacción
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(%s)", [sender_lock_key(user_id)])
@@ -58,7 +60,7 @@ def _opening_wait(user_id, now):
 def open_conversation(*, user_id, asset_public_id, clock):
     failure = None
     with transaction.atomic(durable=True):
-        _lock_account(user_id)
+        lock_account(user_id)
         existing = interested_conversation(
             asset_public_id=asset_public_id, interested_id=user_id
         )
@@ -97,6 +99,12 @@ def _sending_wait(user_id, now):
     return limit_wait(oldest, count, now, MESSAGE_WINDOW, MESSAGES_PER_WINDOW)
 
 
+def _other_party_gone(conversation):
+    return other_party_gone(
+        interested_id=conversation["interested_id"], owner_id=conversation["owner_id"]
+    )
+
+
 def _row_of(message):
     return {field: getattr(message, field) for field in MESSAGE_FIELDS}
 
@@ -107,7 +115,8 @@ def send_message(*, user_id, conversation_public_id, client_id, raw_text, clock)
     conversation = conversation_for_participant(
         public_id=conversation_public_id, user_id=user_id
     )
-    if conversation is None:
+    # Si la otra parte ya no existe, responde igual que una conversación inexistente
+    if conversation is None or _other_party_gone(conversation):
         raise ConversationNotFound
     error = message_text_error(raw_text)
     if error is not None:
@@ -119,35 +128,42 @@ def send_message(*, user_id, conversation_public_id, client_id, raw_text, clock)
 
     failure = None
     with transaction.atomic(durable=True):
-        _lock_account(user_id)
-        existing = message_by_attempt(
-            conversation_id=conversation["pk"], sender_id=user_id, client_id=attempt
+        lock_account(user_id)
+        # La lectura de fuera pudo ser anterior a un borrado: la que vale es esta
+        current = locked_conversation_for_participant(
+            public_id=conversation_public_id, user_id=user_id
         )
-        if existing is not None:
-            if existing["text"] == text:
-                return existing, False
-            failure = MessageInputError("client_id", "client_id_reused")
+        if current is None or _other_party_gone(current):
+            failure = ConversationNotFound()
         else:
-            # El reloj se lee con la cuenta ya bloqueada: la ventana no se adelanta
-            now = _aware(clock())
-            wait = _sending_wait(user_id, now)
-            if wait is None:
-                message = Message.objects.create(
-                    conversation_id=conversation["pk"],
-                    sender_id=user_id,
-                    client_id=attempt,
-                    text=text,
-                    created_at=now,
-                )
-                Conversation.objects.filter(pk=conversation["pk"]).update(
-                    last_message_at=now
-                )
-                announce_after_commit(
-                    user_ids={conversation["interested_id"], conversation["owner_id"]},
-                    conversation_public_id=conversation["public_id"],
-                )
+            existing = message_by_attempt(
+                conversation_id=current["pk"], sender_id=user_id, client_id=attempt
+            )
+            if existing is not None:
+                if existing["text"] == text:
+                    return existing, False
+                failure = MessageInputError("client_id", "client_id_reused")
             else:
-                failure = LimitReached(wait)
+                # El reloj se lee con la cuenta ya bloqueada: la ventana no se adelanta
+                now = _aware(clock())
+                wait = _sending_wait(user_id, now)
+                if wait is None:
+                    message = Message.objects.create(
+                        conversation_id=current["pk"],
+                        sender_id=user_id,
+                        client_id=attempt,
+                        text=text,
+                        created_at=now,
+                    )
+                    Conversation.objects.filter(pk=current["pk"]).update(
+                        last_message_at=now
+                    )
+                    announce_after_commit(
+                        user_ids={current["interested_id"], current["owner_id"]},
+                        conversation_public_id=current["public_id"],
+                    )
+                else:
+                    failure = LimitReached(wait)
 
     # Fuera del bloque y de cualquier except: sin contexto ni valores
     if failure is not None:

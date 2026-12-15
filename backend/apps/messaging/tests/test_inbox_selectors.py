@@ -22,6 +22,8 @@ pytestmark = pytest.mark.django_db
 DETAIL_KEYS = {
     "public_id",
     "role",
+    "interested_id",
+    "owner_id",
     "other_display_name",
     "asset_public_id",
     "asset_title",
@@ -88,6 +90,8 @@ def test_the_detail_has_exactly_the_planned_keys(conversation, interested, asset
     assert set(row) == DETAIL_KEYS
     assert row["public_id"] == conversation.public_id
     assert row["role"] == "interested"
+    assert row["interested_id"] == interested.pk
+    assert row["owner_id"] == conversation.owner_id
     assert row["asset_public_id"] == asset.public_id
     assert row["asset_title"] == asset.title
     assert row["asset_category_slug"] == "pool"

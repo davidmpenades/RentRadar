@@ -24,7 +24,7 @@ Reglas para todas las tareas:
     - un test de la migración recorre la vuelta atrás con una conversación desligada y una intacta;
     - `test_migrations.py` sin cambios pendientes; pytest y ruff en verde.
 
-- [ ] **T2. Lecturas y envío con claves nulas.** RF-6, RF-7, RNF-5, RNF-8
+- [x] **T2. Lecturas y envío con claves nulas.** RF-6, RF-7, RNF-5, RNF-8
   - Commit: `feat(messaging): serve conversations whose other party is gone`
   - Toca seguridad (recurso ajeno) y privacidad.
   - Hecho cuando:
