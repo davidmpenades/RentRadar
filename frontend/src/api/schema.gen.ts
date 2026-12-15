@@ -325,7 +325,8 @@ export interface components {
             readonly id: string;
             readonly role: string;
             readonly other_display_name: string | null;
-            readonly asset: components["schemas"]["ConversationAsset"];
+            readonly other_party_deleted: boolean;
+            readonly asset: components["schemas"]["ConversationAsset"] | null;
         };
         ConversationAsset: {
             /** Format: uuid */
@@ -341,7 +342,8 @@ export interface components {
             readonly id: string;
             readonly role: string;
             readonly other_display_name: string | null;
-            readonly asset: components["schemas"]["ConversationAsset"];
+            readonly other_party_deleted: boolean;
+            readonly asset: components["schemas"]["ConversationAsset"] | null;
             /** Format: date-time */
             readonly activity_at: string;
             readonly unread_count: number;

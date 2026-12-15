@@ -1,0 +1,8 @@
+{% extends "admin/change_form.html" %}
+
+{% block object-tools-items %}
+{% if can_delete_account %}
+<li><a href="{{ delete_account_url }}">{{ delete_account_label }}</a></li>
+{% endif %}
+{{ block.super }}
+{% endblock %}

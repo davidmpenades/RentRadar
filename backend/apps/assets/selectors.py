@@ -162,3 +162,7 @@ def asset_ids_by_title(*, owner_email, titles) -> dict[str, int]:
             "title", "pk"
         )
     )
+
+
+def owned_asset_count(*, owner_id) -> int:
+    return Asset.objects.filter(owner_id=owner_id).count()

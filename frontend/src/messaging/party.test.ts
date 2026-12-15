@@ -12,11 +12,20 @@ describe("otherPartyRole", () => {
 
 describe("otherPartyPresentation", () => {
   it("con alias lo da junto al papel de la otra parte", () => {
-    expect(otherPartyPresentation("interested", "Marta")).toEqual({ alias: "Marta", role: es.messaging.party.owner });
-    expect(otherPartyPresentation("owner", "Luis")).toEqual({ alias: "Luis", role: es.messaging.party.interested });
+    expect(otherPartyPresentation("interested", "Marta", false)).toEqual({ kind: "party", alias: "Marta", role: es.messaging.party.owner });
+    expect(otherPartyPresentation("owner", "Luis", false)).toEqual({ kind: "party", alias: "Luis", role: es.messaging.party.interested });
   });
 
   it("sin alias (nulo) da solo el papel", () => {
-    expect(otherPartyPresentation("interested", null)).toEqual({ alias: null, role: es.messaging.party.owner });
+    expect(otherPartyPresentation("interested", null, false)).toEqual({ kind: "party", alias: null, role: es.messaging.party.owner });
+  });
+
+  it("con la otra parte eliminada no da ni alias ni papel", () => {
+    expect(otherPartyPresentation("interested", null, true)).toEqual({ kind: "deleted" });
+    expect(otherPartyPresentation("owner", null, true)).toEqual({ kind: "deleted" });
+  });
+
+  it("con la otra parte eliminada ignora un alias que llegara", () => {
+    expect(otherPartyPresentation("interested", "Marta", true)).toEqual({ kind: "deleted" });
   });
 });

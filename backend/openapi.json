@@ -2051,19 +2051,25 @@
                         "nullable": true,
                         "maxLength": 30
                     },
+                    "other_party_deleted": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "asset": {
                         "allOf": [
                             {
                                 "$ref": "#/components/schemas/ConversationAsset"
                             }
                         ],
-                        "readOnly": true
+                        "readOnly": true,
+                        "nullable": true
                     }
                 },
                 "required": [
                     "asset",
                     "id",
                     "other_display_name",
+                    "other_party_deleted",
                     "role"
                 ]
             },
@@ -2120,13 +2126,18 @@
                         "nullable": true,
                         "maxLength": 30
                     },
+                    "other_party_deleted": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "asset": {
                         "allOf": [
                             {
                                 "$ref": "#/components/schemas/ConversationAsset"
                             }
                         ],
-                        "readOnly": true
+                        "readOnly": true,
+                        "nullable": true
                     },
                     "activity_at": {
                         "type": "string",
@@ -2153,6 +2164,7 @@
                     "id",
                     "last_message",
                     "other_display_name",
+                    "other_party_deleted",
                     "role",
                     "unread_count"
                 ]

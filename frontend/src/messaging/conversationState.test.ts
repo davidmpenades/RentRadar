@@ -39,6 +39,7 @@ const conversation: Conversation = {
   id: uuid(500),
   role: "interested",
   other_display_name: null,
+  other_party_deleted: false,
   asset: { id: uuid(900), title: "Bien", category_slug: "kayak", photo_id: null, availability: "available" },
 };
 

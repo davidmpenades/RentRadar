@@ -86,7 +86,7 @@ Pendiente:
 - Servir las fotos: imágenes en R2 desde otro dominio en producción, y la caché de las fotos borradas. Con el modo 0600, otro proceso o contenedor que las sirva no podría leerlas.
 - Aviso al propietario de que el contenido de la foto es público y puede revelar la dirección que protege la ubicación aproximada (021).
 - Antispam, límite de anuncios por cuenta y canal de denuncias (DSA).
-- Borrado de cuenta: hoy un bien con fotos no se puede borrar (FK `PROTECT`); la 014 debe ampliarlo a bienes, fotos y sus ficheros.
+- Borrado de cuenta: resuelto en la 032 (ver «Borrado de cuenta (032)»); un borrado directo de un bien con fotos sigue parado por la FK `PROTECT`.
 - HEIC con color `nclx` sin perfil ICC (no se convierte; sin probar con un fichero real) y móviles de 48 a 50 MP, que superan el tope de 40 megapíxeles. Los HEIC con lienzos derivados (grid, iovl) solo se han probado con un HEIC real, de iPhone.
 - Revisión de los avisos de seguridad de las bibliotecas C y cola de trabajos para procesar fotos fuera de la petición, antes de lanzar.
 - En desarrollo con `DEBUG=true`, la página técnica de un error inesperado podría intentar leer `request.FILES`.
@@ -114,13 +114,13 @@ Pendiente, para la 011 y las specs posteriores:
 - **Dirección compartida.** El tope de 20 conexiones por dirección lo comparte todo el tráfico que llega con la misma IP, como detrás del proxy de Vite en desarrollo o de un proxy de producción sin `NUM_PROXIES`.
 - **Sentry y el texto de los mensajes.** Sigue vigente `include_local_variables=False` de «Antes de lanzar»: el servicio y la vista de envío manejan el texto en memoria y solo `sensitive_variables` lo tapa del informe de error de Django, no del de Sentry. El consumer del canal solo maneja avisos sin texto.
 - **Moderación.** Sin bloqueo, denuncia ni herramienta de lectura por el personal, un mensaje abusivo solo se puede ignorar: imprescindible antes de abrir el registro. Diez conversaciones nuevas al día permiten contactar con diez propietarios distintos al día.
-- **Retención y borrado.** Los mensajes se conservan hasta que la 014 defina el borrado de cuenta, y ninguna persona puede editarlos ni borrarlos.
+- **Retención y borrado.** Los mensajes se conservan mientras exista la cuenta de quien los escribió y se borran con ella (032); ninguna persona puede editarlos ni borrarlos sueltos.
 
 Riesgos aceptados de la 030:
 - Sin nombres, quien tiene varios interesados los distingue por el contenido y la hora (014). La 031 añade un alias opcional, visible desde el primer mensaje de cada parte.
 - Sin correo de aviso, quien no entra no sabe que tiene mensajes (013).
 - Un mensaje enviado a una cuenta que luego se desactiva queda guardado sin entregarse, y un interesado puede seguir escribiendo a un propietario inactivo hasta el límite por minuto.
-- «Eliminado» no se alcanza hasta que exista el borrado de bienes; esa spec decidirá qué pasa con las conversaciones, que hoy protege la clave del bien.
+- «Eliminado»: la 032 lo resuelve con las claves de la conversación nulas, «Cuenta eliminada» y «Bien eliminado».
 - La hora exacta de cada mensaje es un metadato visible para los dos participantes.
 - Quedan diferencias residuales de tiempo entre un 404 y otro.
 - El texto de `/privacy` sobre los mensajes queda pendiente de revisión legal.
@@ -134,9 +134,26 @@ Detalle en `docs/architecture.md` y `specs/031-display-name/validation.md`:
 - Los cambios se limitan a 10 por hora y cuenta (`UserRateThrottle`); guardar el mismo valor no gasta cupo. El contador vive en la caché `default`, que es `LocMemCache` del proceso de la API con 300 entradas: con varios procesos se multiplica y, si otro tráfico llena la caché, expulsa claves y el contador se reinicia antes de la hora. La 011 lo pasa a Redis y le da una caché propia, como la de `login`.
 - Vuelta atrás de la migración `users.0002_display_name` (solo añade dos columnas): `migrate users 0001`. Borra los aliases guardados.
 - Despliegue: `other_display_name` y `propose_display_name` son obligatorios en los esquemas estrictos del cliente; con un frontend antiguo contra un backend nuevo, o al revés, la bandeja y la conversación dan «respuesta inválida» hasta recargar. Se despliegan a la vez.
-- **La 014 debe borrar el alias** (y el indicador) junto con la cuenta: hoy se conserva mientras exista la cuenta y `/privacy` lo dice.
+- El alias (y el indicador) se borra junto con la cuenta (032).
 
 Riesgos aceptados de la 031: dos cuentas pueden compartir alias y uno puede engañar sin estar en la lista reservada; un cambio no avisa ni deja historial; el responsable no puede ver ni bloquear aliases (moderación en la 014); un alias puede insinuar un nombre, un teléfono o una dirección web, igual que el texto de los mensajes; las variantes de palabras reservadas no cubiertas no se detectan; si no se puede registrar la decisión de la primera entrada, la propuesta se repite; una conversación abierta no recibe el cambio por tiempo real.
+
+## Borrado de cuenta (032)
+Detalle en `docs/architecture.md` y `specs/032-account-deletion/validation.md`:
+- **Quién y cómo**: solo un superusuario activo, desde el panel (`backoffice/`), una cuenta por vez y solo sobre cuentas sin marca de personal ni de superusuario (tampoco la propia). El borrado estándar de Django sigue cerrado (403) y `delete_selected` no se ofrece. La petición se atiende fuera del código: solo la que llega desde el correo de la cuenta y se confirma respondiendo a un correo del responsable; el panel recuerda esa comprobación en la página de confirmación.
+- **Qué se borra**, en una transacción y en orden explícito (`users/deletion.py`): mensajes de la cuenta, conversaciones que se quedan sin mensajes, fotos (registros), bienes y la cuenta con su alias; las demás conversaciones conservan a la otra parte con las tres claves de la conversación a nulo. Los ficheros se borran tras confirmar; los que fallan quedan huérfanos para `clean_orphan_photos`, sin rutas ni claves en el registro.
+- **Privacidad de la otra parte**: nunca recibe el alias ni otro dato de la cuenta borrada. El servidor fuerza `other_display_name` a nulo si falta una clave, además de que ya no existe la fila; el cliente ignora un alias que llegara y rechaza la forma incoherente. Un envío a una conversación cuya otra parte ya no existe recibe el 404 uniforme, también bajo bloqueo (sin error del servidor); no se publica ningún aviso del canal.
+- **Rastro**: una entrada del historial del panel con «User N», quién y cuándo, sin correo ni alias (el texto del modelo es «User N» desde su primer commit y las entradas previas no guardan correo). Es seudónimo, no anónimo.
+- **Sesiones**: la fila de sesión no se borra (no lleva columna de cuenta); la cookie antigua deja de autenticar de inmediato y el canal cierra en la siguiente revalidación (≤ 30 s).
+- **Vuelta atrás de `messaging.0002_conversation_nullable_keys`**: borra las conversaciones con alguna clave nula (y sus mensajes) y devuelve las tres claves a «no nulo»; `migrate messaging 0001`.
+- **Despliegue**: `other_party_deleted` es obligatorio y `asset` admite nulo en los esquemas estrictos del cliente; con un frontend antiguo contra un backend nuevo, la bandeja y la conversación dan «respuesta inválida» hasta recargar. Se despliegan a la vez.
+- **Límites aceptados**:
+  - las cachés públicas (60 s la lista y la ficha, 300 s las fotos) pueden seguir enseñando un bien o una foto borrados;
+  - abrir una conversación o subir una foto justo mientras se borra la cuenta puede dar un error del servidor, sin dejar datos a medias;
+  - las cifras de la confirmación son las del momento y pueden cambiar antes de confirmar;
+  - el borrado no se puede deshacer y no hay copia del historial de mensajes;
+  - el riesgo del panel (acceso, SPF y DKIM) es el de la 011;
+  - el texto de `/privacy` sobre el borrado, la conservación y los plazos queda pendiente de revisión legal.
 
 ## Pagos
 - Formulario alojado por el proveedor.

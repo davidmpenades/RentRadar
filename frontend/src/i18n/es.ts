@@ -41,6 +41,12 @@ export const es = {
     controller: "Quién trata tus datos",
     data: "Qué datos tratamos y para qué",
     rights: "Cómo ejercer tus derechos",
+    deletion: {
+      request:
+        "Puedes pedir que se elimine tu cuenta escribiendo a admin@rentradar.es desde el correo de la cuenta. Te responderemos a ese correo para confirmar que la petición es tuya y, una vez confirmada, la eliminaremos en el plazo de un mes. Se borran tu cuenta, tu alias, tus bienes con sus fotos y los mensajes que has escrito. La otra persona de cada conversación conserva la conversación y sus propios mensajes y verá «Cuenta eliminada» en lugar de tu alias; una conversación que se queda sin mensajes se borra entera. Si más adelante quieres volver, tendrás que registrarte de nuevo como cuenta nueva, sin tu historial.",
+      remains:
+        "Tras eliminarla se conserva el registro interno de que se eliminó (la fecha y un número interno, sin tu correo ni tu alias) y el correo de tu petición y de su confirmación durante 12 meses. Las fotos y la ficha de tus bienes pueden seguir viéndose en la memoria del navegador hasta 5 minutos.",
+    },
     messages: {
       title: "Mensajes entre usuarios",
       stored:
@@ -50,7 +56,7 @@ export const es = {
       alias:
         "El alias es un nombre que cada persona puede poner en su perfil. La otra parte lo ve junto al papel solo desde el primer mensaje que esa persona escribe en la conversación; antes ve solo el papel. No es tu nombre real ni tu correo, y no tiene por qué parecerse a ellos. Puedes cambiarlo o quitarlo cuando quieras, y la otra parte ve el alias vigente al cargar la conversación, no el que tenías al escribir. Se conserva mientras exista la cuenta y no se usa para nada más: ni para publicidad, ni para estadísticas, ni se cede a terceros.",
       kept:
-        "Se conservan sin límite de tiempo: no hay borrado automático y, en esta versión, nadie puede editar ni borrar un mensaje. El borrado de la cuenta aún no existe y sus reglas, que dirán qué pasa con los mensajes, aún no están definidas.",
+        "Los mensajes se conservan mientras exista la cuenta de la persona que los escribió; no hay borrado automático. En esta versión nadie puede editar ni borrar un mensaje suelto.",
       purpose: "Los mensajes no se usan para nada más: ni para publicidad, ni para estadísticas, ni se ceden a terceros.",
     },
     thirdParties: {
@@ -133,7 +139,9 @@ export const es = {
     party: {
       owner: "Propietario",
       interested: "Interesado",
+      deleted: "Cuenta eliminada",
     },
+    assetDeleted: "Bien eliminado",
     assetStatus: {
       paused: "Pausado",
       unavailable: "No disponible",
@@ -178,6 +186,7 @@ export const es = {
       you: "Tú",
       // {party} va en minúscula y {text} recortado a una línea
       newMessage: "Nuevo mensaje del {party}: {text}",
+      partyGone: "Esta cuenta ya no existe, así que no puedes enviar más mensajes en esta conversación.",
       pausedStrip: "Este bien está en pausa. Podéis seguir escribiéndoos.",
       unavailableStrip: "Este bien no está disponible. Podéis seguir escribiéndoos.",
       errors: {

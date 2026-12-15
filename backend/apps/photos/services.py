@@ -261,13 +261,33 @@ def _write_and_insert(*, asset_id, key, names, rendered, storage, now, confirmin
         return photo
 
 
+def delete_photo_records_of_owner(*, owner_id):
+    # Dentro de la transacción de quien borra la cuenta; devuelve las claves a borrar
+    rows = list(
+        Photo.objects.select_for_update(of=("self",))
+        .filter(asset__owner_id=owner_id)
+        .order_by("pk")
+        .values_list("pk", "storage_key")
+    )
+    Photo.objects.filter(pk__in=[pk for pk, _ in rows]).delete()
+    return [key for _, key in rows]
+
+
+def discard_photo_files(*, storage, storage_keys) -> int:
+    # Con los registros ya confirmados: devuelve cuántos ficheros no se pudieron borrar
+    return sum(_discard(storage, file_names(key)) for key in storage_keys)
+
+
 def _discard(storage, names):
+    failed = 0
     for name in names:
         # A mejor esfuerzo: un fallo al borrar no cambia el resultado de la petición
         try:
             storage.delete(name)
         except Exception as error:
+            failed += 1
             logger.error("photo cleanup failed: %s", type(error).__name__)
+    return failed
 
 
 def _guarded(call, *args, **kwargs):

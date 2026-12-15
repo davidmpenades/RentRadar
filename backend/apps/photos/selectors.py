@@ -53,3 +53,7 @@ def storage_keys_created_before(cutoff):
             "storage_key", flat=True
         )
     )
+
+
+def owned_photo_count(*, owner_id) -> int:
+    return Photo.objects.filter(asset__owner_id=owner_id).count()

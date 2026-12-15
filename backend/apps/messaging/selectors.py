@@ -29,6 +29,9 @@ ASSET_FIELDS = (
 INBOX_FIELDS = (
     "public_id",
     "role",
+    # Una clave nula es la cuenta de la otra parte que ya no existe
+    "interested_id",
+    "owner_id",
     "other_display_name",
     *ASSET_FIELDS,
     "activity_at",
@@ -110,12 +113,29 @@ def conversation_for_participant(*, public_id, user_id) -> dict | None:
     )
 
 
+def locked_conversation_for_participant(*, public_id, user_id) -> dict | None:
+    # La misma lectura, con la fila bloqueada: dentro de una transacción
+    return (
+        _conversation_rows(user_id)
+        .select_for_update()
+        .filter(participant_condition(user_id), public_id=public_id)
+        .first()
+    )
+
+
 def conversation_detail(*, public_id, user_id) -> dict | None:
     # Con el mismo predicado de participante que el resto de lecturas
     return (
         _with_other_display_name(_with_asset(_with_role(user_id)), user_id)
         .filter(participant_condition(user_id), public_id=public_id)
-        .values("public_id", "role", "other_display_name", *ASSET_FIELDS)
+        .values(
+            "public_id",
+            "role",
+            "interested_id",
+            "owner_id",
+            "other_display_name",
+            *ASSET_FIELDS,
+        )
         .first()
     )
 
@@ -259,3 +279,18 @@ def unread_counts(*, user_ids) -> dict[int, int]:
         }
     )
     return {user_id: totals[f"user_{user_id}"] for user_id in ids}
+
+
+def account_messaging_totals(*, user_id) -> tuple[int, int, int]:
+    # Mensajes de la cuenta, y conversaciones que se borrarán y que se conservarán
+    written = Message.objects.filter(sender_id=user_id).count()
+    others_wrote = Exists(
+        Message.objects.filter(conversation_id=OuterRef("pk")).exclude(
+            sender_id=user_id
+        )
+    )
+    # Las dos claves a secas: una conversación abierta sin escribir también se borra
+    totals = Conversation.objects.filter(
+        Q(interested_id=user_id) | Q(owner_id=user_id)
+    ).aggregate(total=Count("pk"), kept=Count("pk", filter=others_wrote))
+    return written, totals["total"] - totals["kept"], totals["kept"]

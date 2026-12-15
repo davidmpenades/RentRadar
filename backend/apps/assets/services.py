@@ -172,6 +172,11 @@ def update_asset(
     return asset
 
 
+def delete_owned_assets(*, owner_id):
+    # Los bienes de una cuenta que se borra; si queda una referencia protegida, lanza
+    Asset.objects.filter(owner_id=owner_id).delete()
+
+
 # La hora recibida en UTC, o un error de programación si no tiene zona horaria
 def _aware_utc(now):
     if not isinstance(now, datetime) or now.utcoffset() is None:

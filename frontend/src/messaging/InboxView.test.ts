@@ -13,11 +13,20 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 
 const NOW = new Date("2026-12-12T11:00:00Z");
 
+const baseAsset = (n: number): NonNullable<ConversationListItem["asset"]> => ({
+  id: uuid(900 + n),
+  title: `Bien ${n}`,
+  category_slug: "kayak",
+  photo_id: null,
+  availability: "available",
+});
+
 const item = (n: number, overrides: Partial<ConversationListItem> = {}): ConversationListItem => ({
   id: uuid(n),
   role: "interested",
   other_display_name: null,
-  asset: { id: uuid(900 + n), title: `Bien ${n}`, category_slug: "kayak", photo_id: null, availability: "available" },
+  other_party_deleted: false,
+  asset: baseAsset(n),
   activity_at: "2026-12-12T08:05:00Z",
   unread_count: 0,
   last_message: { preview: "Hola, ¿sigue libre?", created_at: "2026-12-12T08:05:00Z", from_me: false },
@@ -108,10 +117,34 @@ describe("InboxView: la lista", () => {
 
   it("sin alias nombra a la otra parte solo por su papel", () => {
     const asInterested = render(ready([item(1, { role: "interested" })]));
-    const asOwner = render(ready([item(2, { role: "owner", asset: { ...item(2).asset, availability: "active" } })]));
+    const asOwner = render(ready([item(2, { role: "owner", asset: { ...baseAsset(2), availability: "active" } })]));
 
     expect(asInterested).toContain(`>${es.messaging.party.owner}<`);
     expect(asOwner).toContain(`>${es.messaging.party.interested}<`);
+  });
+
+  it("con la otra parte eliminada dice «Cuenta eliminada» y no el papel", () => {
+    const html = render(ready([item(1, { other_party_deleted: true, asset: null })]));
+
+    expect(html).toContain(es.messaging.party.deleted);
+    expect(html).not.toContain(es.messaging.party.owner);
+    expect(html).not.toContain("Bien 1");
+  });
+
+  it("el bien eliminado se dice como «Bien eliminado», con la imagen de «Otros» y sin etiqueta", () => {
+    const html = render(ready([item(1, { other_party_deleted: true, asset: null })]));
+
+    expect(html).toContain(`<bdi>${es.messaging.assetDeleted}</bdi>`);
+    expect(tagOf(html, "img")).toContain(`src="${categoryImage("other")}"`);
+    expect(html).not.toContain(es.messaging.assetStatus.unavailable);
+  });
+
+  it("con la propietaria superviviente el bien se ve como hoy y la otra parte figura eliminada", () => {
+    const html = render(ready([item(1, { role: "owner", other_party_deleted: true, asset: { ...baseAsset(1), availability: "active" } })]));
+
+    expect(html).toContain("<bdi>Bien 1</bdi>");
+    expect(html).toContain(es.messaging.party.deleted);
+    expect(html).not.toContain(es.messaging.party.interested);
   });
 
   it("con alias lo pinta como texto, antes del papel y sin duplicarlo", () => {
@@ -125,7 +158,7 @@ describe("InboxView: la lista", () => {
   });
 
   it("pinta el título del bien como texto, nunca como HTML", () => {
-    const html = render(ready([item(1, { asset: { ...item(1).asset, title: "<b>Kayak</b>" } })]));
+    const html = render(ready([item(1, { asset: { ...baseAsset(1), title: "<b>Kayak</b>" } })]));
 
     expect(html).toContain("<bdi>&lt;b&gt;Kayak&lt;/b&gt;</bdi>");
     expect(html).not.toContain("<b>Kayak");
@@ -159,8 +192,8 @@ describe("InboxView: la lista", () => {
   });
 
   it("el estado del bien se dice en texto según el papel", () => {
-    const paused = render(ready([item(1, { role: "owner", asset: { ...item(1).asset, availability: "paused" } })]));
-    const unavailable = render(ready([item(2, { asset: { ...item(2).asset, availability: "unavailable" } })]));
+    const paused = render(ready([item(1, { role: "owner", asset: { ...baseAsset(1), availability: "paused" } })]));
+    const unavailable = render(ready([item(2, { asset: { ...baseAsset(2), availability: "unavailable" } })]));
     const normal = render(ready([item(3)]));
 
     expect(paused).toContain(es.messaging.assetStatus.paused);
@@ -178,7 +211,7 @@ describe("InboxView: la lista", () => {
   });
 
   it("la miniatura es la foto pública si hay y la imagen de la categoría si no", () => {
-    const withPhoto = render(ready([item(1, { asset: { ...item(1).asset, photo_id: uuid(77) } })]));
+    const withPhoto = render(ready([item(1, { asset: { ...baseAsset(1), photo_id: uuid(77) } })]));
     const without = render(ready([item(2)]));
 
     expect(withPhoto).toContain(`src="${photoPath(uuid(901), uuid(77), "thumb")}"`);

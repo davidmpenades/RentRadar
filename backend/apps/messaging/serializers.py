@@ -1,7 +1,12 @@
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
-from apps.messaging.rules import INBOX_PAGE, PAGE_MAX, availability_for
+from apps.messaging.rules import (
+    INBOX_PAGE,
+    PAGE_MAX,
+    availability_for,
+    other_party_gone,
+)
 
 
 # Listas blancas explícitas: un campo nuevo del modelo no llega a la API por accidente
@@ -22,7 +27,10 @@ class ConversationSerializer(serializers.Serializer):
     other_display_name = serializers.CharField(
         read_only=True, allow_null=True, max_length=30
     )
-    asset = ConversationAssetSerializer(read_only=True)
+    # Verdadero cuando la cuenta de la otra parte ya no existe
+    other_party_deleted = serializers.BooleanField(read_only=True)
+    # Nulo cuando el bien desapareció con la cuenta de su propietario
+    asset = ConversationAssetSerializer(read_only=True, allow_null=True)
 
 
 class LastMessageSerializer(serializers.Serializer):
@@ -92,11 +100,12 @@ class ReadRequestSerializer(serializers.Serializer):
 
 # De la fila de un selector al dato que cuenta el contrato
 def conversation_data(row: dict) -> dict:
-    return {
-        "id": row["public_id"],
-        "role": row["role"],
-        "other_display_name": row["other_display_name"],
-        "asset": {
+    gone = other_party_gone(
+        interested_id=row["interested_id"], owner_id=row["owner_id"]
+    )
+    asset = None
+    if row["asset_public_id"] is not None:
+        asset = {
             "id": row["asset_public_id"],
             "title": row["asset_title"],
             "category_slug": row["asset_category_slug"],
@@ -106,7 +115,14 @@ def conversation_data(row: dict) -> dict:
                 status=row["asset_status"],
                 owner_active=row["asset_owner_active"],
             ),
-        },
+        }
+    return {
+        "id": row["public_id"],
+        "role": row["role"],
+        # Con la otra parte eliminada el alias no sale, aunque la fila lo trajera
+        "other_display_name": None if gone else row["other_display_name"],
+        "other_party_deleted": gone,
+        "asset": asset,
     }
 
 
