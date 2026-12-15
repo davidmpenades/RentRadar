@@ -178,6 +178,33 @@ def test_deleting_the_sender_of_a_message_is_protected(make_message, make_user):
     protected(sole_sender)
 
 
+@pytest.mark.parametrize("key", ["asset", "interested", "owner"])
+def test_each_key_of_a_conversation_can_become_null(conversation, key):
+    Conversation.objects.filter(pk=conversation.pk).update(**{key: None})
+
+    conversation.refresh_from_db()
+    assert getattr(conversation, f"{key}_id") is None
+
+
+def test_the_unique_pair_does_not_hold_rows_whose_asset_is_null(
+    asset, interested, owner
+):
+    for _ in range(2):
+        Conversation.objects.create(
+            asset=None, interested=interested, owner=owner, created_at=NOW
+        )
+
+    assert Conversation.objects.filter(asset__isnull=True).count() == 2
+
+
+def test_the_remaining_keys_stay_protected_after_one_becomes_null(
+    conversation, interested
+):
+    Conversation.objects.filter(pk=conversation.pk).update(owner=None)
+
+    protected(interested)
+
+
 def test_no_messaging_model_is_in_the_admin_site():
     registered = {model._meta.app_label for model in admin.site._registry}
 

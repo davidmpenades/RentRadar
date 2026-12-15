@@ -12,16 +12,18 @@ from apps.messaging.text import MESSAGE_MAX_CODE_POINTS
 class Conversation(models.Model):
     # Opaco para el público: la clave primaria nunca sale de la API
     public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    # Las tres claves quedan nulas cuando se borra la cuenta de una de las partes:
+    # la otra conserva la conversación
     # Por cadena: la app de mensajes no importa el modelo del bien
     asset = models.ForeignKey(
-        "assets.Asset", on_delete=models.PROTECT, related_name="+"
+        "assets.Asset", on_delete=models.PROTECT, null=True, related_name="+"
     )
     interested = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
     )
     # Copia del propietario del bien al abrir; el bien no cambia de dueño
     owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
     )
     created_at = models.DateTimeField()
     # Nulo mientras no hay mensajes: así el propietario no la ve

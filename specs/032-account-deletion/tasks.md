@@ -10,11 +10,11 @@ Reglas para todas las tareas:
 - `migrate` sobre la BD de desarrollo solo para `messaging 0002_conversation_nullable_keys`, autorizado por el responsable y solo si `sqlmigrate` muestra únicamente los tres `DROP NOT NULL`; antes se anota la vuelta atrás (borrar las conversaciones con alguna clave nula y `migrate messaging 0001`). Cualquier otra migración que altere algo existente: se para. Sobre la base de datos nunca `up`, `rm`, `down`, recrear ni `--volumes`.
 - Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
 
-- [ ] **T1. Las tres claves de la conversación admiten nulo.** RF-3, RF-5
+- [x] **T1. Las tres claves de la conversación admiten nulo.** RF-3, RF-5
   - Commit: `feat(messaging): let conversation keys become null`
   - Toca migraciones y datos personales.
   - Requiere:
-    - `makemigrations messaging --name conversation_nullable_keys` con `DB_HOST=db-inexistente.invalid`, y el `RunPython` de la vuelta añadido a mano;
+    - `makemigrations messaging --name conversation_nullable_keys` con `DB_HOST=db-inexistente.invalid`, reescrita a mano porque su SQL recrea las claves foráneas: `RunSQL` con tres `DROP NOT NULL`, el estado en `state_operations` y el `RunPython` de la vuelta;
     - el SQL revisado con `sqlmigrate messaging 0002` sobre la BD de test;
     - tras el commit y con el SQL correcto, `migrate messaging 0002_conversation_nullable_keys` sobre la BD de desarrollo, anotando antes la vuelta atrás.
   - Hecho cuando:
