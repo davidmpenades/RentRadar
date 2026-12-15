@@ -91,7 +91,7 @@ Reglas para todas las tareas:
     - «Cómo ejercer tus derechos» lleva la petición, qué se borra, qué ve la otra parte, el plazo de un mes, «Qué queda» (12 meses y 5 minutos) y acaba con el marcador de pendiente;
     - la página sigue sin anclas; `LegalPages.test.ts` vigila los textos nuevos y la ausencia de los viejos; build y eslint de los ficheros tocados en verde.
 
-- [ ] **T9. Documentación y validación preparada.** RNF-7
+- [x] **T9. Documentación y validación preparada.** RNF-7
   - Commit: `docs(032): record account deletion and what it leaves behind`
   - Hecho cuando:
     - `docs/security.md` y `docs/architecture.md` dejan de dar el borrado de cuenta, el alias y los mensajes como pendientes de la 014 y anotan lo que queda (historial seudónimo, cachés de 60 s y 300 s, filas de sesión, vuelta atrás de la 0002, límite de la carrera);
