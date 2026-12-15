@@ -98,6 +98,7 @@ Nueve RF (tope 15, objetivo ~8).
 - RF-7: SI la parte superviviente envía un mensaje a una conversación cuya otra parte ya no existe, ENTONCES EL SISTEMA no guarda nada y responde con el mismo 404 uniforme que ya existe; la interfaz sustituye el cuadro de escribir por un texto.
   - Si la pantalla estaba abierta antes del borrado, el envío da «Esta conversación ya no está disponible.» (texto existente).
   - Un envío que pierde una carrera con el borrado recibe esa misma respuesta, nunca un error del servidor.
+  - Con la otra parte eliminada no se muestra la franja «podéis seguir escribiéndoos» de los bienes pausados: el texto que sustituye al cuadro de escribir ya dice que no se puede escribir.
 
 ### Registro
 - RF-8: CUANDO se borra una cuenta, EL SISTEMA deja en el historial del panel una entrada con la cuenta como «User N», la hora y quién la borró, y nada más.
@@ -144,7 +145,7 @@ Ocho RNF.
 
 ## Casos límite
 - Cuenta sin bienes, mensajes ni conversaciones, o pendiente de aprobación: se borra con la confirmación vacía.
-- Cuenta con 200 bienes y 10 fotos por bien: una sola operación; no hay tope de tiempo y la petición del panel espera (límite, se mide con la cuenta de demostración de 25 bienes).
+- Cuenta con 200 bienes y 10 fotos por bien: una sola operación; no hay tope de tiempo y la petición del panel espera (límite; la medición es opcional y se hace en la base de test con 25 bienes de 10 fotos cada uno).
 - Dos conversaciones del mismo interesado con el mismo propietario, en bienes distintos: ambas se conservan para la superviviente.
 - Las dos partes de una conversación se borran una después de otra: al borrar la segunda, la conversación se borra entera.
 - Conversación en la que solo escribió la cuenta borrada, o que el interesado abrió sin escribir y cuyo propietario se borra: sin mensajes tras el borrado, se borra entera.
@@ -156,7 +157,7 @@ Ocho RNF.
 - El volumen de fotos no responde o el proceso muere tras confirmar: la cuenta ya está borrada y los ficheros quedan huérfanos (RF-4).
 - Dos superusuarios borran la misma cuenta a la vez: se borra una vez; el segundo recibe «La cuenta ya no existe.» (RF-2).
 - El mismo correo se registra de nuevo: es una cuenta nueva, pendiente de aprobación, sin ningún historial de la anterior.
-- Una acción de la cuenta en curso durante el borrado (un mensaje, una conversación, una subida): lo que pierde la carrera recibe la respuesta existente de «no encontrado», nunca un error del servidor; las ventanas exactas de carrera no se prueban (límite, D-8).
+- Una acción de la cuenta en curso durante el borrado: el envío que pierde la carrera recibe la respuesta existente de «no encontrado», nunca un error del servidor. Abrir una conversación o subir una foto de la propia cuenta en esa ventana de milisegundos puede dar un error del servidor, y su siguiente petición ya es 401 (límite, D-8); las ventanas exactas de carrera no se prueban.
 
 ## Fuera de alcance
 - Botón de borrado en el perfil, confirmación por contraseña o por correo desde la aplicación, plazos de gracia y recuperación (014).
@@ -172,7 +173,7 @@ Ocho RNF.
 
 ## Criterios de finalización
 - Cada RF y RNF con su test automático o, si es de interfaz, su verificación en navegador registrada.
-- **Mutación obligatoria (privacidad y seguridad)**, cada una hace fallar algún test: quitar el borrado de los mensajes de la cuenta; quitar la anulación del alias en la respuesta de la parte superviviente; quitar el recálculo de la actividad y los no leídos; quitar el borrado de los ficheros; quitar la comprobación de «cuenta de personal»; quitar el 404 uniforme del tercero.
+- **Mutación obligatoria (privacidad y seguridad)**, cada una hace fallar algún test: quitar el borrado de los mensajes de la cuenta; quitar la anulación del alias en la respuesta de la parte superviviente (en el servidor y en el cliente, cada una por separado); quitar el recálculo de la actividad y los no leídos; quitar el borrado de los ficheros; quitar la comprobación de «cuenta de personal»; quitar el 404 uniforme del tercero.
 - Tests de recurso ajeno (constitución, principio 5): tercero que lee una conversación con cuenta eliminada (404 uniforme), tercero que intenta escribir y superviviente que escribe (RF-7).
 - Petición real de punta a punta con dos cuentas de prueba: borrar una y comprobar con la API que la otra sigue viendo la conversación como «Cuenta eliminada» y que no sale ningún dato de la borrada; con fotos reales en el volumen, borradas.
 - Navegador: `/privacy`, la confirmación y el resultado del panel, y la bandeja, la cabecera y el sustituto del cuadro de escribir de la superviviente, a 375 × 667, 1280 × 800 y 667 × 375, sin errores en consola.
@@ -198,7 +199,7 @@ Ocho RNF.
 | Título de la confirmación | `¿Eliminar esta cuenta?` |
 | Línea de la cuenta | `Cuenta: {correo}` |
 | Qué se borra | `Se borrarán:` y una lista con `{bienes}`, `{fotos}`, `{mensajes} de la cuenta` y `{conversaciones_borradas} que se quedan sin mensajes`, donde cada cifra lleva su sustantivo en singular o plural según el número |
-| Qué se conserva | `Se conservarán {conversaciones_conservadas} para la otra parte, con sus propios mensajes. La otra parte verá «Cuenta eliminada».` |
+| Qué se conserva | `Se conservará {conversaciones_conservadas} para la otra parte, con sus propios mensajes. La otra parte verá «Cuenta eliminada».` y, en plural, `Se conservarán {conversaciones_conservadas} para la otra parte, con sus propios mensajes. La otra parte verá «Cuenta eliminada».` |
 | Singular y plural | `1 bien` y `N bienes`; `1 foto` y `N fotos`; `1 mensaje` y `N mensajes`; `1 conversación` y `N conversaciones`; `1 fichero` y `N ficheros`. El cero va en plural (`0 bienes`). El verbo de «quedan sin mensajes» y «quedan para la limpieza» concuerda: `1 conversación que se queda sin mensajes`, `N conversaciones que se quedan sin mensajes` |
 | Aviso de cifras | `Las cifras son las de este momento y pueden cambiar si la cuenta envía o recibe mensajes antes de que confirmes.` |
 | Recordatorio de verificación | `Comprueba que la petición llegó desde el correo de esta cuenta y que la persona la ha confirmado respondiendo a tu correo. Esta acción no se puede deshacer.` |
