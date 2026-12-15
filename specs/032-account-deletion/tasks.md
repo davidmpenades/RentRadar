@@ -46,7 +46,7 @@ Reglas para todas las tareas:
     - textos nuevos en `i18n/es.ts`; build y eslint de los ficheros tocados en verde;
     - mutaciones M2 y M2b hechas y anotadas.
 
-- [ ] **T4. Pieza de la mensajería del borrado.** RF-5, RNF-2
+- [x] **T4. Pieza de la mensajería del borrado.** RF-5, RNF-2
   - Commit: `feat(messaging): detach a deleted account from its conversations`
   - Toca privacidad.
   - Hecho cuando:

@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from django.db import connection, transaction
+from django.db.models import Exists, OuterRef, Q, Subquery
 from django.views.decorators.debug import sensitive_variables
 
 from apps.assets.selectors import contactable_asset, owned_asset_exists
@@ -48,6 +49,34 @@ def lock_account(user_id):
     # Serializa las altas de una cuenta hasta el fin de la transacción
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(%s)", [sender_lock_key(user_id)])
+
+
+def detach_account(*, user_id):
+    # Se llama dentro de la transacción de quien borra la cuenta, sin avisar a nadie
+    ids = list(
+        Conversation.objects.select_for_update()
+        .filter(Q(interested_id=user_id) | Q(owner_id=user_id))
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    Message.objects.filter(sender_id=user_id).delete()
+    # Sin ningún mensaje no queda nada que conservar, ni para la otra parte
+    Conversation.objects.filter(pk__in=ids).filter(
+        ~Exists(Message.objects.filter(conversation_id=OuterRef("pk")))
+    ).delete()
+    last_message_at = Subquery(
+        Message.objects.filter(conversation_id=OuterRef("pk"))
+        .order_by("-created_at", "-pk")
+        .values("created_at")[:1]
+    )
+    # La actividad pasa a ser la del último mensaje que queda
+    Conversation.objects.filter(pk__in=ids, interested_id=user_id).update(
+        interested=None, last_message_at=last_message_at
+    )
+    # El bien se desliga antes de que se borren los de la cuenta
+    Conversation.objects.filter(pk__in=ids, owner_id=user_id).update(
+        owner=None, asset=None, last_message_at=last_message_at
+    )
 
 
 def _opening_wait(user_id, now):
