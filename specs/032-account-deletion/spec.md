@@ -119,7 +119,7 @@ Ocho RNF.
 | Acción y página estándar de borrado de Django sobre cuentas | entrada del panel | entrada del panel | 403 | 403 |
 | Conversación con una cuenta eliminada | rechazo sin datos | solo la parte superviviente; un tercero, 404 uniforme | — | sin herramienta de lectura |
 
-- RNF-1 (permisos): solo un superusuario ve y ejecuta la acción; la acción estándar «borrar seleccionados» y la página estándar de borrado de Django no están disponibles para ninguna cuenta; una petición sin token CSRF se rechaza. Cada fila de la tabla tiene su test.
+- RNF-1 (permisos): solo un superusuario ve y ejecuta la acción; la acción estándar «borrar seleccionados» y la página estándar de borrado de Django no están disponibles para ninguna cuenta. Cada fila de la tabla tiene su test; la protección CSRF del panel la garantiza Django y no se prueba aquí.
 - RNF-2 (privacidad, con mutación): tras el borrado no queda ningún mensaje escrito por la cuenta en la base de datos y el alias de la cuenta borrada no sale en ninguna respuesta de la parte superviviente (bandeja, cabecera, historial, avisos en tiempo real).
 - RNF-3 (guarda): una orden de borrado directa sobre una cuenta con bienes, mensajes o conversaciones sigue fallando por la protección de las claves; el borrado solo ocurre por el procedimiento de esta spec, que vive en un servicio y que el panel solo invoca.
 - RNF-4 (sesiones): tras el borrado, la cookie de sesión antigua no está autenticada en la API y el canal de tiempo real abierto con ella se cierra en la siguiente revalidación (30 s) y, como máximo, en 60 s. La fila de sesión no se borra: caduca sola (14 días) o con la limpieza de sesiones de Django.
@@ -197,13 +197,14 @@ Ocho RNF.
 | Acción, en la lista y en la ficha | `Eliminar la cuenta seleccionada` |
 | Título de la confirmación | `¿Eliminar esta cuenta?` |
 | Línea de la cuenta | `Cuenta: {correo}` |
-| Qué se borra | `Se borrarán: {bienes} bienes, {fotos} fotos, {mensajes} mensajes escritos por la cuenta y {conversaciones_borradas} conversaciones que se quedarán sin mensajes.` |
-| Qué se conserva | `Se conservarán {conversaciones_conservadas} conversaciones para la otra parte, con sus propios mensajes. La otra parte verá «Cuenta eliminada».` |
+| Qué se borra | `Se borrarán:` y una lista con `{bienes}`, `{fotos}`, `{mensajes} de la cuenta` y `{conversaciones_borradas} que se quedan sin mensajes`, donde cada cifra lleva su sustantivo en singular o plural según el número |
+| Qué se conserva | `Se conservarán {conversaciones_conservadas} para la otra parte, con sus propios mensajes. La otra parte verá «Cuenta eliminada».` |
+| Singular y plural | `1 bien` y `N bienes`; `1 foto` y `N fotos`; `1 mensaje` y `N mensajes`; `1 conversación` y `N conversaciones`; `1 fichero` y `N ficheros`. El cero va en plural (`0 bienes`). El verbo de «quedan sin mensajes» y «quedan para la limpieza» concuerda: `1 conversación que se queda sin mensajes`, `N conversaciones que se quedan sin mensajes` |
 | Aviso de cifras | `Las cifras son las de este momento y pueden cambiar si la cuenta envía o recibe mensajes antes de que confirmes.` |
 | Recordatorio de verificación | `Comprueba que la petición llegó desde el correo de esta cuenta y que la persona la ha confirmado respondiendo a tu correo. Esta acción no se puede deshacer.` |
 | Botones | `Sí, eliminar la cuenta` y `No, volver` |
 | Éxito | `Cuenta eliminada.` |
-| Éxito con ficheros pendientes | `Cuenta eliminada. No se han podido borrar {n} ficheros de fotos: quedan para la limpieza de ficheros huérfanos.` |
+| Éxito con ficheros pendientes | `Cuenta eliminada. No se ha podido borrar 1 fichero de fotos: queda para la limpieza de ficheros huérfanos.` y, en plural, `Cuenta eliminada. No se han podido borrar {n} ficheros de fotos: quedan para la limpieza de ficheros huérfanos.` |
 | Fallo | `No se ha podido eliminar la cuenta. No se ha borrado nada.` |
 | Selección vacía | `Selecciona una cuenta para eliminarla.` |
 | Más de una cuenta | `Selecciona una sola cuenta para eliminarla.` |
