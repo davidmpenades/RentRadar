@@ -81,7 +81,7 @@ Los hashes son los de cada fichero en el momento de la mutación; después, `_is
 
 ## Límites
 - Las cachés públicas (60 s la lista y la ficha, 300 s las fotos) pueden seguir enseñando un bien o una foto borrados.
-- Abrir una conversación o subir una foto en la ventana del borrado puede dar un error del servidor, sin dejar datos a medias; el envío sí está cubierto con la relectura bajo bloqueo.
+- Abrir una conversación o subir una foto en la ventana del borrado puede dar un error del servidor, sin dejar datos a medias; el envío sí está cubierto con la relectura bajo bloqueo y recibe el 404 uniforme. La spec lo recoge así en «Casos límite» y en D-8 («nunca un error del servidor al enviar»); las ventanas de carrera no se prueban.
 - Los botones de la confirmación miden 34 y 35 px de alto (estilo estándar del panel de Django, no un diseño propio): por debajo de los 44 px de la constitución.
 - El panel estándar de Django emite en consola «Permissions policy violation: unload» en la lista y en la ficha de usuario; la página de confirmación de esta spec no la emite.
 - No se creó una conversación de `t32-a` con un bien ajeno sin respuesta, para no tocar datos de otras cuentas.
