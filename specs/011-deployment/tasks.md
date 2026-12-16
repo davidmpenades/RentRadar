@@ -192,7 +192,7 @@ Reglas para todas las tareas:
   - **Conceptos de Django:** no toca Django.
   - Hecho cuando: vitest, build y eslint están en verde y el comprobador marca solo el nombre del titular.
 
-- [ ] **T8. Compose de producción, imagen del proxy y nginx.** RF-1, RF-2, RF-3, RNF-4
+- [x] **T8. Compose de producción, imagen del proxy y nginx.** RF-1, RF-2, RF-3, RNF-4
   - Commit: `feat(deploy): add the production compose and proxy`
   - Unos 75 min. Requiere permiso para recrear el backend de desarrollo por el montaje nuevo.
   - **Qué:**

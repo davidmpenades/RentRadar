@@ -6,12 +6,17 @@ Guía de procedimientos de la spec 019. Qué está fijado, cómo se actualiza y 
 |---|---|---|
 | Imagen base del backend | `python:3.13-slim-trixie@sha256:…` | `backend/Dockerfile:1` y línea 1 de `backend/requirements.in`, `backend/requirements-dev.in` y `tools/pip-audit/requirements.in` |
 | Base de datos de desarrollo | `postgis/postgis:18-3.6@sha256:…` | `docker-compose.yml:3` |
+| Base de datos y Redis de producción | los mismos digests que en desarrollo | `deploy/docker-compose.prod.yml`: se actualizan a la vez que `docker-compose.yml` |
+| Proxy y certificados de producción | `nginx:1.30.9-alpine@sha256:…`, `node:22.24.0-slim@sha256:…` (compila el frontend) y `certbot/certbot:v5.12.0@sha256:…` | `deploy/proxy/Dockerfile` y `deploy/docker-compose.prod.yml` |
+| Imágenes propias del despliegue | `rentradar-backend:${IMAGE_TAG}` y `rentradar-proxy:${IMAGE_TAG}`, con `pull_policy: never` | `deploy/docker-compose.prod.yml` |
 | Analizador de secretos | `ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:…` | `tools/gitleaks/Dockerfile` (única fuente; la lee `tools/scan-secrets.sh`) |
 | Acciones de la integración continua | `owner/repo@<SHA de 40 caracteres> # vX.Y.Z` | `.github/workflows/ci.yml` |
 | Dependencias de Python | lock con hashes | `backend/requirements*.txt` y `tools/pip-audit/requirements.txt` |
 | Dependencias de npm | `package-lock.json` y `npm ci --ignore-scripts` | `frontend/` |
 
 De una imagen de varias arquitecturas se fija siempre el digest del índice, no el de una arquitectura. El trabajo `pin-check` (`sh tools/check-pins.sh .`) falla si queda una acción, una imagen o la receta de regeneración sin fijar, o si aparece una configuración propia del analizador de secretos.
+
+Una excepción acotada: las dos imágenes propias del despliegue se construyen en el equipo desde el commit y se cargan en el servidor sin registro, así que no tienen digest. `check-pins.sh` las admite solo en ficheros bajo `deploy/` y solo con estos dos nombres y la etiqueta `${IMAGE_TAG}`; cualquier otra imagen sin digest sigue fallando, también en `deploy/`. Que lleven `pull_policy: never` lo comprueba un test del backend. Lo que sí queda fijado es todo lo que entra en ellas: sus imágenes base por digest y las dependencias por lock con hashes.
 
 ## Actualizar un digest
 A mano:

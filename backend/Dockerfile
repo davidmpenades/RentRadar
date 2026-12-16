@@ -14,9 +14,11 @@ RUN groupadd --gid 10001 app \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app
 
 # Las fotos subidas viven fuera de /app, que el proceso no puede escribir
-RUN mkdir -p /var/lib/rentradar/photos \
-    && chown 10001:10001 /var/lib/rentradar/photos \
-    && chmod 0700 /var/lib/rentradar/photos
+# Los estáticos del panel los recoge collectstatic y los sirve el proxy, que los lee
+RUN mkdir -p /var/lib/rentradar/photos /var/lib/rentradar/static \
+    && chown 10001:10001 /var/lib/rentradar/photos /var/lib/rentradar/static \
+    && chmod 0700 /var/lib/rentradar/photos \
+    && chmod 0755 /var/lib/rentradar/static
 
 WORKDIR /app
 

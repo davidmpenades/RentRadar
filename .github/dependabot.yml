@@ -27,6 +27,7 @@ updates:
   - package-ecosystem: docker
     directories:
       - /backend
+      - /deploy/proxy
       - /tools/gitleaks
     schedule:
       interval: weekly
@@ -37,7 +38,9 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: docker-compose
-    directory: /
+    directories:
+      - /
+      - /deploy
     schedule:
       interval: weekly
     cooldown:

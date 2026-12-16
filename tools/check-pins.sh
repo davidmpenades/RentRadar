@@ -54,12 +54,19 @@ for f in $dockerfiles; do
   flag "imagen sin etiqueta y digest" "$bad"
 done
 
+# Las imágenes propias del despliegue se construyen en el equipo y se cargan sin registro: no tienen digest que fijar
+# La excepción vale solo en deploy/ y solo para estos dos nombres con la etiqueta del commit
+own='rentradar-(backend|proxy):[$][{]IMAGE_TAG([:][?][^}]*)?[}]'
+
 # Imágenes de la orquestación y de los flujos, con el mismo criterio
 for f in $composes $workflows; do
   images=$(grep -HnE "${key}[\"']?image[\"']?[[:space:]]*:" "$f" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)
   checked=$((checked + $(printf '%s' "$images" | grep -c . || true)))
   bad=$(printf '%s\n' "$images" |
     grep -vE "^\$|${prefix}image:[[:space:]]+[^[:space:]]+:[^@[:space:]]+$digest[[:space:]]*(#.*)?\$" || true)
+  case "$f" in
+    "$root"/deploy/*) bad=$(printf '%s\n' "$bad" | grep -vE "^\$|${prefix}image:[[:space:]]+${own}[[:space:]]*(#.*)?\$" || true) ;;
+  esac
   flag "imagen sin etiqueta y digest" "$bad"
 done
 
