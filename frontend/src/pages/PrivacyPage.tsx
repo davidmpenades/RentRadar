@@ -6,7 +6,7 @@ const { thirdParties, messages, deletion, controllerInfo, dataInfo } = es.privac
 const SECTIONS: readonly LegalSection[] = [
   {
     title: es.privacy.controller,
-    paragraphs: [es.legal.pending, controllerInfo.hosting, controllerInfo.processors, es.legal.review],
+    paragraphs: [controllerInfo.owner, controllerInfo.hosting, controllerInfo.processors, es.legal.review],
   },
   {
     title: es.privacy.data,

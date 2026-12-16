@@ -43,6 +43,7 @@ export const es = {
     data: "Qué datos tratamos y para qué",
     rights: "Cómo ejercer tus derechos",
     controllerInfo: {
+      owner: "Titular: David Moreno. Contacto: admin@rentradar.es.",
       hosting:
         "RentRadar funciona en un servidor virtual de OVHcloud situado en el Reino Unido. El Reino Unido tiene una decisión de adecuación de la Comisión Europea (Decisión de Ejecución C(2025) 8771 final, de 19 de diciembre de 2025, vigente hasta el 27 de diciembre de 2031) que permite enviar allí datos personales.",
       processors:

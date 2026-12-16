@@ -180,10 +180,11 @@ describe("/privacy", () => {
     ]);
   });
 
-  it("el titular queda pendiente del responsable y el resto de la sección dice dónde están los datos", () => {
+  it("el titular lleva su nombre y su contacto, y el resto de la sección dice dónde están los datos", () => {
     const html = sectionOf(privacy(), es.privacy.controller);
     const section = textOf(html);
-    expect(section.startsWith(es.privacy.controller + PENDING)).toBe(true);
+    expect(section.startsWith(es.privacy.controller + "Titular: David Moreno. Contacto: admin@rentradar.es.")).toBe(true);
+    expect(section).not.toContain(PENDING);
     expect(section).toMatch(/servidor virtual de OVHcloud situado en el Reino Unido/);
     // La fuente de la decisión de adecuación va citada como texto, sin enlace
     expect(section).toMatch(/Decisión de Ejecución C\(2025\) 8771 final, de 19 de diciembre de 2025/);

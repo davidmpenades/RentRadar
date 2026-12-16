@@ -181,7 +181,7 @@ Reglas para todas las tareas:
   - **Conceptos de Django:** no toca Django.
   - Hecho cuando: vitest, build y eslint de los ficheros tocados en verde.
 
-- [ ] **T7. Titular y contacto en `/privacy`.** RF-8
+- [x] **T7. Titular y contacto en `/privacy`.** RF-8
   - Commit: `feat(privacy): add the owner and the contact`
   - Unos 10 min. Es el único commit con el nombre del titular.
   - **Qué:** src/i18n/es.ts y LegalPages.test.ts. Se sustituye «Pendiente del responsable.» de «Quién trata tus datos» por el texto autorizado del titular y el contacto, con la misma frase en cada idioma de la sección.
