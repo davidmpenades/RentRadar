@@ -10,6 +10,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # El cliente redis 8 corta la espera bloqueante de channels-redis: la mayor se sube a mano
+    ignore:
+      - dependency-name: redis
+        update-types: ["version-update:semver-major"]
     groups:
       pip:
         patterns: ["*"]
