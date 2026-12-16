@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import catalogSource from "../../../backend/apps/assets/demo_catalog.py?raw";
 import demoSource from "../../../backend/apps/assets/demo.py?raw";
 import credits from "./demoPhotoCredits.json";
 
@@ -7,6 +8,9 @@ import credits from "./demoPhotoCredits.json";
 const demoFiles = [...(demoSource.match(/DEMO_PHOTOS = \(([\s\S]*?)\n\)/)?.[1] ?? "").matchAll(/"([\w-]+\.jpg)"/g)].map(
   (match) => match[1],
 );
+
+// Los ficheros de foto que nombra el catálogo de producción
+const catalogFiles = [...catalogSource.matchAll(/"([\w-]+\.jpg)"/g)].map((match) => match[1]);
 
 describe("demoPhotoCredits.json", () => {
   it("acredita seis fotos", () => {
@@ -29,5 +33,11 @@ describe("demoPhotoCredits.json", () => {
   it("acredita los mismos ficheros que DEMO_PHOTOS", () => {
     expect(demoFiles).toHaveLength(6);
     expect(credits.map((entry) => entry.file).sort()).toEqual([...demoFiles].sort());
+  });
+
+  // Rojo si: el catálogo nombra una foto sin crédito o deja un crédito sin foto
+  it("acredita los mismos ficheros que el catálogo de producción", () => {
+    expect(catalogFiles).toHaveLength(6);
+    expect(credits.map((entry) => entry.file).sort()).toEqual([...catalogFiles].sort());
   });
 });

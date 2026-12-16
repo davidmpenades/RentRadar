@@ -76,6 +76,13 @@ def create_user(*, email, password):
     return _create_account(email, password, is_admin=False)
 
 
+def create_user_without_password(*, email):
+    # Sin contraseña usable: quien la fija es el responsable, después y en el servidor
+    return _create_account(
+        email, None, is_admin=False, password_errors=_accept_no_password
+    )
+
+
 def create_superuser(*, email, password):
     return _create_account(email, password, is_admin=True)
 
@@ -110,6 +117,10 @@ def change_user_email(*, user, email):
         user.email = previous_email
         raise DomainValidationError(errors)
     return user
+
+
+def _accept_no_password(password, *, user):
+    return []
 
 
 def _basic_password_errors(password, *, user):

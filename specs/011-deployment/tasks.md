@@ -117,22 +117,17 @@ Reglas para todas las tareas:
     - `SimpleRateThrottle.cache` y `get_cache_key` de DRF.
   - Hecho cuando: el test y la mutación están anotados; pytest y ruff en verde.
 
-- [ ] **T5. Comando que carga el catálogo de demostración en producción.** RF-6
+- [x] **T5. Comando que carga el catálogo de demostración en producción.** RF-6
   - Commit: `feat(assets): load the demo catalog in production`
-  - Unos 60 min de código más unas 2 h previas de fotos.
-  - **Antes:**
-    - Hasta 28 fotos nuevas de Pexels o Unsplash, de 640 px o más, sin marcas, personas reconocibles ni matrículas, en una carpeta nueva fuera del repositorio.
-    - Un `fuentes.md` con fichero, anuncio, autor, página, licencia, sha256 y nota de revisión.
-    - Una hoja de contactos a 640 px.
-    - Las 6 fotos de `DEMO_PHOTOS` se reutilizan para la piscina y la barbacoa de València.
+  - Unos 60 min de código.
+  - **Fotos:** solo las 6 de `DEMO_PHOTOS` (piscina y barbacoa de València), descargadas fuera del repositorio con sus créditos ya verificados. No se añaden fotos nuevas: las páginas de Pexels no se pueden consultar desde aquí y un crédito sin comprobar no se publica. Los otros 28 anuncios usan la imagen de su categoría. El comando admite una carpeta con más fotos cuando existan con su crédito.
   - **Qué:**
     - apps/users/services.py: `create_user_with_unusable_password`;
     - apps/assets/demo_catalog.py (nuevo);
     - apps/assets/management/commands/load_demo_catalog.py (nuevo);
     - apps/assets/tests/test_demo_catalog.py y test_load_demo_catalog_command.py (nuevos);
     - apps/users/tests (el servicio);
-    - frontend/src/legal/demoPhotoCredits.json y su test, que lee también `demo_catalog.py` y admite Unsplash;
-    - LegalPages.test.ts (número de enlaces).
+    - frontend/src/legal/demoPhotoCredits.test.ts, que lee también `demo_catalog.py`.
   - **Por qué:**
     - Es la vía más corta que no toca la BD de desarrollo y se prueba.
     - Reutiliza `create_asset`, `update_asset`, `render_whole_photo` y `add_photos_if_none` con el patrón de `add_demo_photos`, sin extraer (es la segunda repetición).
