@@ -149,6 +149,23 @@ CACHES = {
         "LOCATION": "login-attempts",
         "OPTIONS": {"MAX_ENTRIES": 20000, "CULL_FREQUENCY": 10},
     },
+    # Cada uno con su almacén: sus contadores no compiten con los del resto
+    "messaging_reads": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "messaging-reads",
+    },
+    "display_name": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "display-name-saves",
+    },
+}
+
+# Una base de Redis por almacén: vaciar uno no toca los demás
+REDIS_CACHE_DATABASES = {
+    "default": 0,
+    "login": 1,
+    "messaging_reads": 2,
+    "display_name": 3,
 }
 
 
@@ -183,6 +200,23 @@ def build_database(name: str, user: str, password: str, host: str, port: int) ->
             "CONN_MAX_AGE": 0,
             "OPTIONS": {"connect_timeout": 5},
         }
+    }
+
+
+def build_redis_caches(host: str, port: int, password: str) -> dict:
+    # Con un segundo de espera, Redis caído da un error rápido y no una petición colgada
+    return {
+        alias: {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": f"redis://{host}:{port}",
+            "OPTIONS": {
+                "db": database,
+                "password": password,
+                "socket_timeout": 1,
+                "socket_connect_timeout": 1,
+            },
+        }
+        for alias, database in REDIS_CACHE_DATABASES.items()
     }
 
 

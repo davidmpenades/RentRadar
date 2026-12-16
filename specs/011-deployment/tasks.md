@@ -92,7 +92,7 @@ Reglas para todas las tareas:
     - `LOGGING` con un formateador propio en `dictConfig`.
   - Hecho cuando: los tests y las dos mutaciones están anotados; pytest y ruff en verde.
 
-- [ ] **T4. Los contadores de todos los límites se comparten en Redis.** RF-4
+- [x] **T4. Los contadores de todos los límites se comparten en Redis.** RF-4
   - Commit: `feat(config): share rate limit counters through redis`
   - Unos 30 min. Toca seguridad.
   - **Qué:**

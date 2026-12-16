@@ -82,7 +82,13 @@ def test_no_new_key_in_the_rest_framework_or_cache_settings():
     rates = settings.REST_FRAMEWORK.get("DEFAULT_THROTTLE_RATES", {})
 
     assert "municipality_suggestions" not in rates
-    assert set(settings.CACHES) == {"default", "login"}
+    # Este límite no abre almacén propio: usa el de por defecto
+    assert set(settings.CACHES) == {
+        "default",
+        "login",
+        "messaging_reads",
+        "display_name",
+    }
 
 
 # el límite

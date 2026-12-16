@@ -6,6 +6,7 @@ from config.settings.base import *  # noqa: F403
 from config.settings.base import (
     build_channel_layers,
     build_database,
+    build_redis_caches,
     exact_https_origins,
     smtp_email_settings,
 )
@@ -43,6 +44,11 @@ ADMIN_TUNNEL_ORIGIN = "http://localhost:8081"
 _public_hosts = list(_config.allowed_hosts)
 ALLOWED_HOSTS = [*_public_hosts, ADMIN_TUNNEL_HOST]
 CSRF_TRUSTED_ORIGINS = [*exact_https_origins(_public_hosts), ADMIN_TUNNEL_ORIGIN]
+
+# Los contadores de los límites se comparten entre los procesos de la API
+CACHES = build_redis_caches(
+    _config.redis_host, _config.redis_port, _config.redis_password
+)
 
 CHANNEL_LAYERS = build_channel_layers(
     _config.redis_host, _config.redis_port, password=_config.redis_password

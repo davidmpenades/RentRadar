@@ -10,6 +10,7 @@ from apps.core.ip import ip_bucket
 from apps.users.models import User
 
 LOGIN_CACHE_ALIAS = "login"
+DISPLAY_NAME_CACHE_ALIAS = "display_name"
 LOGIN_PAIR_KEY_SALT = "rentradar.users.login_pair_key"
 
 
@@ -99,6 +100,10 @@ class DisplayNameSaveAllowance(UserRateThrottle):
     # La tasa va en la clase: THROTTLE_RATES se lee al importar y no se puede cambiar
     rate = "10/hour"
     scope = "display_name_saves"
+
+    @property
+    def cache(self):
+        return caches[DISPLAY_NAME_CACHE_ALIAS]
 
 
 def spend_display_name_save(request, view):
