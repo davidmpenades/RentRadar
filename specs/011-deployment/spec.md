@@ -1,5 +1,5 @@
 # Spec 011 — Despliegue en producción
-Estado: borrador
+Estado: aprobada (16-12-2026, con las resoluciones de «Resolución de la aprobación»)
 Depende de: spec 003 (comprobaciones de salud, aplazada: ver D-10), spec 010 (fotos), spec 019 (cadena de suministro), spec 023 (ficha y fotos), spec 027 (registro con aprobación y panel), spec 030 (mensajería y canal en tiempo real), spec 031 (alias), spec 032 (borrado de cuenta).
 Relacionada con: spec 013 (correo de la plataforma), spec 014 (cuenta y legal).
 Cambia de otras specs: la 010 (las fotos se quedan en un volumen del servidor, no en un almacén de objetos), la 003 (sus comprobaciones siguen aplazadas, D-10), la 030 y la 031 (los contadores y el canal pasan a Redis), la 032 (se programa la limpieza de ficheros que ella dejó para esta spec) y `/privacy`.
@@ -9,7 +9,7 @@ RentRadar solo ha corrido en el equipo de desarrollo. Esta spec lo pone en un se
 
 Alcance decidido por el responsable (16-12-2026): un único servidor, el panel de administración solo por túnel, correo con dominio verificado, catálogo de demostración de 30 anuncios en 10 ciudades y una política de privacidad que diga dónde están los datos. Quedan fuera la monitorización, el despliegue desde la CI y todo lo de la lista de «Fuera de alcance».
 
-**Fase actual:** solo spec y aclaración. Nada de esta spec se ejecuta en el servidor ni en la base de desarrollo hasta que el responsable apruebe el plan.
+**Fase actual:** aprobada; plan y tareas en este directorio.
 
 **Privacidad y seguridad:** la spec toca datos personales (qué guarda el proveedor y cuánto tiempo, qué registran el proxy y el servidor), secretos de producción, la exposición a internet y migraciones. Por eso las partes que son código (ajustes de producción, límites compartidos, dirección real del cliente, claves obligatorias) llevan test y mutación, y la ejecución en el servidor, verificación registrada.
 
@@ -89,15 +89,16 @@ Diez RF (tope 15, objetivo ~8). Los RF-1 a RF-10 son los de la propuesta del res
   - Tope del cuerpo en todas las rutas (15 MiB más 16 KiB solo donde se suben fotos, mucho menor en el resto), tiempos máximos de lectura de cabeceras y cuerpo, y cuerpos enviados a la aplicación con longitud conocida, nunca troceados.
   - Límite de conexiones y de peticiones por dirección en `/ws/` y en las rutas de entrada y registro antes de llegar a la aplicación.
   - La dirección real del cliente llega a la API y al canal: el proxy la fija y ellos solo la aceptan de él. SI un cliente envía su propia cabecera de reenvío, ENTONCES se ignora.
-  - [mío, D-7] Cabeceras de seguridad y política de contenido (CSP) verificadas en el navegador con el mapa; compresión de la compilación y caché larga solo para ficheros con huella en el nombre.
+  - Sin política de contenido (CSP): solo las cabeceras que exija `manage.py check --deploy` (D-7). Compresión de la compilación y caché larga solo para ficheros con huella en el nombre.
+  - Mientras no se abra el registro, el proxy responde 503 a la ruta de registro (cerrado por defecto).
 
 ### Ajustes de producción
-- RF-4: EL SISTEMA arranca en producción con la depuración apagada, `manage.py check --deploy` sin avisos y estos ajustes:
+- RF-4: EL SISTEMA arranca en producción con la depuración apagada, `manage.py check --deploy` sin más avisos que los dos que D-7 provoca a propósito (HSTS sin subdominios ni precarga), silenciados con su motivo y fijados por un test, y estos ajustes:
   - redirección a HTTPS, cookies seguras, HSTS, reconocimiento del esquema detrás del proxy y comprobación de origen de CSRF para el dominio real;
   - hosts permitidos y origen del canal con el dominio real; el túnel al panel añade su host local sin que ese host pase a ser un origen válido del canal (D-8);
   - dónde se recogen los estáticos del panel;
   - capa de canales con Redis y contraseña;
-  - **todos** los límites (entrada, registro, lista, ficha, fotos, municipios, cambios de alias y lecturas de mensajes) y sus contadores en la caché de Redis, compartida entre procesos, y no en la memoria; los de lecturas y alias, con almacén propio para que el resto del tráfico no los expulse.
+  - **todos** los límites (entrada, registro, lista, ficha, fotos, municipios, bienes propios del perfil, cambios de alias y lecturas de mensajes) y sus contadores en la caché de Redis, compartida entre procesos, y no en la memoria; los de lecturas y alias, con almacén propio para que el resto del tráfico no los expulse.
   - SI falta la contraseña de Redis, ENTONCES el servicio no arranca (RF-2).
   - La depuración apagada es la única forma de que el informe de error oculte el alias y el texto de los mensajes; un test la fija.
 
@@ -110,10 +111,9 @@ Diez RF (tope 15, objetivo ~8). Los RF-1 a RF-10 son los de la propuesta del res
 ### Datos
 - RF-6: CUANDO se despliega por primera vez, EL SISTEMA queda con la base migrada, los 8 132 municipios cargados una sola vez y el catálogo de demostración, sin ningún dato de desarrollo.
   - Las migraciones se aplican sin tráfico y antes del código nuevo (la 0005 de bienes bloquea su tabla; `messaging.0002` solo cambia nulabilidad; `users.0002` solo añade columnas); la base se crea con codificación UTF-8.
-  - Catálogo: 30 anuncios, tres por ciudad en las diez ciudades de D-9, todos a nombre de una cuenta normal `demo@rentradar.es` (la contraseña la pone el responsable). Se conservan los 25 actuales (hoy todos en València: se reubican, con ubicación ficticia a menos de 2 km del centro) y se añaden 5. Hasta 30 fotos nuevas de Pexels o Unsplash, revisadas a 640 px y ampliando (sin marcas, personas reconocibles ni matrículas). Las fotos no van al repositorio; sí sus créditos en `/legal`.
-  - El volcado no lleva cuentas de prueba (`t*`), ni conversaciones, ni superusuario, ni sesiones, ni contraseñas de desarrollo; lleva las filas de fotos y los ficheros del volumen.
+  - Catálogo: 30 anuncios, tres por ciudad en las diez ciudades de D-9, todos a nombre de una cuenta normal `demo@rentradar.es` (la contraseña la pone el responsable). Se conservan los 25 actuales (hoy todos en València: se reubican, con ubicación ficticia a menos de 2 km del centro) y se añaden 5. Ningún título ni descripción nombra otra ciudad. Un comando propio y repetible los crea en el servidor. Hasta 30 fotos nuevas de Pexels o Unsplash, revisadas a 640 px y ampliando (sin marcas, personas reconocibles ni matrículas). Las fotos no van al repositorio; sí sus créditos en `/legal`.
+  - El comando solo crea la cuenta de demostración y sus anuncios y fotos: ni cuentas de prueba, ni conversaciones, ni superusuario, ni sesiones, ni contraseñas de desarrollo.
   - El superusuario (`admin@rentradar.es`) se crea en el servidor y solo sirve para aprobar cuentas.
-  - SI el volcado contiene una cuenta que no sea la de demostración, ENTONCES no se carga.
   - Se hace copia de la base antes de cualquier recreación de su contenedor (subir el digest de PostGIS la recrea).
   - `create_demo_assets` y `add_demo_photos` siguen sin correr en producción.
 
@@ -122,7 +122,6 @@ Diez RF (tope 15, objetivo ~8). Los RF-1 a RF-10 son los de la propuesta del res
   - SI la clave falta o está vacía, ENTONCES el servicio no arranca: sin ella el aviso de cada registro saldría por la consola del servidor con el correo de la persona.
   - Sin dominio verificado, el servicio de correo solo entrega al correo de su propia cuenta: la verificación es previa a abrir el registro (RF-9, orden de la primera puesta).
   - El aviso de cuenta pendiente llega a una bandeja real del responsable (Q-1).
-  - [mío, P-3] Registro DMARC en modo de observación.
 
 ### Política de privacidad
 - RF-8: CUANDO una persona abre `/privacy`, EL SISTEMA le dice quién es el titular y su correo de contacto, que el servidor es de OVHcloud y está en el Reino Unido (país con decisión de adecuación de la Unión Europea vigente hasta el 27-12-2031, con la fuente citada) y cuánto pueden seguir sus datos en las copias tras borrar su cuenta (D-5). Cambio mínimo; el texto sigue «pendiente de revisión legal».
@@ -140,10 +139,10 @@ Diez RF (tope 15, objetivo ~8). Los RF-1 a RF-10 son los de la propuesta del res
   - Orden de la primera puesta: verificar el dominio de correo → el responsable genera los secretos en el servidor → arrancar → DNS A/AAAA → certificado → comprobación posterior → abrir el registro.
 
 ### Tareas programadas
-- RF-10: EL SISTEMA ejecuta de forma periódica la limpieza de ficheros de fotos huérfanos (incluidos los que falle el borrado de la 032) y, si D-4 es afirmativa, la copia propia de la base de datos.
+- RF-10: EL SISTEMA ejecuta de forma periódica la limpieza de ficheros de fotos huérfanos (incluidos los que falle el borrado de la 032) y la copia propia de la base de datos.
   - La primera pasada con el volumen real se hace sin borrar y se revisa.
   - SI una ejecución falla, ENTONCES queda registrada y la comprobación posterior del siguiente despliegue la muestra.
-  - La copia propia: diaria, con retención fijada en D-4, permisos 0600 y copia fuera del servidor; una restauración de prueba a una base temporal antes de abrir el registro.
+  - La copia propia: diaria, con 7 diarias y 3 semanales, permisos 0600, en el servidor (sin copia tirada desde el equipo); una restauración de prueba a una base temporal antes de abrir el registro.
 
 ## Requisitos no funcionales
 Cuatro RNF.
@@ -210,10 +209,10 @@ Del encargo; no se reabren. Numeradas C-n para no confundirlas con las decisione
 
 ## Propuestas mías (no vienen del encargo; el responsable las acepta o las quita)
 - **P-1 `/messages/<id>` y barra final** en la lista de rutas del proxy (RF-3): sin ellas, esas páginas darían 404 al recargar.
-- **P-2 CSP y cabeceras de seguridad** (D-7).
-- **P-3 DMARC** en observación, para que los receptores sepan qué hacer con el correo que falle SPF y DKIM (RF-7).
-- **P-4 Sección «Titular» de `/legal`**: hoy dice «Pendiente del responsable» y registrar personas sin identificar al titular del servicio es un incumplimiento previsible; se rellena con el mismo texto de RF-8.
-- **P-5 `robots.txt`**: permitido el contenido público y vetados `/api/`, `/ws/`, `/backoffice/` y las áreas privadas; los anuncios son de demostración.
+- **P-2 (descartada) CSP y cabeceras de seguridad** (D-7).
+- **P-3 (descartada) DMARC** en observación, para que los receptores sepan qué hacer con el correo que falle SPF y DKIM (RF-7).
+- **P-4 (descartada) Sección «Titular» de `/legal`**: hoy dice «Pendiente del responsable» y registrar personas sin identificar al titular del servicio es un incumplimiento previsible; se rellena con el mismo texto de RF-8.
+- **P-5 `robots.txt`** (resuelta con Q-5): `Disallow: /` total; la demostración no se indexa.
 - **P-6 Sin `preconnect` al servidor de teselas**, aunque la memoria del proyecto lo apuntaba: anticiparía una petición a un tercero a quien nunca abre el mapa.
 
 ## Decisiones (aclaración)
@@ -234,7 +233,7 @@ Todas con recomendación por defecto: aprobar es decir «sí a todas». Máximo 
 ### Choques con el código o con lo ya decidido
 1. **Copia «semanal»**: el encargo la da por semanal; la guía del proveedor dice diaria única y la ficha de producto, semanal con una semana. El texto de `/privacy` usa la cota de 7 días hasta que se mire el panel (Q-3).
 2. **Las sesiones no se invalidan al desplegar** (viven en la base): se documenta lo que sí pasa (canal cortado, pestaña antigua).
-3. **El volcado de la base de desarrollo** choca con la regla de no acceder a ella: la implementación necesita una autorización expresa y limitada (exportar solo las tablas de bienes y fotos y los ficheros del volumen, con la cuenta de demostración renombrada) o, alternativa que no toca desarrollo, un comando propio que cree los 30 anuncios en producción [mío: se decide en el plan].
+3. **El volcado de la base de desarrollo** choca con la regla de no acceder a ella: se resuelve con un comando propio que crea los 30 anuncios en producción, sin tocar desarrollo.
 4. **«Sin terceros»** (C-8) y el servidor de teselas: el mapa depende de OpenFreeMap (recibe la dirección IP y la zona vista). Se mantiene con el aviso que ya existe en `/privacy`; alojarlas aparte queda fuera de alcance.
 5. **Fotos en almacén de objetos** (010, documentos): se sustituye por el volumen del servidor, que es lo que pide el RF-2.
 6. **Hosts permitidos y origen del canal** (RF-4, D-8): hoy el segundo se deriva del primero; hay que desacoplarlos.
@@ -258,6 +257,11 @@ Todas con recomendación por defecto: aprobar es decir «sí a todas». Máximo 
 - **Q-4**: el texto de «Quién trata tus datos» y «Qué datos tratamos y para qué» (en RF-8 solo entran titular, contacto, lugar y copias) y si se abre el registro sin él.
 - **Q-5**: si `robots.txt` debe permitir indexar la demostración (P-5).
 
-## Dudas abiertas
-- [NECESITA ACLARACIÓN] D-1 a D-10 (aprobar o cambiar la recomendación).
-- [NECESITA ACLARACIÓN] Q-1 a Q-5.
+## Resolución de la aprobación
+- D-1 a D-3, D-6, D-8, D-10: aprobadas como se recomendaban (D-3: gunicorn aprobado expresamente). D-1 se midió: la imagen de la API pesa 457 MB (161 MB comprimida) y la subida por SSH tarda unos 11 s.
+- D-4: volcado nocturno en el servidor, con 7 diarias y 3 semanales; sin copia tirada desde el equipo (la del proveedor ya es externa al disco). D-5: «hasta 7 días» (proveedor) y «hasta 28 días» (propias); como la copia del proveedor puede contener a su vez una copia propia, `/privacy` añade que el máximo conjunto es de unos 35 días.
+- D-7: solo lo que exija `check --deploy`, con HSTS escalonado; sin CSP. D-9: Alicante en lugar de Bilbao; se reubican 22 de los 25 anuncios y el bien pausado se activa para que cada ciudad muestre tres.
+- P-1 y P-6 se quedan; P-2, P-3 y P-4 quedan fuera; P-5, con `Disallow: /` total.
+- Q-1: `admin@rentradar.es` es un buzón del responsable en su proveedor de correo (el MX no se toca) y es el contacto de `/privacy`. Q-2: foto de portada con el original de mayor resolución que exista fuera del repositorio, sin ampliar. Q-3: copia automática estándar del proveedor, sin opciones de pago; se dice «hasta 7 días». Q-4: textos redactados desde el código real, «pendientes de revisión legal»; el registro no se abre sin ellos. Q-5: no indexar.
+- El titular y el contacto de `/privacy` se añaden en un commit propio, con el texto exacto que autoriza el responsable.
+- El catálogo se carga con un comando propio (no con un volcado de la base de desarrollo).
