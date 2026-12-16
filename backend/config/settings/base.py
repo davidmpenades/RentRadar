@@ -186,11 +186,17 @@ def build_database(name: str, user: str, password: str, host: str, port: int) ->
     }
 
 
-def build_channel_layers(host: str, port: int) -> dict:
+def build_channel_layers(host: str, port: int, password: str | None = None) -> dict:
+    # Con contraseña, el servidor se da como diccionario: la tupla no admite ninguna
+    redis_host = (
+        (host, port)
+        if password is None
+        else {"host": host, "port": port, "password": password}
+    )
     return {
         "default": {
             "BACKEND": "channels_redis.core.RedisChannelLayer",
-            "CONFIG": {"hosts": [(host, port)]},
+            "CONFIG": {"hosts": [redis_host]},
         }
     }
 

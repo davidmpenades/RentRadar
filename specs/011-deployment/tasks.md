@@ -66,7 +66,7 @@ Reglas para todas las tareas:
     - el sistema de comprobaciones (`check --deploy`, `SILENCED_SYSTEM_CHECKS`) y la comprobación de origen de CSRF con `CSRF_TRUSTED_ORIGINS`.
   - Hecho cuando: los tests y las seis mutaciones están anotados; pytest y ruff en verde.
 
-- [ ] **T3. Producción exige la clave del correo y la contraseña de Redis.** RF-2, RF-4, RF-7
+- [x] **T3. Producción exige la clave del correo y la contraseña de Redis.** RF-2, RF-4, RF-7
   - Commit: `feat(config): require the mail key and the redis password`
   - Unos 30 min. Toca secretos.
   - **Qué:**

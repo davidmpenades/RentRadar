@@ -1,14 +1,10 @@
 from pathlib import Path
 
-from config.env import (
-    load_production_config,
-    parse_bool,
-    read_mail_api_key,
-    read_optional,
-)
+from config.env import load_production_config, parse_bool, read_optional
 from config.log_redaction import build_production_logging
 from config.settings.base import *  # noqa: F403
 from config.settings.base import (
+    build_channel_layers,
     build_database,
     exact_https_origins,
     smtp_email_settings,
@@ -48,7 +44,10 @@ _public_hosts = list(_config.allowed_hosts)
 ALLOWED_HOSTS = [*_public_hosts, ADMIN_TUNNEL_HOST]
 CSRF_TRUSTED_ORIGINS = [*exact_https_origins(_public_hosts), ADMIN_TUNNEL_ORIGIN]
 
-# Sin CHANNEL_LAYERS: el canal en tiempo real aún no se despliega en producción
+CHANNEL_LAYERS = build_channel_layers(
+    _config.redis_host, _config.redis_port, password=_config.redis_password
+)
+
 # Solo los hosts públicos: el del túnel nunca es un origen válido del canal
 REALTIME_ALLOWED_ORIGINS = exact_https_origins(_public_hosts)
 
@@ -62,13 +61,14 @@ DATABASES = build_database(
     port=_config.db_port,
 )
 
-# Solo con la clave el correo sale por Resend; sin ella, por la consola
-_mail_api_key = read_mail_api_key(None)
-if _mail_api_key:
-    globals().update(smtp_email_settings(_mail_api_key))
+# Sin la clave no se arranca: la consola dejaría el correo de cada alta en el registro
+globals().update(smtp_email_settings(_config.mail_api_key))
 
 LOGGING = build_production_logging(
-    secret
-    for secret in (_config.secret_key, _config.db_password, _mail_api_key)
-    if secret
+    (
+        _config.secret_key,
+        _config.db_password,
+        _config.redis_password,
+        _config.mail_api_key,
+    )
 )

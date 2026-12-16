@@ -24,8 +24,12 @@ KNOWN_VARIABLES = frozenset(
     }
 )
 # Se leen si existen y no van en la plantilla del entorno: las pasa el despliegue
-UNLISTED_VARIABLES = frozenset({"RESEND_API_KEY", "DJANGO_HSTS_SECONDS"})
-UNTRIMMED_VARIABLES = frozenset({"DJANGO_SECRET_KEY", "DB_PASSWORD", "RESEND_API_KEY"})
+UNLISTED_VARIABLES = frozenset(
+    {"RESEND_API_KEY", "DJANGO_HSTS_SECONDS", "REDIS_PASSWORD"}
+)
+UNTRIMMED_VARIABLES = frozenset(
+    {"DJANGO_SECRET_KEY", "DB_PASSWORD", "RESEND_API_KEY", "REDIS_PASSWORD"}
+)
 ENVIRONMENTS = ("development", "test", "production")
 PRODUCTION_REQUIRED = (
     "DJANGO_SECRET_KEY",
@@ -36,8 +40,13 @@ PRODUCTION_REQUIRED = (
     "DB_USER",
     "DB_PASSWORD",
     "DJANGO_HSTS_SECONDS",
+    "REDIS_HOST",
+    "REDIS_PORT",
+    "REDIS_PASSWORD",
+    "RESEND_API_KEY",
 )
 MIN_SECRET_KEY_LENGTH = 50
+MIN_REDIS_PASSWORD_LENGTH = 16
 # De un día (para empezar con prudencia) a un año
 MIN_HSTS_SECONDS = 86_400
 MAX_HSTS_SECONDS = 31_536_000
@@ -57,6 +66,10 @@ class ProductionConfig:
     db_user: str
     db_password: str
     hsts_seconds: int
+    redis_host: str
+    redis_port: int
+    redis_password: str
+    mail_api_key: str
 
 
 def _read(environ: Mapping[str, str] | None, name: str) -> str:
@@ -150,6 +163,7 @@ def load_production_config(
     problems = []
     hosts: list[str] = []
     port = 0
+    redis_port = 0
     hsts_seconds = 0
 
     if values["DJANGO_ALLOWED_HOSTS"]:
@@ -174,6 +188,12 @@ def load_production_config(
         except ImproperlyConfigured as error:
             problems.append(str(error))
 
+    if values["REDIS_PORT"]:
+        try:
+            redis_port = parse_port("REDIS_PORT", values["REDIS_PORT"])
+        except ImproperlyConfigured as error:
+            problems.append(str(error))
+
     if values["DJANGO_HSTS_SECONDS"]:
         try:
             hsts_seconds = parse_hsts_seconds(
@@ -187,7 +207,13 @@ def load_production_config(
         problems.append(
             f"DJANGO_SECRET_KEY debe tener al menos {MIN_SECRET_KEY_LENGTH} caracteres."
         )
-    for name in ("DJANGO_SECRET_KEY", "DB_PASSWORD"):
+    redis_password = values["REDIS_PASSWORD"]
+    if redis_password and len(redis_password) < MIN_REDIS_PASSWORD_LENGTH:
+        problems.append(
+            f"REDIS_PASSWORD debe tener al menos {MIN_REDIS_PASSWORD_LENGTH}"
+            " caracteres."
+        )
+    for name in ("DJANGO_SECRET_KEY", "DB_PASSWORD", "REDIS_PASSWORD"):
         if INSECURE_MARKER in values[name]:
             problems.append(f"{name} no puede contener «{INSECURE_MARKER}».")
 
@@ -204,6 +230,10 @@ def load_production_config(
         db_user=values["DB_USER"],
         db_password=values["DB_PASSWORD"],
         hsts_seconds=hsts_seconds,
+        redis_host=values["REDIS_HOST"],
+        redis_port=redis_port,
+        redis_password=redis_password,
+        mail_api_key=values["RESEND_API_KEY"],
     )
 
 

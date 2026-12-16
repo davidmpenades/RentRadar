@@ -11,8 +11,10 @@ from config.log_redaction import (
     build_production_logging,
 )
 from config.tests.conftest import (
+    MAIL_KEY_SENTINEL,
     PASSWORD_SENTINEL,
     PRODUCTION_ENVIRON,
+    REDIS_PASSWORD_SENTINEL,
     SECRET_SENTINEL,
 )
 
@@ -120,5 +122,10 @@ def test_production_settings_wire_the_redaction_without_admins(load_settings):
     module = load_settings("production", **PRODUCTION_ENVIRON)
 
     formatter = module.LOGGING["formatters"]["redacting"]
-    assert set(formatter["secrets"]) == {SECRET_SENTINEL, PASSWORD_SENTINEL}
+    assert set(formatter["secrets"]) == {
+        SECRET_SENTINEL,
+        PASSWORD_SENTINEL,
+        REDIS_PASSWORD_SENTINEL,
+        MAIL_KEY_SENTINEL,
+    }
     assert not getattr(module, "ADMINS", [])

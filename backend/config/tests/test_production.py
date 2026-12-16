@@ -6,10 +6,23 @@ import pytest
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
-from config.tests.conftest import PASSWORD_SENTINEL, SECRET_SENTINEL, VALID_ENVIRON
+from config.tests.conftest import (
+    MAIL_KEY_SENTINEL,
+    PASSWORD_SENTINEL,
+    REDIS_PASSWORD_SENTINEL,
+    SECRET_SENTINEL,
+    VALID_ENVIRON,
+)
 
 REQUIRED = [name for name in VALID_ENVIRON if name != "DJANGO_ENV"]
-SENTINELS = (SECRET_SENTINEL, PASSWORD_SENTINEL, "sentinel-db-host", "sentinel_user")
+SENTINELS = (
+    SECRET_SENTINEL,
+    PASSWORD_SENTINEL,
+    REDIS_PASSWORD_SENTINEL,
+    MAIL_KEY_SENTINEL,
+    "sentinel-db-host",
+    "sentinel_user",
+)
 
 
 def run_check(**overrides):
