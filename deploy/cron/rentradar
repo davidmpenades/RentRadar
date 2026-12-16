@@ -1,0 +1,16 @@
+# Tareas programadas de RentRadar: se instala en /etc/cron.d/rentradar (root) después de revisar la limpieza en seco
+# Cada una deja su estado en /var/lib/rentradar-jobs y la comprobación posterior lo lee
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+
+# Copia de la base: cada día, con 7 diarias y 3 semanales
+17 3 * * * root sh /opt/rentradar/bin/run-job.sh backup sh /opt/rentradar/bin/backup.sh run
+
+# Ficheros de fotos que ningún registro referencia (con edad mínima de 24 horas)
+43 3 * * * root sh /opt/rentradar/bin/run-job.sh photo-cleanup sh /opt/rentradar/bin/compose.sh run --rm api python manage.py clean_orphan_photos --delete
+
+# Registros de acceso del proxy: se guardan 7 días
+5 4 * * * root sh /opt/rentradar/bin/run-job.sh access-logs sh /opt/rentradar/bin/compose.sh exec -T proxy find /var/log/rentradar -name 'access-*.log' -mtime +6 -delete
+
+# Certificado: dos veces al día; certbot solo renueva cuando falta poco y el proxy recarga sin cortar el servicio
+31 4,16 * * * root sh /opt/rentradar/bin/run-job.sh certificates sh -c 'sh /opt/rentradar/bin/compose.sh run --rm certbot renew --webroot -w /var/www/acme && sh /opt/rentradar/bin/compose.sh exec -T proxy nginx -s reload'

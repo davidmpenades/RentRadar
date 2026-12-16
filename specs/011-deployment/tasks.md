@@ -226,7 +226,7 @@ Reglas para todas las tareas:
   - **Conceptos de Django:** cómo ve Django la petición tras el proxy (`request.get_host()` contra `ALLOWED_HOSTS` e `is_secure()`) y `collectstatic` con `STATIC_ROOT`.
   - Hecho cuando: pytest, ruff, vitest, build, eslint y `pin-check` en verde, y las mutaciones anotadas.
 
-- [ ] **T9. Scripts de despliegue, vuelta atrás, copias y tareas programadas.** RF-9, RF-10, RNF-3
+- [x] **T9. Scripts de despliegue, vuelta atrás, copias y tareas programadas.** RF-9, RF-10, RNF-3
   - Commit: `feat(deploy): add deploy, rollback and scheduled jobs`
   - Unos 60 min.
   - **Qué:**
