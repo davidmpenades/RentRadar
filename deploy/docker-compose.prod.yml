@@ -103,8 +103,8 @@ services:
         condition: service_healthy
     # Cada trabajador tiene hasta 30 s para acabar su petición al parar
     stop_grace_period: 40s
-    mem_limit: ${API_MEM_LIMIT:-2048m}
-    memswap_limit: ${API_MEM_LIMIT:-2048m}
+    mem_limit: ${API_MEM_LIMIT:-1472m}
+    memswap_limit: ${API_MEM_LIMIT:-1472m}
     healthcheck:
       test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2).close()"]
       start_period: 40s

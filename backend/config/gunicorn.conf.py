@@ -4,8 +4,8 @@ bind = "0.0.0.0:8000"
 # Síncrono y de un hilo: la guarda de descodificación de fotos solo vale así
 worker_class = "sync"
 threads = 1
-# Se fija con la memoria medida en el servidor
-workers = 2
+# Tres descodificaciones de 40 MP a la vez caben en el límite de memoria del contenedor
+workers = 3
 
 timeout = 60
 graceful_timeout = 30

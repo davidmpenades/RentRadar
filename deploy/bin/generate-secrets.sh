@@ -55,7 +55,7 @@ IMAGE_TAG=sin-desplegar
 PUBLIC_HOST=$domain
 HSTS_SECONDS=86400
 REGISTRATION_OPEN=false
-API_MEM_LIMIT=2048m
+API_MEM_LIMIT=1472m
 COMPOSE
 
 echo "Creados en $env_dir: app.env db.env redis.env compose.env (0600)."

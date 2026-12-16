@@ -2,6 +2,7 @@ import datetime
 import json
 import os
 import re
+import runpy
 import stat
 import subprocess
 import textwrap
@@ -445,6 +446,30 @@ def test_the_compose_environment_starts_closed_and_staged(tmp_path):
     assert compose["HSTS_SECONDS"] == "86400"
     assert compose["PUBLIC_HOST"] == "rentradar.es"
     assert "pendiente" in (env_dir / "app.env").read_text()
+
+
+def test_the_memory_limit_fits_the_measured_decode_peak_of_every_worker(tmp_path):
+    # Pico medido de un trabajador (base y descodificación de 40 MP): 402 MiB
+    measured_peak_mib = 402
+    env_dir = tmp_path / "etc"
+    run_script(
+        "generate-secrets.sh", "rentradar.es", env={"RENTRADAR_ENV_DIR": str(env_dir)}
+    )
+    generated = dict(
+        line.split("=", 1)
+        for line in (env_dir / "compose.env").read_text().splitlines()
+    )
+    in_compose = re.findall(
+        r"\$\{API_MEM_LIMIT:-(\d+)m\}",
+        (DEPLOY_DIR / "docker-compose.prod.yml").read_text(),
+    )
+    workers = runpy.run_path(str(settings.BASE_DIR / "config/gunicorn.conf.py"))[
+        "workers"
+    ]
+
+    assert generated["API_MEM_LIMIT"] == f"{in_compose[0]}m"
+    assert set(in_compose) == {in_compose[0]}
+    assert int(in_compose[0]) >= workers * measured_peak_mib * 1.15
 
 
 def test_two_runs_never_share_a_secret(tmp_path):
