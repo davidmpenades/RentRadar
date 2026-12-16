@@ -95,7 +95,8 @@ deploy() {
   compose run --rm api python manage.py migrate --noinput || { back_to_previous "$previous"; exit 1; }
   compose run --rm api python manage.py collectstatic --noinput || { back_to_previous "$previous"; exit 1; }
   compose up -d
-  echo "$tag" >> "$tags_file"
+  # Repetir el mismo commit no añade otra línea: la vuelta atrás tiene que cambiar de versión
+  [ "$tag" = "$previous" ] || echo "$tag" >> "$tags_file"
   remove_old_images
   echo "Desplegada la versión $tag (la anterior era $previous)."
 }

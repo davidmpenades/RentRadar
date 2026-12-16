@@ -645,6 +645,17 @@ def test_only_the_last_three_images_are_kept_and_they_are_removed_by_name(server
     }
 
 
+def test_deploying_the_same_commit_again_does_not_repeat_it_in_the_history(server):
+    root, environment = server
+    (root / "state/tags").write_text("aaaaaaa\nbbbbbbb\n")
+    (root / "env/compose.env").write_text("IMAGE_TAG=bbbbbbb\n")
+
+    result = run_script("server-deploy.sh", "bbbbbbb", env=environment)
+
+    assert result.returncode == 0, result.stderr
+    assert (root / "state/tags").read_text() == "aaaaaaa\nbbbbbbb\n"
+
+
 def test_a_rollback_returns_to_the_previous_tag_and_drops_the_bad_one(server):
     root, environment = server
     (root / "state/tags").write_text("aaaaaaa\nbbbbbbb\n")
