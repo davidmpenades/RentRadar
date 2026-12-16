@@ -1,0 +1,298 @@
+# Tareas 011 — Despliegue en producción
+Plan: specs/011-deployment/plan.md · Spec: specs/011-deployment/spec.md (aprobada)
+
+Reglas para todas las tareas:
+- **Antes de T1:** el commit de sincronización de la spec (plan, «Choques», punto 1).
+- Cada tarea termina con su capa en verde, un commit y `git log --oneline -3`. En el backend, `pytest` y `ruff`; en el frontend, `npx vitest run`, `npm run build` y `npx eslint` de los ficheros tocados. `pin-check` en verde si se tocan imágenes.
+- La casilla se marca en el commit de su tarea.
+- Los tests se escriben primero y deben fallar por la razón esperada.
+- Las mutaciones siguen el procedimiento del plan y se anotan para `validation.md`.
+- Ningún fichero versionado lleva IP, rutas del equipo, el destino SSH ni el nombre del titular (salvo T7).
+- En el servidor nunca se tocan `sshd_config` ni su carpeta, `authorized_keys` ni las cuentas del sistema, y nunca se usan `prune` ni `--volumes`. Los secretos nunca se imprimen.
+- Las órdenes puntuales van con `docker compose run --rm`. Solo se usa la cuenta t11-a.
+
+- [ ] **T1. La API corre con gunicorn síncrono y desaparece la entrada HTTP ASGI.** RF-2
+  - Commit: `build(backend): serve the API with gunicorn`
+  - Unos 25 min. Dependencia nueva, aprobada.
+  - **Qué:**
+    - backend/requirements.in y requirements.txt;
+    - backend/config/gunicorn.conf.py (nuevo);
+    - backend/config/asgi.py (se borra);
+    - config/tests/test_gunicorn_config.py (nuevo), test_entrypoints.py y test_env_reader.py;
+    - docs/architecture.md (las líneas de `asgi.py`).
+  - **Por qué:**
+    - Con gunicorn sync de un hilo, la guarda de descodificación de las fotos sigue valiendo. Uvicorn para HTTP la rompe; otro servidor WSGI sería una dependencia sin precedente.
+    - La configuración es un fichero de constantes, porque solo `env.py` puede leer el entorno.
+    - Se borra `asgi.py` para que no exista ninguna entrada HTTP ASGI.
+  - **RF:** RF-2 (también RNF-1 y RNF-4 en la configuración).
+  - **Cómo se prueba:**
+    - El test lee la configuración con `runpy`: worker `sync`, `threads` 1, `workers` ≥ 1, `accesslog` vacío, `timeout`, `max_requests` con su variación aleatoria y `worker_tmp_dir` `/dev/shm`. Falla antes de crear el fichero.
+    - Los tests de entradas ya no citan `asgi`.
+    - El lock se regenera con la orden de la primera línea de `requirements.in`.
+  - **Qué me toca revisar:** el diff del lock (solo gunicorn y sus dependencias, con hashes) y los valores de la configuración.
+  - **Conceptos de Django:**
+    - `get_wsgi_application()` en `config/wsgi.py`, que es lo que importa gunicorn;
+    - la elección del módulo de ajustes por `DJANGO_ENV` (`configure_settings_module`).
+  - Hecho cuando: gunicorn está en el lock con hashes; `asgi.py` no existe y nada lo cita; pytest, ruff y la auditoría de Python (`audit-python.sh`) en verde.
+
+- [ ] **T2. Ajustes de producción detrás del proxy y por HTTPS.** RF-3, RF-4
+  - Commit: `feat(config): harden production settings behind the proxy`
+  - Unos 45 min. Toca seguridad.
+  - **Qué:**
+    - backend/config/env.py: `DJANGO_HSTS_SECONDS` en `UNLISTED`, validada;
+    - settings/production.py: `SECURE_SSL_REDIRECT`, `SECURE_PROXY_SSL_HEADER`, HSTS sin subdominios ni precarga, W005 y W021 silenciados con su motivo, `NUM_PROXIES` 1 sobre una copia del dict, `ALLOWED_HOSTS` públicos + `localhost`, orígenes del canal desde los hosts públicos, `CSRF_TRUSTED_ORIGINS` con el origen del túnel y `STATIC_ROOT`;
+    - config/tests/conftest.py y test_env_template.py;
+    - test_settings.py y test_api_settings.py;
+    - test_production_https.py y test_client_address.py (nuevos).
+  - **Por qué:**
+    - Django tiene que reconocer el HTTPS que termina en nginx y la dirección que nginx fija.
+    - El host del túnel no puede ser un origen del canal (D-8).
+    - Se silencian solo los dos avisos que D-7 provoca a propósito.
+    - Descartado: derivar los orígenes de `ALLOWED_HOSTS` y llevar HSTS solo en nginx (aviso W004).
+  - **RF:** RF-3 (dirección del cliente) y RF-4.
+  - **Cómo se prueba:**
+    - `manage.py check --deploy` en subproceso, con el entorno de producción y sin avisos.
+    - Tests de cada ajuste.
+    - La dirección del cliente con `REMOTE_ADDR` del proxy y `X-Forwarded-For`, con el ajuste real cargado.
+    - `localhost` está en `ALLOWED_HOSTS` y en ningún origen del canal.
+    - HSTS fuera de rango o ausente: no arranca.
+    - Mutaciones M2, M3a, M5a, M5b, M5c y M6.
+  - **Qué me toca revisar:**
+    - el motivo de los dos avisos silenciados;
+    - el puerto del túnel (lo vigila T8);
+    - que el dict de DRF de base sigue con 0.
+  - **Conceptos de Django:**
+    - `SecurityMiddleware` con `SECURE_PROXY_SSL_HEADER`, que decide `request.is_secure()`;
+    - el sistema de comprobaciones (`check --deploy`, `SILENCED_SYSTEM_CHECKS`) y la comprobación de origen de CSRF con `CSRF_TRUSTED_ORIGINS`.
+  - Hecho cuando: los tests y las seis mutaciones están anotados; pytest y ruff en verde.
+
+- [ ] **T3. Producción exige la clave del correo y la contraseña de Redis.** RF-2, RF-4, RF-7
+  - Commit: `feat(config): require the mail key and the redis password`
+  - Unos 30 min. Toca secretos.
+  - **Qué:**
+    - env.py: `REDIS_PASSWORD` en `UNLISTED` y `UNTRIMMED`; `RESEND_API_KEY`, `REDIS_HOST`, `REDIS_PORT` y `REDIS_PASSWORD` obligatorias en producción;
+    - settings/base.py: capa de canales con contraseña;
+    - production.py: `CHANNEL_LAYERS`, SMTP siempre y redacción con la contraseña de Redis;
+    - test_production.py, test_email_settings.py y test_settings.py;
+    - test_production_secrets.py (nuevo).
+  - **Por qué:**
+    - Sin clave, el aviso de cada registro saldría por la consola con el correo de la persona.
+    - Sin contraseña, Redis queda abierto a cualquier contenedor.
+    - El canal necesita su capa en producción.
+    - Descartado: TLS hacia Redis (D-6).
+  - **RF:** RF-2, RF-4 y RF-7.
+  - **Cómo se prueba:**
+    - En subproceso, cada variable ausente o vacía rechaza nombrándola, sin ningún valor centinela en la salida.
+    - La capa de canales lleva la contraseña.
+    - Los secretos aparecen en la lista que redacta los registros.
+    - Mutaciones M4a y M4b.
+  - **Qué me toca revisar:** que ningún mensaje imprime valores y que desarrollo y test no cambian.
+  - **Conceptos de Django:**
+    - un ajuste que lanza `ImproperlyConfigured` al importarse (fallo temprano);
+    - `LOGGING` con un formateador propio en `dictConfig`.
+  - Hecho cuando: los tests y las dos mutaciones están anotados; pytest y ruff en verde.
+
+- [ ] **T4. Los contadores de todos los límites se comparten en Redis.** RF-4
+  - Commit: `feat(config): share rate limit counters through redis`
+  - Unos 30 min. Toca seguridad.
+  - **Qué:**
+    - settings/base.py: alias `messaging_reads` y `display_name` en `LocMemCache` con su `LOCATION`;
+    - production.py: los cuatro alias con `RedisCache`, contraseña en `OPTIONS`, 1 s de espera y `KEY_PREFIX` propio;
+    - apps/messaging/views.py y apps/users/throttling.py: propiedad `cache` con su alias;
+    - test_cache_settings.py y test_shared_limits.py (nuevo).
+  - **Por qué:**
+    - Con varios workers, los contadores en memoria multiplican el límite.
+    - Los de lecturas y alias, en su propio almacén.
+    - `RedisCache` evita una dependencia nueva.
+    - Descartado: django-redis y los contadores en la BD.
+  - **RF:** RF-4.
+  - **Cómo se prueba:**
+    - El test recorre todas las subclases de `BaseThrottle` tras cargar las URL, más `LoginFailureLimit`.
+    - Con las cachés de producción cargadas, cada `cache` es un `RedisCache` y las de lecturas y alias son exactamente las de su alias. Un límite nuevo sin decidir hace fallar el test.
+    - Sin red: `RedisCache` no conecta hasta usarse.
+    - Mutación M1.
+  - **Qué me toca revisar:** los alias y prefijos, y el comportamiento si Redis cae (500 genérico, aceptado).
+  - **Conceptos de Django:**
+    - el marco de caché (`CACHES`, `caches[alias]`, `RedisCache`);
+    - `SimpleRateThrottle.cache` y `get_cache_key` de DRF.
+  - Hecho cuando: el test y la mutación están anotados; pytest y ruff en verde.
+
+- [ ] **T5. Comando que carga el catálogo de demostración en producción.** RF-6
+  - Commit: `feat(assets): load the demo catalog in production`
+  - Unos 60 min de código más unas 2 h previas de fotos.
+  - **Antes:**
+    - Hasta 28 fotos nuevas de Pexels o Unsplash, de 640 px o más, sin marcas, personas reconocibles ni matrículas, en una carpeta nueva fuera del repositorio.
+    - Un `fuentes.md` con fichero, anuncio, autor, página, licencia, sha256 y nota de revisión.
+    - Una hoja de contactos a 640 px.
+    - Las 6 fotos de `DEMO_PHOTOS` se reutilizan para la piscina y la barbacoa de València.
+  - **Qué:**
+    - apps/users/services.py: `create_user_with_unusable_password`;
+    - apps/assets/demo_catalog.py (nuevo);
+    - apps/assets/management/commands/load_demo_catalog.py (nuevo);
+    - apps/assets/tests/test_demo_catalog.py y test_load_demo_catalog_command.py (nuevos);
+    - apps/users/tests (el servicio);
+    - frontend/src/legal/demoPhotoCredits.json y su test, que lee también `demo_catalog.py` y admite Unsplash;
+    - LegalPages.test.ts (número de enlaces).
+  - **Por qué:**
+    - Es la vía más corta que no toca la BD de desarrollo y se prueba.
+    - Reutiliza `create_asset`, `update_asset`, `render_whole_photo` y `add_photos_if_none` con el patrón de `add_demo_photos`, sin extraer (es la segunda repetición).
+    - Descartado: el volcado de desarrollo.
+  - **RF:** RF-6.
+  - **Cómo se prueba:**
+    - 30 entradas, 3 por ciudad, a menos de 2 km del centro y títulos únicos.
+    - Ningún título ni descripción nombra otra ciudad (con y sin tildes y en las dos lenguas).
+    - Tabla de coherencia de categoría y ciudad.
+    - Los 25 textos se conservan (más OD-2).
+    - El comando:
+      - crea solo la cuenta demo, activa y con contraseña inutilizable;
+      - valida todas las fotos antes de escribir;
+      - una segunda ejecución no escribe;
+      - corre en `production`.
+    - vitest: créditos y fichero por fichero.
+  - **Qué me toca revisar:**
+    - la hoja de contactos y `fuentes.md`;
+    - el reparto por ciudad y los 5 anuncios nuevos;
+    - OD-2.
+  - **Conceptos de Django:**
+    - órdenes de gestión (`BaseCommand`, `add_arguments`, `handle`, `CommandError`);
+    - `transaction.atomic` para crear la cuenta y los bienes como una unidad.
+  - Hecho cuando: los tests de backend y frontend están en verde, el build y eslint de los ficheros tocados también, y `create_demo_assets` y `add_demo_photos` siguen limitados a desarrollo y test.
+
+- [ ] **T6. Metadatos del sitio y `/privacy` con los datos reales.** RF-5, RF-8
+  - Commit: `feat(frontend): add site metadata and privacy details`
+  - Unos 45 min. Toca privacidad.
+  - **Qué:**
+    - frontend/index.html (`og:url` y `og:image` absolutas);
+    - public/robots.txt (`Disallow: /`);
+    - public/og-image.jpg (Q-2: la foto de portada de mayor resolución, recortada a 1 200 × 630, o la de 640 px sin ampliar, dicho en la validación);
+    - src/i18n/es.ts y src/pages/PrivacyPage.tsx;
+    - LegalPages.test.ts;
+    - src/app/siteMetadata.test.ts (nuevo).
+  - **Por qué:**
+    - El texto de Q-4 se redacta desde el código. Contiene:
+      - correo, contraseña cifrada, alias, aprobación, fecha de alta y `last_login`;
+      - sesiones en la BD, 14 días;
+      - bienes y fotos sin metadatos;
+      - contadores de límites por dirección o cuenta, de minutos a horas;
+      - registros del proxy con IP, 7 días (OD-3);
+      - el aviso por correo;
+      - las copias (OD-1).
+    - Los encargados son OVHcloud (alojamiento en el Reino Unido, con la decisión de adecuación de la Comisión C(2025) 8771, vigente hasta el 27-12-2031), Resend (dominio verificado y envío) y OpenFreeMap.
+    - Todo en texto plano, sin las palabras prohibidas por el test y marcado como pendiente de revisión legal.
+    - El titular sigue «Pendiente del responsable.» hasta T7.
+  - **RF:** RF-5 y RF-8.
+  - **Cómo se prueba:** vitest de metadatos y robots (sin sitemap ni preconnect) y de cada frase obligatoria de RF-8, con 4 terceros. El navegador va en T10.
+  - **Qué me toca revisar:** cada frase de Q-4 frente a lo que hace el código, y la foto de portada.
+  - **Conceptos de Django:** no toca Django.
+  - Hecho cuando: vitest, build y eslint de los ficheros tocados en verde.
+
+- [ ] **T7. Titular y contacto en `/privacy`.** RF-8
+  - Commit: `feat(privacy): add the owner and the contact`
+  - Unos 10 min. Es el único commit con el nombre del titular.
+  - **Qué:** src/i18n/es.ts y LegalPages.test.ts. Se sustituye «Pendiente del responsable.» de «Quién trata tus datos» por el texto autorizado del titular y el contacto, con la misma frase en cada idioma de la sección.
+  - **Por qué:** RF-8 y C-6. En un commit propio, para que el nombre no aparezca en ningún otro sitio.
+  - **RF:** RF-8.
+  - **Cómo se prueba:** vitest de la frase exacta.
+  - **Qué me toca revisar:** el diff completo antes del commit. Es la única excepción del comprobador de commits: solo puede marcar el nombre del titular (OD-7).
+  - **Conceptos de Django:** no toca Django.
+  - Hecho cuando: vitest, build y eslint están en verde y el comprobador marca solo el nombre del titular.
+
+- [ ] **T8. Compose de producción, imagen del proxy y nginx.** RF-1, RF-2, RF-3, RNF-4
+  - Commit: `feat(deploy): add the production compose and proxy`
+  - Unos 75 min. Requiere permiso para recrear el backend de desarrollo por el montaje nuevo.
+  - **Qué:**
+    - deploy/docker-compose.prod.yml;
+    - deploy/proxy/Dockerfile, nginx.conf y templates/rentradar.conf.template;
+    - backend/Dockerfile (directorio de estáticos);
+    - docker-compose.yml (`./deploy:/deploy:ro`);
+    - tools/check-pins.sh y docs/supply-chain.md (DP-19);
+    - .github/dependabot.yml (directorios de `deploy/`);
+    - config/tests/test_deploy_compose.py y test_deploy_proxy.py (nuevos);
+    - frontend/src/app/proxyRoutes.test.ts (nuevo).
+  - **Por qué:**
+    - La arquitectura y DP-1 a DP-4, DP-6, DP-8 a DP-12 y DP-18 a DP-20.
+    - Descartados: Caddy (D-2) y Compose con build en el servidor (D-1).
+  - **RF:** RF-1, RF-2, RF-3 y RNF-4.
+  - **Cómo se prueba:**
+    - pytest de Compose y nginx (estrategia del plan), incluido el `map` /64 frente a `ip_bucket` y el tope frente a `PHOTO_REQUEST_MAX_BYTES`.
+    - vitest de las rutas frente a `resolveRoute`.
+    - Mutaciones M3b y M3c (y las opcionales M7 y M8).
+    - En local:
+      - las dos imágenes se construyen desde `git archive`;
+      - `nginx -t` en la imagen del proxy con un certificado autofirmado de prueba;
+      - `docker compose -f deploy/docker-compose.prod.yml config` con ficheros de entorno de prueba;
+      - `pin-check` en verde y en rojo con una imagen ajena sin digest.
+  - **Qué me toca revisar:**
+    - límites y redes;
+    - la excepción de `pin-check`;
+    - el formato de registro;
+    - las rutas de la SPA;
+    - el cierre por defecto del registro.
+  - **Conceptos de Django:** cómo ve Django la petición tras el proxy (`request.get_host()` contra `ALLOWED_HOSTS` e `is_secure()`) y `collectstatic` con `STATIC_ROOT`.
+  - Hecho cuando: pytest, ruff, vitest, build, eslint y `pin-check` en verde, y las mutaciones anotadas.
+
+- [ ] **T9. Scripts de despliegue, vuelta atrás, copias y tareas programadas.** RF-9, RF-10, RNF-3
+  - Commit: `feat(deploy): add deploy, rollback and scheduled jobs`
+  - Unos 60 min.
+  - **Qué:**
+    - deploy/bin/: `deploy.sh`, `server-deploy.sh`, `rollback.sh`, `post-check.sh`, `generate-secrets.sh`, `backup.sh`, `restore-check.sh` y `run-job.sh`;
+    - deploy/cron/rentradar;
+    - docs/deployment.md (nuevo);
+    - config/tests/test_deploy_scripts.py (nuevo).
+  - **Por qué:**
+    - Un solo script repetible que migra sin tráfico y antes del código, conserva las imágenes y comprueba desde fuera (HU-3).
+    - Cron del host (DP-13).
+    - Secretos generados en el servidor sin imprimir (DP-21).
+    - Descartados: despliegue desde la CI (fuera de alcance) y cron en un contenedor.
+  - **RF:** RF-9, RF-10 y RNF-3.
+  - **Cómo se prueba:**
+    - pytest:
+      - la rotación con fechas como parámetro (7 diarias, 3 semanales y el tope en días);
+      - `run-job.sh` deja el estado;
+      - `generate-secrets.sh` no imprime y no sobrescribe, sobre un directorio temporal;
+      - `post-check.sh` con programas sustitutos en el PATH falla y nombra la comprobación.
+    - La orquestación real va en T10.
+  - **Qué me toca revisar:**
+    - que ningún script lleva destino, IP ni rutas del equipo;
+    - el orden de parar, migrar y arrancar;
+    - el aviso de migraciones;
+    - docs/deployment.md.
+  - **Conceptos de Django:** `migrate` antes del código nuevo (el orden de las migraciones respecto al tráfico) y `sendtestemail` para probar el correo.
+  - Hecho cuando: pytest y ruff en verde y docs/deployment.md cubre primera puesta, despliegue, vuelta atrás, restauración, rotación de claves, túnel, abrir el registro y subir HSTS.
+
+- [ ] **T10. Primera puesta en el servidor y validación real.** RF-1 a RF-10, RNF-1 a RNF-4
+  - Commit: `chore(deploy): fit memory limits and record the deployment`
+  - Media jornada más las paradas PA-1 a PA-5. Toca secretos, datos personales y despliegue; las paradas van al final y el reinicio y la apertura del registro quedan para después de ellas.
+  - **Qué:**
+    - en el servidor, la secuencia de la primera puesta del plan;
+    - en el repositorio:
+      - deploy/docker-compose.prod.yml y backend/config/gunicorn.conf.py, con los límites y workers que salen de la fórmula;
+      - docs/security.md y docs/architecture.md, que dejan de listar el despliegue como pendiente y anotan lo que queda (`__Host-`, sistema de ficheros de solo lectura, copias cifradas, mínimo privilegio en PostgreSQL, reserva atómica del par de la entrada, Sentry, monitorización y subir HSTS a un año);
+      - tasks.md.
+  - **Por qué:** RF-1 a RF-10 solo se cumplen en el servidor real. RNF-1 fija N y los límites con datos medidos.
+  - **RF:** todos.
+  - **Cómo se prueba:** las verificaciones reales de la estrategia de tests, con orden y resultado para `validation.md`, sin secretos ni valores.
+    1. Tras ajustar los límites: commit, despliegue de ese commit y comprobación posterior en verde.
+    2. Despliegue repetido y vuelta atrás.
+    3. Reinicio (RNF-2).
+    4. Navegador a los anchos de la spec.
+  - **Qué me toca revisar:**
+    - las paradas PA-1 a PA-5;
+    - el OK al reinicio y a abrir el registro;
+    - los números de la memoria;
+    - la limpieza en seco antes de instalar el cron.
+  - **Conceptos de Django:** `check --deploy` sobre el entorno real, y `createsuperuser` y `changepassword` (PA-2 y PA-3).
+  - Hecho cuando:
+    - la comprobación posterior está en verde tras el reinicio;
+    - la restauración de prueba está hecha;
+    - `q` no aparece en ningún registro;
+    - el certificado tiene más de 14 días;
+    - t11-a y sus sesiones están borradas;
+    - el registro está abierto solo tras las paradas;
+    - las suites, `pin-check` y `python-audit` están en verde.
+
+## Cierre (fuera de las 10)
+- **Dependabot:** si `gh pr diff 35` sigue mostrando redis 8, va un commit propio `ci(dependabot): ignore major updates of redis` con un `ignore` de versión mayor de `redis` en el ecosistema pip.
+- `validation.md` con las mutaciones, las verificaciones y las capturas; `MEMORY.md`; el texto del PR, fuera del repositorio.
+- Parar lo lanzado (procesos de Chrome y contenedores puntuales); `git status` limpio.
+- Anotar la fecha para subir HSTS a un año tras una semana sin incidencias (docs/deployment.md).
