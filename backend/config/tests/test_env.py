@@ -22,6 +22,7 @@ PRODUCTION_REQUIRED = (
     "DB_NAME",
     "DB_USER",
     "DB_PASSWORD",
+    "DJANGO_HSTS_SECONDS",
 )
 SECRET_SENTINEL = "SENTINEL-SECRET-" + "k" * 40
 PASSWORD_SENTINEL = "SENTINEL-PASSWORD-7f3a"
@@ -36,6 +37,7 @@ def valid_production_environ(**overrides):
         "DB_NAME": "SENTINEL-NAME",
         "DB_USER": "SENTINEL-USER",
         "DB_PASSWORD": PASSWORD_SENTINEL,
+        "DJANGO_HSTS_SECONDS": "86400",
     }
     environ.update(overrides)
     return environ
@@ -254,6 +256,22 @@ def test_load_production_config_rejects_malformed_port(port):
     message = production_error(environ)
     assert "DB_PORT" in message
     assert_no_value_leaks(message, environ)
+
+
+@pytest.mark.parametrize("seconds", ["abc", "86399", "31536001", "-1", "8_6400"])
+def test_load_production_config_rejects_hsts_out_of_range(seconds):
+    environ = valid_production_environ(DJANGO_HSTS_SECONDS=seconds)
+    message = production_error(environ)
+    assert "DJANGO_HSTS_SECONDS" in message
+    assert_no_value_leaks(message, environ)
+
+
+@pytest.mark.parametrize("seconds", ["86400", "2592000", "31536000"])
+def test_load_production_config_accepts_hsts_in_range(seconds):
+    config = load_production_config(
+        valid_production_environ(DJANGO_HSTS_SECONDS=seconds)
+    )
+    assert config.hsts_seconds == int(seconds)
 
 
 def test_load_production_config_rejects_secret_key_of_49_characters():

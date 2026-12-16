@@ -88,6 +88,13 @@ def test_non_boolean_debug_is_refused(raw):
     assert_refused(result, "DJANGO_DEBUG")
 
 
+@pytest.mark.parametrize("seconds", ["abc", "0", "86399", "31536001"])
+def test_invalid_hsts_seconds_are_refused(seconds):
+    result = run_check(DJANGO_HSTS_SECONDS=seconds)
+
+    assert_refused(result, "DJANGO_HSTS_SECONDS")
+
+
 def test_debug_stays_off_in_production(load_settings):
     module = load_settings("production", **{**VALID_ENVIRON, "DJANGO_DEBUG": "true"})
 
@@ -98,7 +105,7 @@ def test_production_settings_come_from_the_validated_config(load_settings):
     module = load_settings("production", **VALID_ENVIRON)
 
     assert module.SECRET_KEY == SECRET_SENTINEL
-    assert module.ALLOWED_HOSTS == ["rentradar.example", ".example.com"]
+    assert module.ALLOWED_HOSTS == ["rentradar.example", ".example.com", "localhost"]
     assert module.DATABASES["default"]["PORT"] == 5432
 
 

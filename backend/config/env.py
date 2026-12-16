@@ -24,7 +24,7 @@ KNOWN_VARIABLES = frozenset(
     }
 )
 # Se leen si existen y no van en la plantilla del entorno: las pasa el despliegue
-UNLISTED_VARIABLES = frozenset({"RESEND_API_KEY"})
+UNLISTED_VARIABLES = frozenset({"RESEND_API_KEY", "DJANGO_HSTS_SECONDS"})
 UNTRIMMED_VARIABLES = frozenset({"DJANGO_SECRET_KEY", "DB_PASSWORD", "RESEND_API_KEY"})
 ENVIRONMENTS = ("development", "test", "production")
 PRODUCTION_REQUIRED = (
@@ -35,8 +35,12 @@ PRODUCTION_REQUIRED = (
     "DB_NAME",
     "DB_USER",
     "DB_PASSWORD",
+    "DJANGO_HSTS_SECONDS",
 )
 MIN_SECRET_KEY_LENGTH = 50
+# De un día (para empezar con prudencia) a un año
+MIN_HSTS_SECONDS = 86_400
+MAX_HSTS_SECONDS = 31_536_000
 INSECURE_MARKER = "insecure-"
 TRUE_VALUES = frozenset({"true", "1"})
 FALSE_VALUES = frozenset({"false", "0"})
@@ -52,6 +56,7 @@ class ProductionConfig:
     db_name: str
     db_user: str
     db_password: str
+    hsts_seconds: int
 
 
 def _read(environ: Mapping[str, str] | None, name: str) -> str:
@@ -116,6 +121,18 @@ def parse_port(name: str, raw: str) -> int:
     return port
 
 
+def parse_hsts_seconds(name: str, raw: str) -> int:
+    message = (
+        f"{name} debe ser un entero entre {MIN_HSTS_SECONDS} y {MAX_HSTS_SECONDS}."
+    )
+    if not (raw.isascii() and raw.isdigit()):
+        raise ImproperlyConfigured(message)
+    seconds = int(raw)
+    if not MIN_HSTS_SECONDS <= seconds <= MAX_HSTS_SECONDS:
+        raise ImproperlyConfigured(message)
+    return seconds
+
+
 def parse_allowed_hosts(name: str, raw: str) -> list[str]:
     hosts = [host.strip() for host in raw.split(",") if host.strip()]
     if not all(_is_valid_host(host) for host in hosts):
@@ -133,6 +150,7 @@ def load_production_config(
     problems = []
     hosts: list[str] = []
     port = 0
+    hsts_seconds = 0
 
     if values["DJANGO_ALLOWED_HOSTS"]:
         try:
@@ -153,6 +171,14 @@ def load_production_config(
     if values["DB_PORT"]:
         try:
             port = parse_port("DB_PORT", values["DB_PORT"])
+        except ImproperlyConfigured as error:
+            problems.append(str(error))
+
+    if values["DJANGO_HSTS_SECONDS"]:
+        try:
+            hsts_seconds = parse_hsts_seconds(
+                "DJANGO_HSTS_SECONDS", values["DJANGO_HSTS_SECONDS"]
+            )
         except ImproperlyConfigured as error:
             problems.append(str(error))
 
@@ -177,6 +203,7 @@ def load_production_config(
         db_name=values["DB_NAME"],
         db_user=values["DB_USER"],
         db_password=values["DB_PASSWORD"],
+        hsts_seconds=hsts_seconds,
     )
 
 

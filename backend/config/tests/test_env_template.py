@@ -78,7 +78,7 @@ def test_backend_template_enables_debug(sections):
 
 
 def test_the_unlisted_variables_are_read_but_stay_out_of_the_template(sections):
-    assert {"RESEND_API_KEY"} == UNLISTED_VARIABLES
+    assert {"RESEND_API_KEY", "DJANGO_HSTS_SECONDS"} == UNLISTED_VARIABLES
     assert UNLISTED_VARIABLES.isdisjoint(KNOWN_VARIABLES)
     listed = {name for block in sections.values() for name in block}
     assert UNLISTED_VARIABLES.isdisjoint(listed)

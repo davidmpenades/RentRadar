@@ -35,7 +35,7 @@ Reglas para todas las tareas:
     - la elección del módulo de ajustes por `DJANGO_ENV` (`configure_settings_module`).
   - Hecho cuando: gunicorn está en el lock con hashes; `asgi.py` no existe y nada lo cita; pytest, ruff y la auditoría de Python (`audit-python.sh`) en verde.
 
-- [ ] **T2. Ajustes de producción detrás del proxy y por HTTPS.** RF-3, RF-4
+- [x] **T2. Ajustes de producción detrás del proxy y por HTTPS.** RF-3, RF-4
   - Commit: `feat(config): harden production settings behind the proxy`
   - Unos 45 min. Toca seguridad.
   - **Qué:**

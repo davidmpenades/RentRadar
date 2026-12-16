@@ -21,6 +21,7 @@ VALID_ENVIRON = {
     "DJANGO_ENV": "production",
     "DJANGO_SECRET_KEY": SECRET_SENTINEL,
     "DJANGO_ALLOWED_HOSTS": "rentradar.example,.example.com",
+    "DJANGO_HSTS_SECONDS": "86400",
     "DB_HOST": "sentinel-db-host",
     "DB_PORT": "5432",
     "DB_NAME": "sentinel_db",

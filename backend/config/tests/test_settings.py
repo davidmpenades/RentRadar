@@ -155,6 +155,15 @@ def test_production_origins_are_the_exact_https_hosts(load_settings):
     assert settings.REALTIME_ALLOWED_ORIGINS == ("https://rentradar.example",)
 
 
+def test_production_adds_the_tunnel_host_without_making_it_an_origin(load_settings):
+    settings = load_settings("production", **PRODUCTION_ENVIRON)
+
+    assert settings.ALLOWED_HOSTS == ["rentradar.example", ".example.com", "localhost"]
+    assert not any(
+        "localhost" in origin for origin in settings.REALTIME_ALLOWED_ORIGINS
+    )
+
+
 def test_the_base_settings_declare_no_realtime_origins(load_settings):
     settings = load_settings("base")
 
