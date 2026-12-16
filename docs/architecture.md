@@ -121,6 +121,12 @@ backend/
         ├── views.py       # Solo traducen entre HTTP y servicios/selectores
         ├── migrations/
         └── tests/
+
+deploy/
+├── docker-compose.prod.yml  # Producción: proxy, api, realtime, db, redis y certbot (solo bajo demanda); las imágenes propias por etiqueta de commit
+├── proxy/                   # Imagen de nginx: compila el frontend, plantilla del servidor, fragmentos (proxy, tls, gzip, spa) y el log de acceso sin `q`
+├── bin/                     # deploy, rollback, post-check (equipo) y server-deploy, backup, restore-check, generate-secrets, run-job, compose (servidor)
+└── cron/rentradar           # Tareas programadas: copia, limpieza de fotos, registros de acceso y certificado
 ```
 
 ## Selección de entorno
@@ -239,6 +245,17 @@ Una conversación es el hilo entre un interesado y el propietario de un bien, ú
 - **Contrato**: `Conversation` y `ConversationListItem` llevan `other_party_deleted` (obligatorio) y `asset` nulo cuando el bien desapareció con su propietario; `other_display_name` es nulo siempre que `other_party_deleted` es verdadero. `send_message` relee la conversación bajo bloqueo (`locked_conversation_for_participant`) y, si falta una clave, responde el 404 uniforme.
 - **Panel**: acción propia (`has_delete_account_permission`: superusuario activo), `changelist_view` para la selección vacía, URL `<id>/delete-account/` con confirmación (GET sin escribir, POST delega en el servicio y traduce sus resultados), y el enlace en la ficha solo para cuentas normales.
 - **Cliente**: `party.ts` devuelve `deleted` o `party`; `PartyName` pinta «Cuenta eliminada»; el bien nulo se pinta «Bien eliminado» con la imagen de «Otros»; el cuadro de escribir se sustituye por un párrafo y no se pinta la franja de pausa.
+
+## Producción (011)
+Procedimientos en `docs/deployment.md`; las decisiones de seguridad, en `docs/security.md`.
+- **Despliegue.** `deploy.sh` construye las dos imágenes propias (`rentradar-backend` y `rentradar-proxy`) desde `git archive` del commit, las envía con `docker save` por SSH y las etiqueta con el commit. En el servidor, `server-deploy.sh` hace la copia de la base, para la API y el canal, migra, recoge los estáticos y arranca con la etiqueta nueva; si la migración falla, vuelve a arrancar la anterior. `rollback.sh` cambia de etiqueta sin migrar.
+- **Red.** Dos redes de Compose: `edge` (con IPv6 y direcciones fijas, solo el proxy publica puertos) y `data`, sin salida a internet, donde viven PostGIS y Redis. El proxy tiene una dirección fija porque la API y el canal solo aceptan las cabeceras reenviadas de esa dirección.
+- **Proxy.** nginx termina TLS, sirve la compilación del frontend y las rutas de la aplicación una a una (las demás dan 404), y reenvía `/api/` a gunicorn y `/ws/` a Uvicorn. Lleva la política de entrada: topes de cuerpo, peticiones por minuto y conexiones por dirección, con la dirección agrupada por /64 en IPv6. Un segundo servidor, en el 8081 del bucle local, sirve el panel y sus estáticos para el túnel.
+- **API.** gunicorn síncrono con tres trabajadores de un hilo; el límite de memoria del contenedor sale del pico medido de una descodificación de 40 MP (`API_MEM_LIMIT` en `compose.env`). No registra accesos.
+- **Canal.** Un proceso Uvicorn con `config/realtime_asgi.py`, con los límites de trama del comando; su registro de conexiones vive en su memoria, por eso es uno solo.
+- **Datos.** PostGIS con un volumen y Redis sin persistencia. Las fotos en un volumen propio y los estáticos del panel en otro, que la API escribe y el proxy lee.
+- **Secretos y estado.** `/etc/rentradar` (0700) con un fichero por servicio y `compose.env`; `/var/backups/rentradar` con las copias; `/var/lib/rentradar-jobs` con el estado de las tareas y el historial de etiquetas. `generate-secrets.sh` los crea en el servidor sin imprimirlos ni sobrescribirlos.
+- **Tareas.** `run-job.sh` envuelve cada tarea del cron y deja su último estado, que lee `post-check.sh`.
 
 ## Logs
 `django.db.backends` está fijado en INFO en los tres entornos (en producción, con el handler que redacta secretos): con DEBUG, Django registra cada consulta con sus valores, entre ellos el email y el hash.

@@ -25,25 +25,31 @@ Falta:
 - Complementos del arnés (MCP y extensiones del asistente de código) sin fijar ni auditar: ejecutan código con los permisos del desarrollador. Se lleva a la spec del arnés.
 
 ## Despliegue (011)
-- `check --deploy` en la CI y `DEBUG=False` fijado por un test.
-- `ALLOWED_HOSTS`.
-- Servidor de producción: gunicorn síncrono y solo WSGI; borrar `config/asgi.py`, porque la guarda de descodificaciones de las fotos (010) vale por proceso y solo bajo WSGI. Hoy no hay ninguno: Compose usa `runserver` y gunicorn no está en requirements. La 030 no cambia esto: el canal en tiempo real va en un proceso ASGI aparte (`config/realtime_asgi.py`, Uvicorn), que solo atiende `websocket` y responde a cualquier petición HTTP con un 404 fijo, y no monta las rutas de la API ni sirve fotos; la guarda de las fotos sigue valiendo en el proceso WSGI. Ver «Mensajería y canal en tiempo real (030)».
-- Tope del cuerpo en el proxy para todas las rutas. El de la aplicación (`RequestBodyLimitMiddleware`) solo actúa en las vistas de fotos: un `POST` multipart a una URL que no existe, con una cookie `csrftoken` bien formada (la elige el cliente, así que basta un anónimo), hace que la vista 404 de Django lea `request.POST` y, con más de 2,5 MiB, escriba un temporal en disco. No comprobado con una petición real.
-- Memoria por worker: el pico se multiplica por cada proceso. Con gunicorn síncrono, el pico por worker es el de una descodificación (unos 700 MB, el del PNG RGBA, más la base de Django); con hilos, el de dos (1355 MB). Fijar el límite del contenedor con ese dato y volver a medir tiempo y memoria en el VPS.
-- Programar el comando de limpieza de huérfanos y ejecutarlo una vez con el volumen real.
-- HTTPS, HSTS, `SECURE_SSL_REDIRECT`, `SECURE_PROXY_SSL_HEADER` y `CSRF_TRUSTED_ORIGINS`, con un test sobre el módulo de producción.
-- Tras un proxy HTTPS, sin `SECURE_PROXY_SSL_HEADER` ni `CSRF_TRUSTED_ORIGINS`, la entrada también falla con `csrf_failed`, igual que el registro y la salida: los tres usan el mismo mixin.
-- Hasta que haya redirección a HTTPS y HSTS, la primera visita por `http://` va en claro.
-- Cookies `Secure` y con el prefijo `__Host-`. Obliga a cambiar el nombre de la cookie CSRF que lee `session.ts`.
-- CSP y cabeceras. `img-src` necesita `data:` por los 39 iconos SVG del CSS de maplibre-gl y por un png de 1 × 1 de maplibre-gl; comprobar si también hace falta `blob:`, o sustituirlos por ficheros propios.
-- `NUM_PROXIES` y el proxy de confianza.
-- Contadores de los límites en Redis, compartidos entre procesos y con el intento reservado de forma atómica antes del hash (incrementar y comparar con el límite): un incremento después del hash no cierra la ventana. Con un test de peticiones concurrentes que demuestre que no pasan más de 5. Cómo se trata un acierto lo decide la 011. Hoy son LocMem, por proceso. Lo mismo vale para el límite de lecturas de la mensajería (030).
-- PostgreSQL con los mínimos privilegios, sin exponer y con un log sin valores.
-- `DB_PASSWORD` de 16 caracteres o más, con una /sdd-change.
-- Contenedores sin root y con el sistema de ficheros de solo lectura.
-- Servidor: SSH solo con clave, cortafuegos, actualizaciones y fail2ban.
+Hecho en la 011 (procedimientos en `docs/deployment.md`, evidencia en `specs/011-deployment/validation.md`):
+- Un solo servicio escucha en internet: nginx, en 80 y 443. La API, el canal, PostGIS y Redis no publican puertos; PostGIS y Redis viven en una red sin salida a internet. El panel solo se abre por túnel SSH, en el 8081 del bucle local, con su propio host.
+- gunicorn síncrono, de un hilo y solo WSGI (`config/asgi.py` borrado), con 3 trabajadores; el canal va en un proceso Uvicorn aparte con los límites de trama. La memoria se fijó con el pico medido de una descodificación de 40 MP (402 MiB por trabajador): tres a la vez llegan a 1133 MiB con el límite de 1472 MiB y sin ninguna muerte por falta de memoria.
+- HTTPS con certificado de Let's Encrypt (renovación con webroot, sin cortar el servicio), redirección de `http://` y de `www`, HSTS escalonado (hoy 86 400 s), `SECURE_PROXY_SSL_HEADER`, `CSRF_TRUSTED_ORIGINS` y cookies `Secure`; la de sesión, además `HttpOnly`, y las dos `SameSite=Lax`. `check --deploy` sin avisos salvo dos silenciados a propósito.
+- Dirección real del cliente: nginx sobrescribe `X-Forwarded-For`, `NUM_PROXIES = 1`, y gunicorn y Uvicorn solo aceptan cabeceras reenviadas de la dirección fija del proxy. IPv6 conserva la dirección del cliente.
+- Límites en el borde, antes de la aplicación: tope del cuerpo (64 KiB; 15 MiB más 16 KiB solo donde se suben fotos), peticiones por minuto en entrada, registro y canal con grupos de /64 en IPv6, y 20 conexiones por dirección al canal. El registro está cerrado por defecto (503) hasta abrirlo a propósito.
+- Contadores de los límites en Redis, con contraseña y en almacenes separados, compartidos entre los procesos de la API. El canal es un solo proceso, así que su registro de conexiones sigue en su memoria.
+- Registros sin el texto buscado, sin `Referer` ni agente: un marcador único en `q` (también en las redirecciones de barra final) y los valores de todos los secretos dan 0 coincidencias en los registros de los cinco servicios y de nginx.
+- Secretos generados en el servidor, en ficheros 0600 que nunca se imprimen; las imágenes no llevan `.env`, `.git`, mapas de código ni claves, y el JS compilado no nombra ninguna variable secreta.
+- Copia diaria de la base en el servidor (0600, carpeta 0700) con rotación de 7 diarias y 3 semanales y tope de 27 días, y restauración de prueba en una base temporal.
+- Servidor: SSH solo con clave, cortafuegos (22, 80 y 443), actualizaciones de seguridad automáticas y fail2ban solo para SSH.
+- Limpieza programada de las fotos huérfanas, ejecutada antes en seco.
+- Sondas contra producción: una comilla y `' OR 1=1--` en el email de la entrada y en `q` no dan 500; una cuenta no ve ni escribe en la conversación de otra (404 idéntico al de una inexistente) y sobre un bien ajeno recibe 403; el canal rechaza un origen falso (4403) y la falta de sesión (4401).
+
+Queda, para después de la 011:
+- Cookies con el prefijo `__Host-`. Obliga a cambiar el nombre de la cookie CSRF que lee `session.ts`.
+- CSP y cabeceras de seguridad. `img-src` necesita `data:` por los 39 iconos SVG del CSS de maplibre-gl y por un png de 1 × 1 de maplibre-gl; comprobar si también hace falta `blob:`, o sustituirlos por ficheros propios.
+- Contenedores con el sistema de ficheros de solo lectura. Hoy corren con las capacidades reducidas y `no-new-privileges`; la API y el canal, sin root.
+- Copias cifradas y fuera del servidor. Las propias viven en el mismo disco que la base; el proveedor guarda hasta 7 días más, y por eso `/privacy` habla de hasta 35 días en el peor caso. No hay copia en el portátil, a propósito.
+- PostgreSQL con mínimos privilegios: la aplicación usa la cuenta propietaria de la base. Registro de consultas sin valores, por comprobar.
+- Reserva atómica del intento de la entrada antes del hash, con un test de peticiones concurrentes. Los contadores ya son compartidos, pero esa reserva sigue pendiente.
+- Sentry, alertas y monitor de disponibilidad: no hay nada más que la comprobación posterior y el estado de las tareas programadas.
+- Subir HSTS a un año por tramos, tras una semana sin incidencias (`docs/deployment.md`). Hasta entonces, la primera visita por `http://` va en claro y se redirige.
 - Cloudflare: WAF, gestión de bots y límites.
-- Rotación de `SECRET_KEY` y de las claves. Rotar `SECRET_KEY` reinicia los contadores del par de la entrada, porque su clave no usa `SECRET_KEY_FALLBACKS`. El resolutor de sesión del canal de mensajería sí acepta los hashes de reserva, como Django, pero sin escribir: no cierra la sesión ni rota su clave.
+- Rotación de claves, documentada pero sin ensayar. Rotar `SECRET_KEY` cierra todas las sesiones y reinicia los contadores del par de la entrada, porque su clave no usa `SECRET_KEY_FALLBACKS`. El resolutor de sesión del canal sí acepta los hashes de reserva, como Django, pero sin escribir.
 - Las claves reales nunca están en el portátil.
 
 ## Correo y cuenta (013 y 014)
@@ -62,13 +68,15 @@ Hecho en la 027 (detalle en `docs/architecture.md` y `specs/027-registration-app
 - El panel (`backoffice/`) solo lo abre el personal activo; el `UserAdmin` propio no edita nada salvo `is_active`, no crea ni borra cuentas y no incluye grupos. La guarda de CSRF del URLconf salta solo el resolver del panel, y un test fija que el panel rechaza un `POST` sin token.
 - El aviso al responsable lleva el email de la cuenta nueva y nunca la contraseña; el fallo del envío no cambia la respuesta ni deja datos personales en los registros; sin superusuarios activos no se envía nada.
 
-Pendiente, para la 011 antes de abrir el registro al público:
-- **`RESEND_API_KEY`**: el código la lee si existe y no está en `.env.example` ni en el Compose; la 011 decide cómo se pasa al contenedor y cómo se documenta.
-- **Remitente**: fijo en el código con el dominio propio; no entrega hasta verificar el dominio en el servicio de correo (SPF, DKIM y DMARC). Sin dominio verificado, Resend solo entrega al correo de la propia cuenta.
-- **Consola en producción**: sin la clave, el backend de consola escribiría en los registros el email de quien se registra; hay que exigir la clave antes de abrir el registro.
-- **Panel**: exposición y protección en producción (restricción en el proxy, límite de intentos de su entrada, que no tiene, o doble factor) y quién sirve sus ficheros estáticos.
+Resuelto en la 011 (`docs/deployment.md`):
+- **`RESEND_API_KEY`**: obligatoria en producción (sin ella el servicio no arranca), en `app.env` del servidor. La consola ya no puede escribir en los registros el email de quien se registra.
+- **Panel**: no se sirve por el dominio público; solo por túnel SSH, con su host y su cuenta de superusuario. Sus estáticos los sirve el proxy en ese mismo puerto.
+- **Texto legal**: titular y contacto en `/privacy`. El texto sigue marcado «pendiente de revisión legal» y el registro no se abre al público sin esa revisión.
+
+Pendiente:
+- **Remitente**: fijo en el código con el dominio propio; no entrega hasta verificar el dominio en el servicio de correo (SPF y DKIM). Sin dominio verificado, Resend solo entrega al correo de la propia cuenta.
 - **Último superusuario**: un superusuario puede desactivarse a sí mismo desde el panel y dejar a la instancia sin quien apruebe; no hay salvaguarda.
-- **Texto legal**: la identidad y el contacto del titular, el canal para ejercer derechos y el texto de `/legal` y `/privacy` están «pendiente del responsable»; el registro no se abre al público sin ellos.
+- **Límite de intentos en la entrada del panel**: no tiene; hoy lo cubre que solo se abre por túnel.
 - **Enumeración por el registro**: `email_taken` distingue un email registrado, también pendiente, como ya hacía la 009; no hay verificación del email hasta la 013.
 
 ## Publicar bienes (010)
@@ -101,17 +109,18 @@ Hecho en la 030 (detalle en `docs/architecture.md` y `specs/030-messaging/valida
 - Conexión: origen exacto de una lista, sesión válida y revalidada cada 30 s sin escribirla (cierra con 4401), vida máxima de 1 hora, 5 conexiones por cuenta (la más antigua cede) y 20 por dirección, trama de entrada de 1024 bytes como máximo (1009) y cierre por inactividad. Cada rechazo se resuelve aceptando y cerrando con un código 44xx (4400, 4401, 4403 y 4429; 4000 por vida máxima), porque cerrar antes se vería en el navegador como un 1006. Un fallo interno del servidor cierra con 1011.
 - Pruebas de mecanismo: sin la comprobación de participante y sin la del origen del canal fallan tests (detalle en la validación).
 
-Pendiente, para la 011 y las specs posteriores:
-- **Redis sin contraseña, solo en desarrollo.** El servicio de Compose no publica ningún puerto, no tiene volumen ni persistencia (`--save "" --appendonly no`), corre como usuario `redis` con `cap_drop: ALL` y `no-new-privileges`, y solo lo alcanza la red de Compose. En producción hace falta contraseña y TLS, con un servicio gestionado o propio: lo decide la 011.
-- **Licencia de Redis.** La imagen es Redis 8, con licencia no permisiva (RSALv2, SSPLv1 o AGPLv3 a elección). Si no encaja con el despliegue, la alternativa es Valkey, compatible con `channels-redis`; la 011 lo decide antes de producción.
-- **Orígenes y capa de canales en producción.** `REALTIME_ALLOWED_ORIGINS` se deriva de `ALLOWED_HOSTS`: `https://<host>` por cada host exacto, sin comodines, y un host que empieza por punto nunca entra. `production.py` no declara `CHANNEL_LAYERS` hasta el despliegue del canal: el publicador lo trata como «sin canal» y los mensajes se guardan igual. Al desplegarlo hay que declararla, con Redis protegido, y comprobar el origen real tras el proxy.
-- **Registro de conexiones y límite de lecturas por proceso.** Los topes de 5 por cuenta y 20 por dirección viven en la memoria del proceso del canal, y el límite de 120 lecturas por minuto en `LocMemCache` del proceso de la API. Con varios procesos se multiplican: la 011 los pasa a Redis, junto a los contadores de la entrada y del registro.
+Resuelto en la 011 (`docs/deployment.md`):
+- **Redis en producción**: con contraseña, sin puertos publicados, sin volumen ni persistencia (`--save "" --appendonly no`), en una red sin salida a internet, y la contraseña entra en la lista de valores que el formateador de registros oculta. Sin TLS: nunca sale de la red interna de Compose.
+- **Licencia de Redis**: se mantiene la imagen Redis 8, con licencia no permisiva (RSALv2, SSPLv1 o AGPLv3 a elección); la alternativa sigue siendo Valkey, compatible con `channels-redis`.
+- **Orígenes y capa de canales**: `REALTIME_ALLOWED_ORIGINS` se deriva de `ALLOWED_HOSTS` (`https://<host>` por cada host exacto, sin comodines, y el host del túnel nunca entra); `CHANNEL_LAYERS` usa Redis con contraseña. Comprobado contra producción: un origen falso se cierra con 4403 y sin sesión con 4401.
+- **Contadores y límites**: el límite de 120 lecturas por minuto, el de alias y los de la entrada y el registro están en almacenes de Redis propios, compartidos entre procesos. El tope por cuenta y por dirección vive en la memoria del único proceso del canal.
+- **Tramas del canal**: el comando de Uvicorn fija `--ws-max-size 1024` y los tiempos de latido, con un test sobre el Compose.
+- **Conexiones sin autenticar**: el proxy limita las conexiones por dirección y las peticiones por minuto al canal antes de que lleguen a la aplicación.
+- **Dirección compartida**: con `NUM_PROXIES = 1` los topes por dirección usan la del cliente, no la del proxy.
+
+Pendiente, para las specs posteriores:
 - **Cierre no inmediato al salir.** La salida no avisa al canal: la conexión se cierra en la siguiente revalidación, a los 30 s como máximo, dentro de los 60 s que pide la spec. El cierre inmediato (un grupo por sesión y una publicación desde la salida) queda como mejora; obliga a tocar `apps/users`.
 - **Límite de lecturas y abrir una conversación.** Las lecturas gastan el límite tras el participante y la entrada y antes de la consulta, así que un 404 o un 400 no lo consumen. Abrir una conversación gasta tras el servicio, antes de leer el detalle: puede aplicarse y responder 429, y el reintento recibe un 200 y no repite el cambio.
-- **Tramas del canal en producción.** `dev-start.sh` fija `--ws-max-size 1024`, y un test lo vigila. El servidor ASGI de producción debe repetir ese valor y los demás límites de trama (latidos y tiempos), porque es la única barrera del tamaño de trama.
-- **Contador del límite de lecturas.** Vive en la caché `default`, compartida con el resto de contadores (en desarrollo, `LocMemCache` con 300 entradas, que expulsa claves). La 011 decide una caché dedicada en Redis.
-- **Conexiones sin autenticar.** El borde no pone tope a las conexiones antes de autenticar: los límites por cuenta y por dirección actúan después. La 011 decide un límite en el proxy.
-- **Dirección compartida.** El tope de 20 conexiones por dirección lo comparte todo el tráfico que llega con la misma IP, como detrás del proxy de Vite en desarrollo o de un proxy de producción sin `NUM_PROXIES`.
 - **Sentry y el texto de los mensajes.** Sigue vigente `include_local_variables=False` de «Antes de lanzar»: el servicio y la vista de envío manejan el texto en memoria y solo `sensitive_variables` lo tapa del informe de error de Django, no del de Sentry. El consumer del canal solo maneja avisos sin texto.
 - **Moderación.** Sin bloqueo, denuncia ni herramienta de lectura por el personal, un mensaje abusivo solo se puede ignorar: imprescindible antes de abrir el registro. Diez conversaciones nuevas al día permiten contactar con diez propietarios distintos al día.
 - **Retención y borrado.** Los mensajes se conservan mientras exista la cuenta de quien los escribió y se borran con ella (032); ninguna persona puede editarlos ni borrarlos sueltos.
