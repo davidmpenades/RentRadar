@@ -56,7 +56,7 @@ def test_only_env_module_reads_the_environment():
 
 def test_scan_covers_entrypoints_and_detects_the_reader():
     scanned = {p.name for p in production_sources()}
-    assert {"manage.py", "wsgi.py", "asgi.py", "env.py"} <= scanned
+    assert {"manage.py", "wsgi.py", "gunicorn.conf.py", "env.py"} <= scanned
     assert environment_accesses(ast.parse(ENV_READER.read_text(encoding="utf-8")))
 
 

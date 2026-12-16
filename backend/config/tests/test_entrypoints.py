@@ -8,7 +8,6 @@ from django.conf import settings
 ENTRYPOINTS = {
     "manage.py": [sys.executable, "manage.py", "check"],
     "wsgi": [sys.executable, "-c", "import config.wsgi"],
-    "asgi": [sys.executable, "-c", "import config.asgi"],
     "realtime": [sys.executable, "-c", "import config.realtime_asgi"],
 }
 

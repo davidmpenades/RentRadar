@@ -16,8 +16,9 @@ backend/
 │   │   ├── test.py        # DEBUG siempre apagado; BD rentradar_test
 │   │   └── production.py  # Rechaza la configuración insegura
 │   ├── urls.py            # api/v1/ y el panel de Django en backoffice/
-│   ├── wsgi.py / asgi.py  # Mismo resolvedor que manage.py
-│   ├── realtime_asgi.py   # Aplicación ASGI del canal en tiempo real: solo websocket, HTTP recibe un 404 fijo; no toca asgi.py
+│   ├── wsgi.py            # Mismo resolvedor que manage.py; es lo que sirve gunicorn
+│   ├── gunicorn.conf.py   # Servidor de la API: síncrono, un hilo por proceso, sin registro de acceso
+│   ├── realtime_asgi.py   # Aplicación ASGI del canal en tiempo real: solo websocket, HTTP recibe un 404 fijo; no hay otra entrada ASGI
 │   └── tests/
 └── apps/                  # Una carpeta por app: core y las de dominio
     ├── core/
@@ -123,7 +124,7 @@ backend/
 ```
 
 ## Selección de entorno
-`DJANGO_ENV` (`development`, `test` o `production`) decide el módulo de settings. `manage.py`, `wsgi.py` y `asgi.py` llaman a `configure_settings_module()`, que siempre sobrescribe `DJANGO_SETTINGS_MODULE`. Un valor distinto de los tres impide arrancar. pytest usa siempre `config.settings.test` (`--ds` en `pyproject.toml`).
+`DJANGO_ENV` (`development`, `test` o `production`) decide el módulo de settings. `manage.py`, `wsgi.py` y `realtime_asgi.py` llaman a `configure_settings_module()`, que siempre sobrescribe `DJANGO_SETTINGS_MODULE`. Un valor distinto de los tres impide arrancar. pytest usa siempre `config.settings.test` (`--ds` en `pyproject.toml`).
 
 ## Capas
 Las vistas y los serializers no contienen reglas de negocio ni hacen consultas propias: las escrituras van en `services.py` y las lecturas en `selectors.py`. Los tests de cada app viven en `apps/<app>/tests/`; los de configuración, en `config/tests/`.

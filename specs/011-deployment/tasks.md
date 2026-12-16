@@ -11,7 +11,7 @@ Reglas para todas las tareas:
 - En el servidor nunca se tocan `sshd_config` ni su carpeta, `authorized_keys` ni las cuentas del sistema, y nunca se usan `prune` ni `--volumes`. Los secretos nunca se imprimen.
 - Las órdenes puntuales van con `docker compose run --rm`. Solo se usa la cuenta t11-a.
 
-- [ ] **T1. La API corre con gunicorn síncrono y desaparece la entrada HTTP ASGI.** RF-2
+- [x] **T1. La API corre con gunicorn síncrono y desaparece la entrada HTTP ASGI.** RF-2
   - Commit: `build(backend): serve the API with gunicorn`
   - Unos 25 min. Dependencia nueva, aprobada.
   - **Qué:**
