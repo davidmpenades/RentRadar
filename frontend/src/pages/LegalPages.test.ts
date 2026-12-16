@@ -170,7 +170,7 @@ describe("secciones de texto", () => {
 });
 
 describe("/privacy", () => {
-  it("lleva las tres secciones del titular, los datos y los derechos, pendientes del responsable", () => {
+  it("lleva las secciones del titular, los datos, los mensajes, los derechos y los terceros", () => {
     expect(headings(privacy(), 2)).toEqual([
       es.privacy.controller,
       es.privacy.data,
@@ -178,9 +178,43 @@ describe("/privacy", () => {
       es.privacy.rights,
       es.privacy.thirdParties.title,
     ]);
-    for (const title of [es.privacy.controller, es.privacy.data]) {
-      expect(textOf(sectionOf(privacy(), title))).toBe(title + PENDING);
-    }
+  });
+
+  it("el titular queda pendiente del responsable y el resto de la sección dice dónde están los datos", () => {
+    const html = sectionOf(privacy(), es.privacy.controller);
+    const section = textOf(html);
+    expect(section.startsWith(es.privacy.controller + PENDING)).toBe(true);
+    expect(section).toMatch(/servidor virtual de OVHcloud situado en el Reino Unido/);
+    // La fuente de la decisión de adecuación va citada como texto, sin enlace
+    expect(section).toMatch(/Decisión de Ejecución C\(2025\) 8771 final, de 19 de diciembre de 2025/);
+    expect(section).toMatch(/vigente hasta el 27 de diciembre de 2031/);
+    expect(section).toMatch(/OVHcloud \(alojamiento\), Resend \(envío de correo\) y el servidor de teselas del mapa/);
+    expect(section.endsWith(es.legal.review)).toBe(true);
+    expect(html).not.toContain("<a ");
+  });
+
+  it("explica qué datos se tratan y para qué, solo los que el código guarda o cuenta", () => {
+    const section = textOf(sectionOf(privacy(), es.privacy.data));
+    expect(section).toMatch(/tu correo, la huella de tu contraseña \(nunca la contraseña\), si la cuenta está aprobada, la fecha de alta, la del último acceso y, si lo pones, tu alias/);
+    expect(section).toMatch(/sesión que se guarda en la base de datos y dura 14 días/);
+    expect(section).toMatch(/dos cookies técnicas/);
+    expect(section).toMatch(/ni cookies ni almacenamiento propios de analítica ni de publicidad/);
+    expect(section).toMatch(/Se guarda la ubicación exacta que indicas, pero la web solo muestra una zona aproximada/);
+    expect(section).toMatch(/sin metadatos/);
+    expect(section).toMatch(/se cuentan las peticiones por dirección IP/);
+    expect(section).toMatch(/de minutos a un día/);
+    expect(section).toMatch(/El servidor web anota la fecha, tu dirección IP, la ruta pedida sin los parámetros de búsqueda y el resultado, y los guarda 7 días/);
+    expect(section).toMatch(/aviso con el correo de la cuenta nueva/);
+    expect(section).toMatch(/La plataforma no envía ningún otro correo/);
+    expect(section.endsWith(es.legal.review)).toBe(true);
+  });
+
+  it("dice cuánto pueden seguir los datos en las copias tras borrar la cuenta", () => {
+    const section = textOf(sectionOf(privacy(), es.privacy.rights));
+    expect(section).toMatch(/copias propias de la base de datos hasta 28 días/);
+    expect(section).toMatch(/copia automática del proveedor del servidor hasta 7 días/);
+    expect(section).toMatch(/en el peor caso, unos 35 días en total/);
+    expect(section).toMatch(/se vuelven a aplicar los borrados posteriores a la copia/);
   });
 
   it("los derechos explican el borrado de la cuenta y lo que queda, y acaban pendientes del responsable", () => {
@@ -225,12 +259,18 @@ describe("/privacy", () => {
     expect(sectionOf(privacy(), es.privacy.messages.title)).not.toContain("<li");
   });
 
-  it("nombra los tres terceros, cada uno con su momento", () => {
+  it("nombra los cinco terceros, cada uno con su momento", () => {
     const section = textOf(sectionOf(privacy(), es.privacy.thirdParties.title));
-    expect(section).toMatch(/servidor de teselas del mapa, cuando abres el mapa/);
+    expect(section).toMatch(/OVHcloud, que aloja el servidor en el Reino Unido: guarda todos los datos de la plataforma, también las copias/);
+    expect(section).toMatch(/servidor de teselas del mapa \(OpenFreeMap\), cuando abres el mapa: recibe tu dirección IP y la zona que miras/);
     expect(section).toMatch(/Unsplash y Pexels, cuando pulsas el crédito de una foto/);
     expect(section).toMatch(/servicio de correo \(Resend\), por el aviso de cada registro nuevo/);
-    expect(sectionOf(privacy(), es.privacy.thirdParties.title).match(/<li\b/g)).toHaveLength(3);
+    expect(section).toMatch(/proveedor de correo donde el titular recibe los avisos y las peticiones enviadas a admin@rentradar.es/);
+    expect(sectionOf(privacy(), es.privacy.thirdParties.title).match(/<li\b/g)).toHaveLength(5);
+  });
+
+  it("marca como pendiente de revisión legal el texto de cada sección nueva", () => {
+    expect(es.legal.review).toBe("Texto pendiente de revisión legal.");
   });
 
   it("no lleva la sección de créditos de las fotos ni sus enlaces", () => {

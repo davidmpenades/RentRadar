@@ -28,6 +28,7 @@ export const es = {
   legal: {
     title: "Aviso legal",
     pending: "Pendiente del responsable.",
+    review: "Texto pendiente de revisión legal.",
     owner: "Titular",
     terms: "Condiciones de uso",
     credits: {
@@ -41,11 +42,33 @@ export const es = {
     controller: "Quién trata tus datos",
     data: "Qué datos tratamos y para qué",
     rights: "Cómo ejercer tus derechos",
+    controllerInfo: {
+      hosting:
+        "RentRadar funciona en un servidor virtual de OVHcloud situado en el Reino Unido. El Reino Unido tiene una decisión de adecuación de la Comisión Europea (Decisión de Ejecución C(2025) 8771 final, de 19 de diciembre de 2025, vigente hasta el 27 de diciembre de 2031) que permite enviar allí datos personales.",
+      processors:
+        "Reciben datos de la plataforma OVHcloud (alojamiento), Resend (envío de correo) y el servidor de teselas del mapa; el detalle está en «Terceros que reciben datos».",
+    },
+    dataInfo: {
+      account:
+        "De tu cuenta se guardan tu correo, la huella de tu contraseña (nunca la contraseña), si la cuenta está aprobada, la fecha de alta, la del último acceso y, si lo pones, tu alias. Sirven para identificarte y dejarte entrar.",
+      session:
+        "Al entrar se crea una sesión que se guarda en la base de datos y dura 14 días, y se usan dos cookies técnicas: la de la sesión y la que protege los formularios frente a peticiones falsas. No hay ni cookies ni almacenamiento propios de analítica ni de publicidad.",
+      assets:
+        "De los bienes que publicas se guardan el título, la descripción, el precio, la categoría, el estado y las fotos. Se guarda la ubicación exacta que indicas, pero la web solo muestra una zona aproximada. De las fotos se guardan imágenes nuevas, sin metadatos.",
+      limits:
+        "Para frenar abusos se cuentan las peticiones por dirección IP (en IPv6, por grupo de direcciones) y por cuenta, y los intentos de entrar fallidos, con una huella del correo y de la dirección en lugar del correo. Estos contadores duran de minutos a un día y algunos se pierden al reiniciar el servidor.",
+      logs:
+        "El servidor web anota la fecha, tu dirección IP, la ruta pedida sin los parámetros de búsqueda y el resultado, y los guarda 7 días. Lo que buscas (municipios, filtros) no se anota.",
+      mail:
+        "Cuando alguien se registra, se envía al titular, por el servicio de correo, un aviso con el correo de la cuenta nueva para que la apruebe. La plataforma no envía ningún otro correo.",
+    },
     deletion: {
       request:
         "Puedes pedir que se elimine tu cuenta escribiendo a admin@rentradar.es desde el correo de la cuenta. Te responderemos a ese correo para confirmar que la petición es tuya y, una vez confirmada, la eliminaremos en el plazo de un mes. Se borran tu cuenta, tu alias, tus bienes con sus fotos y los mensajes que has escrito. La otra persona de cada conversación conserva la conversación y sus propios mensajes y verá «Cuenta eliminada» en lugar de tu alias; una conversación que se queda sin mensajes se borra entera. Si más adelante quieres volver, tendrás que registrarte de nuevo como cuenta nueva, sin tu historial.",
       remains:
         "Tras eliminarla se conserva el registro interno de que se eliminó (la fecha y un número interno, sin tu correo ni tu alias) y el correo de tu petición y de su confirmación durante 12 meses. Las fotos y la ficha de tus bienes pueden seguir viéndose en la memoria del navegador hasta 5 minutos.",
+      backups:
+        "Tus datos pueden seguir en las copias de seguridad: en las copias propias de la base de datos hasta 28 días y en la copia automática del proveedor del servidor hasta 7 días. Como la copia del proveedor puede contener a su vez una copia propia, en el peor caso, unos 35 días en total. Las copias solo se usan para recuperar el servicio tras un fallo grave y, si se restaura una, se vuelven a aplicar los borrados posteriores a la copia.",
     },
     messages: {
       title: "Mensajes entre usuarios",
@@ -62,9 +85,11 @@ export const es = {
     thirdParties: {
       title: "Terceros que reciben datos",
       intro: "Estos servicios reciben algún dato tuyo, cada uno en su momento:",
-      tiles: "El servidor de teselas del mapa, cuando abres el mapa: recibe la petición de los trozos de mapa que se muestran.",
+      hosting: "OVHcloud, que aloja el servidor en el Reino Unido: guarda todos los datos de la plataforma, también las copias.",
+      tiles: "El servidor de teselas del mapa (OpenFreeMap), cuando abres el mapa: recibe tu dirección IP y la zona que miras.",
       photos: "Unsplash y Pexels, cuando pulsas el crédito de una foto: abres su página y reciben tu visita.",
       mail: "El servicio de correo (Resend), por el aviso de cada registro nuevo: lleva el email de la cuenta nueva.",
+      inbox: "El proveedor de correo donde el titular recibe los avisos y las peticiones enviadas a admin@rentradar.es.",
     },
   },
   profile: {

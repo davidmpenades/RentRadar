@@ -153,13 +153,13 @@ Reglas para todas las tareas:
     - `transaction.atomic` para crear la cuenta y los bienes como una unidad.
   - Hecho cuando: los tests de backend y frontend están en verde, el build y eslint de los ficheros tocados también, y `create_demo_assets` y `add_demo_photos` siguen limitados a desarrollo y test.
 
-- [ ] **T6. Metadatos del sitio y `/privacy` con los datos reales.** RF-5, RF-8
+- [x] **T6. Metadatos del sitio y `/privacy` con los datos reales.** RF-5, RF-8
   - Commit: `feat(frontend): add site metadata and privacy details`
   - Unos 45 min. Toca privacidad.
   - **Qué:**
     - frontend/index.html (`og:url` y `og:image` absolutas);
     - public/robots.txt (`Disallow: /`);
-    - public/og-image.jpg (Q-2: la foto de portada de mayor resolución, recortada a 1 200 × 630, o la de 640 px sin ampliar, dicho en la validación);
+    - public/og-image.jpg (Q-2: la foto de portada de mayor resolución que hay en el repositorio mide 640 × 640; se usa la del puerto deportivo, convertida a JPEG sin ampliar ni recortar, y se dice en la validación);
     - src/i18n/es.ts y src/pages/PrivacyPage.tsx;
     - LegalPages.test.ts;
     - src/app/siteMetadata.test.ts (nuevo).
