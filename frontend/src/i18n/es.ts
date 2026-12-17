@@ -27,7 +27,6 @@ export const es = {
   },
   legal: {
     title: "Aviso legal",
-    pending: "Pendiente del responsable.",
     review: "Texto pendiente de revisión legal.",
     owner: "Titular",
     ownerBefore: "Quién es el titular y cómo contactarle se explica en ",
@@ -64,6 +63,12 @@ export const es = {
       mail:
         "Cuando alguien se registra, se envía al titular, por el servicio de correo, un aviso con el correo de la cuenta nueva para que la apruebe. La plataforma no envía ningún otro correo.",
     },
+    rightsInfo: {
+      intro:
+        "Tienes los derechos de acceso, rectificación, supresión, oposición, limitación del tratamiento y portabilidad que reconoce el Reglamento General de Protección de Datos (RGPD). Para ejercer cualquiera de ellos escribe a admin@rentradar.es desde el correo de tu cuenta y te responderemos en el plazo de un mes. Tu alias puedes cambiarlo o quitarlo tú mismo en tu perfil.",
+      complaint:
+        "Si crees que tus datos no se tratan como debe ser, puedes presentar una reclamación ante la Agencia Española de Protección de Datos (aepd.es).",
+    },
     deletion: {
       request:
         "Puedes pedir que se elimine tu cuenta escribiendo a admin@rentradar.es desde el correo de la cuenta. Te responderemos a ese correo para confirmar que la petición es tuya y, una vez confirmada, la eliminaremos en el plazo de un mes. Se borran tu cuenta, tu alias, tus bienes con sus fotos y los mensajes que has escrito. La otra persona de cada conversación conserva la conversación y sus propios mensajes y verá «Cuenta eliminada» en lugar de tu alias; una conversación que se queda sin mensajes se borra entera. Si más adelante quieres volver, tendrás que registrarte de nuevo como cuenta nueva, sin tu historial.",
@@ -82,6 +87,8 @@ export const es = {
         "El alias es un nombre que cada persona puede poner en su perfil. La otra parte lo ve junto al papel solo desde el primer mensaje que esa persona escribe en la conversación; antes ve solo el papel. No es tu nombre real ni tu correo, y no tiene por qué parecerse a ellos. Puedes cambiarlo o quitarlo cuando quieras, y la otra parte ve el alias vigente al cargar la conversación, no el que tenías al escribir. Se conserva mientras exista la cuenta y no se usa para nada más: ni para publicidad, ni para estadísticas, ni se cede a terceros.",
       kept:
         "Los mensajes se conservan mientras exista la cuenta de la persona que los escribió; no hay borrado automático. En esta versión nadie puede editar ni borrar un mensaje suelto.",
+      deleted:
+        "Si una persona elimina su cuenta, se borran los mensajes que escribió; la otra persona conserva la conversación y sus propios mensajes y verá «Cuenta eliminada» en lugar del alias. Se explica en «Cómo ejercer tus derechos».",
       purpose: "Los mensajes no se usan para nada más: ni para publicidad, ni para estadísticas, ni se ceden a terceros.",
     },
     thirdParties: {
@@ -90,7 +97,7 @@ export const es = {
       hosting: "OVHcloud, que aloja el servidor en el Reino Unido: guarda todos los datos de la plataforma, también las copias.",
       tiles: "El servidor de teselas del mapa (OpenFreeMap), cuando abres el mapa: recibe tu dirección IP y la zona que miras.",
       photos: "Unsplash y Pexels, cuando pulsas el crédito de una foto: abres su página y reciben tu visita.",
-      mail: "El servicio de correo (Resend), por el aviso de cada registro nuevo: lleva el email de la cuenta nueva.",
+      mail: "El servicio de correo (Resend), que envía desde su región de Irlanda, por el aviso de cada registro nuevo: lleva el email de la cuenta nueva.",
       inbox: "El proveedor de correo donde el titular recibe los avisos y las peticiones enviadas a admin@rentradar.es.",
     },
   },

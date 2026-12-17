@@ -24,7 +24,7 @@ const textOf = (html: string) => html.replace(/<[^>]*>/g, "");
 const sectionOf = (html: string, title: string) =>
   html.match(new RegExp(`<section\\b[^>]*><h2\\b[^>]*>${title}</h2>.*?</section>`))?.[0] ?? "";
 
-const PENDING = es.legal.pending;
+const PENDING = "Pendiente del responsable.";
 
 describe.each([
   ["/legal", legal, es.legal.title],
@@ -219,10 +219,13 @@ describe("/privacy", () => {
     expect(section).toMatch(/se vuelven a aplicar los borrados posteriores a la copia/);
   });
 
-  it("los derechos explican el borrado de la cuenta y lo que queda, y acaban pendientes del responsable", () => {
+  it("los derechos explican cómo ejercerlos, el borrado de la cuenta y lo que queda, y la reclamación ante la AEPD", () => {
     const html = sectionOf(privacy(), es.privacy.rights);
     const section = textOf(html);
-    expect(section.startsWith(es.privacy.rights + "Puedes pedir que se elimine tu cuenta escribiendo a admin@rentradar.es desde el correo de la cuenta.")).toBe(true);
+    expect(section.startsWith(es.privacy.rights + "Tienes los derechos de acceso, rectificación, supresión, oposición, limitación del tratamiento y portabilidad")).toBe(true);
+    expect(section).toMatch(/escribe a admin@rentradar.es desde el correo de tu cuenta y te responderemos en el plazo de un mes/);
+    expect(section).toMatch(/reclamación ante la Agencia Española de Protección de Datos \(aepd.es\)/);
+    expect(section).toMatch(/Puedes pedir que se elimine tu cuenta escribiendo a admin@rentradar.es desde el correo de la cuenta\./);
     expect(section).toMatch(/Te responderemos a ese correo para confirmar que la petición es tuya y, una vez confirmada, la eliminaremos en el plazo de un mes/);
     expect(section).toMatch(/Se borran tu cuenta, tu alias, tus bienes con sus fotos y los mensajes que has escrito/);
     expect(section).toMatch(/La otra persona de cada conversación conserva la conversación y sus propios mensajes y verá «Cuenta eliminada» en lugar de tu alias/);
@@ -231,7 +234,8 @@ describe("/privacy", () => {
     expect(section).toMatch(/Tras eliminarla se conserva el registro interno de que se eliminó \(la fecha y un número interno, sin tu correo ni tu alias\)/);
     expect(section).toMatch(/el correo de tu petición y de su confirmación durante 12 meses/);
     expect(section).toMatch(/pueden seguir viéndose en la memoria del navegador hasta 5 minutos/);
-    expect(section.endsWith(PENDING)).toBe(true);
+    expect(section.endsWith(es.legal.review)).toBe(true);
+    expect(section).not.toContain(PENDING);
     // El correo va como texto: la página no lleva enlaces
     expect(html).not.toContain("<a ");
   });
@@ -253,11 +257,13 @@ describe("/privacy", () => {
     expect(section).toMatch(/No se envían por correo ni a terceros/);
     expect(section).toMatch(/Los mensajes se conservan mientras exista la cuenta de la persona que los escribió; no hay borrado automático/);
     expect(section).toMatch(/nadie puede editar ni borrar un mensaje suelto/);
+    expect(section).toMatch(/Si una persona elimina su cuenta, se borran los mensajes que escribió; la otra persona conserva la conversación y sus propios mensajes y verá «Cuenta eliminada»/);
     expect(section).not.toMatch(/sin límite de tiempo/);
     expect(section).not.toMatch(/aún no existe/);
     expect(section).not.toMatch(/aún no están definidas/);
     expect(section).toMatch(/ni para publicidad, ni para estadísticas/);
-    expect(section.endsWith(PENDING)).toBe(true);
+    expect(section.endsWith(es.legal.review)).toBe(true);
+    expect(section).not.toContain(PENDING);
     expect(sectionOf(privacy(), es.privacy.messages.title)).not.toContain("<li");
   });
 
@@ -266,7 +272,7 @@ describe("/privacy", () => {
     expect(section).toMatch(/OVHcloud, que aloja el servidor en el Reino Unido: guarda todos los datos de la plataforma, también las copias/);
     expect(section).toMatch(/servidor de teselas del mapa \(OpenFreeMap\), cuando abres el mapa: recibe tu dirección IP y la zona que miras/);
     expect(section).toMatch(/Unsplash y Pexels, cuando pulsas el crédito de una foto/);
-    expect(section).toMatch(/servicio de correo \(Resend\), por el aviso de cada registro nuevo/);
+    expect(section).toMatch(/servicio de correo \(Resend\), que envía desde su región de Irlanda, por el aviso de cada registro nuevo/);
     expect(section).toMatch(/proveedor de correo donde el titular recibe los avisos y las peticiones enviadas a admin@rentradar.es/);
     expect(sectionOf(privacy(), es.privacy.thirdParties.title).match(/<li\b/g)).toHaveLength(5);
   });
@@ -282,7 +288,13 @@ describe("/privacy", () => {
     for (const entry of credits) expect(privacy()).not.toContain(entry.author);
   });
 
-  it("no cita normas ni artículos", () => {
-    expect(privacy()).not.toMatch(/art[ií]culo|RGPD|LOPD|Reglamento|Ley\b/i);
+  it("no cita artículos ni leyes concretas; solo nombra el RGPD al hablar de los derechos", () => {
+    expect(privacy()).not.toMatch(/art[ií]culo|LOPD|Ley\b/i);
+    expect(textOf(sectionOf(privacy(), es.privacy.rights))).toContain("(RGPD)");
+  });
+
+  it("ninguna página legal dice «Pendiente del responsable»", () => {
+    expect(privacy()).not.toContain(PENDING);
+    expect(legal()).not.toContain(PENDING);
   });
 });
