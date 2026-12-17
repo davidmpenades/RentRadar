@@ -19,7 +19,7 @@
 - [ ] **T7. Medir con las cuentas de prueba.** RF-1, RF-2, RF-3 (sesión), RF-5, RF-7 (registros), RF-8, RF-9 (escuchas)
   - Commit: `docs(spec): record the account-based production measurements of 034`
   - Hecho cuando: tres cuentas y un bien creados, medidos y borrados con sus sesiones; recuentos finales de 2 cuentas, 30 bienes y 2 fotos.
-- [ ] **T8. Documentación.** todos
+- [x] **T8. Documentación.** todos
   - Commit: `docs: record the audit results and the new limits`
   - Hecho cuando: `docs/security.md` y `docs/deployment.md` describen cabeceras, límites, la tarea nueva y los límites conocidos.
 - [ ] **T9. Validación parcial y petición de fusión.** todos
