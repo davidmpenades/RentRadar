@@ -1,5 +1,5 @@
 # Spec 011 — Despliegue en producción
-Estado: aprobada (16-12-2026, con las resoluciones de «Resolución de la aprobación»); cambio 1 el 17-12-2026 (RF-6 y RF-11)
+Estado: implementada (17-12-2026; aprobada el 16-12-2026 con las resoluciones de «Resolución de la aprobación»); cambios 1 y 2 el 17-12-2026 (RF-6, RF-8 y RF-11)
 Depende de: spec 003 (comprobaciones de salud, aplazada: ver D-10), spec 010 (fotos), spec 019 (cadena de suministro), spec 023 (ficha y fotos), spec 027 (registro con aprobación y panel), spec 030 (mensajería y canal en tiempo real), spec 031 (alias), spec 032 (borrado de cuenta).
 Relacionada con: spec 013 (correo de la plataforma), spec 014 (cuenta y legal).
 Cambia de otras specs: la 010 (las fotos se quedan en un volumen del servidor, no en un almacén de objetos), la 003 (sus comprobaciones siguen aplazadas, D-10), la 030 y la 031 (los contadores y el canal pasan a Redis), la 032 (se programa la limpieza de ficheros que ella dejó para esta spec) y `/privacy`.
