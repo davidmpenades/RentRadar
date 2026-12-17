@@ -1,5 +1,5 @@
 # Spec 011 — Despliegue en producción
-Estado: aprobada (16-12-2026, con las resoluciones de «Resolución de la aprobación»)
+Estado: aprobada (16-12-2026, con las resoluciones de «Resolución de la aprobación»); cambio 1 el 17-12-2026 (RF-6 y RF-11)
 Depende de: spec 003 (comprobaciones de salud, aplazada: ver D-10), spec 010 (fotos), spec 019 (cadena de suministro), spec 023 (ficha y fotos), spec 027 (registro con aprobación y panel), spec 030 (mensajería y canal en tiempo real), spec 031 (alias), spec 032 (borrado de cuenta).
 Relacionada con: spec 013 (correo de la plataforma), spec 014 (cuenta y legal).
 Cambia de otras specs: la 010 (las fotos se quedan en un volumen del servidor, no en un almacén de objetos), la 003 (sus comprobaciones siguen aplazadas, D-10), la 030 y la 031 (los contadores y el canal pasan a Redis), la 032 (se programa la limpieza de ficheros que ella dejó para esta spec) y `/privacy`.
@@ -13,7 +13,7 @@ Alcance decidido por el responsable (16-12-2026): un único servidor, el panel d
 
 **Privacidad y seguridad:** la spec toca datos personales (qué guarda el proveedor y cuánto tiempo, qué registran el proxy y el servidor), secretos de producción, la exposición a internet y migraciones. Por eso las partes que son código (ajustes de producción, límites compartidos, dirección real del cliente, claves obligatorias) llevan test y mutación, y la ejecución en el servidor, verificación registrada.
 
-**Interfaz:** casi ninguna. Lo único visible son textos: `/privacy` (RF-8), los créditos de las fotos nuevas de la demostración en `/legal` (RF-6) y, si el responsable lo aprueba, la sección «Titular» de `/legal` (P-4). El resto es infraestructura.
+**Interfaz:** casi ninguna. Lo único visible son textos: `/privacy` (RF-8), los créditos de las fotos nuevas de la demostración en `/legal` (RF-6), el texto de `/legal` sin secciones «Pendiente del responsable» (RF-11) y los textos y fotos de dos anuncios de la demostración (RF-6). El resto es infraestructura.
 
 ### Hechos de partida (leídos del repositorio y comprobados el 16-12-2026)
 Marcados [cierto] (comprobado en el código o medido), [probable] (deducido, sin comprobar) o [suposición].
@@ -31,6 +31,8 @@ Marcados [cierto] (comprobado en el código o medido), [probable] (deducido, sin
 - [cierto] **El frontend** no guarda nada en `localStorage` ni `sessionStorage`; solo lee la cookie CSRF. El mapa pide el estilo y las teselas (y, según el estilo, los tipos de letra y los iconos del mapa) a un servidor de terceros (OpenFreeMap). Los tipos de letra de la interfaz van empaquetados. `index.html` no trae `og:url`, `og:image`, `robots.txt` ni sitemap; `public/` solo tiene el icono.
 - [cierto] **Rutas de la aplicación de una sola página**: `/`, `/map`, `/map/assets/<id>`, `/register`, `/login`, `/legal`, `/privacy`, `/profile`, `/messages` y `/messages/<id>`, cada una también con barra final (redirige a la que no la lleva).
 - [cierto] **`/privacy` y `/legal` hoy**: «Quién trata tus datos», «Qué datos tratamos y para qué», «Titular» y «Condiciones de uso» dicen «Pendiente del responsable». La lista de terceros ya incluye el servidor de teselas, Unsplash y Pexels y el servicio de correo. El texto del borrado ya cita `admin@rentradar.es` como dirección de petición.
+- [cierto] **El comando del catálogo no actualiza lo que ya existe** (comprobado el 17-12-2026): si la cuenta de demostración ya existe no crea ni cambia ningún anuncio, y solo añade fotos a un anuncio que tiene 0. Cambiar el catálogo en el repositorio no cambia, por tanto, lo que ya está en el servidor; no se añade ningún modo de ajuste (cambio 1).
+- [cierto] **Fotos de la demostración en el servidor** (vistas el 17-12-2026): «Piscina con zona de césped» lleva cuatro fotos de cuatro piscinas distintas (una rectangular con césped y tarima, una en el jardín de una mansión, un primer plano de una piscina con escalera y una de forma irregular con jardín tropical); «Barbacoa de obra con mesa» lleva una barbacoa de carbón de bola con ruedas y una barbacoa portátil de caja con mazorcas, y ninguna es de obra ni lleva mesa.
 - [cierto] **Quien aprueba cuentas recibe un aviso por correo** por cada registro; los destinatarios son los superusuarios activos. Sin clave del servicio de correo, el aviso sale por la consola del servidor con el correo de la cuenta nueva.
 - [cierto] **Las sesiones viven en la base de datos**. Una nueva versión del código no las invalida; solo las invalidaría cambiar la clave secreta o vaciar la tabla.
 - [cierto] **Copias del proveedor: sus dos páginas no coinciden.** La ficha de producto dice «copia automática estándar semanal, con una semana de retención incluida; la opción Premium guarda 7 días rodantes». La guía de uso dice «una copia diaria incluida, que se sustituye por la siguiente; Premium guarda las de los últimos 7 días». Hace falta ver en el panel del proveedor qué está contratado (pregunta Q-3).
@@ -64,7 +66,7 @@ Marcados [cierto] (comprobado en el código o medido), [probable] (deducido, sin
 - **Túnel**: una redirección de puerto sobre SSH desde el equipo del responsable a un puerto solo local del servidor.
 
 ## Requisitos funcionales
-Diez RF (tope 15, objetivo ~8). Los RF-1 a RF-10 son los de la propuesta del responsable, sin recortar: no hay solape real; D-4 decide si la copia propia entra en el RF-10 en lugar de añadir uno.
+Once RF (tope 15, objetivo ~8). Los RF-1 a RF-10 son los de la propuesta del responsable, sin recortar: no hay solape real; D-4 decide si la copia propia entra en el RF-10 en lugar de añadir uno. El RF-11 viene del cambio 1.
 
 ### Servidor
 - RF-1: EL SISTEMA corre en un servidor endurecido: cortafuegos con entrada denegada por defecto en IPv4 e IPv6 y abiertos solo el acceso SSH, HTTP y HTTPS; actualizaciones de seguridad automáticas; protección contra fuerza bruta solo para SSH.
@@ -113,6 +115,9 @@ Diez RF (tope 15, objetivo ~8). Los RF-1 a RF-10 son los de la propuesta del res
   - Las migraciones se aplican sin tráfico y antes del código nuevo (la 0005 de bienes bloquea su tabla; `messaging.0002` solo cambia nulabilidad; `users.0002` solo añade columnas); la base se crea con codificación UTF-8.
   - Catálogo: 30 anuncios, tres por ciudad en las diez ciudades de D-9, todos a nombre de una cuenta normal `demo@rentradar.es` (la contraseña la pone el responsable). Se conservan los 25 actuales (hoy todos en València: se reubican, con ubicación ficticia a menos de 2 km del centro) y se añaden 5. Ningún título ni descripción nombra otra ciudad. Un comando propio y repetible los crea en el servidor. Hasta 30 fotos nuevas de Pexels o Unsplash, revisadas a 640 px y ampliando (sin marcas, personas reconocibles ni matrículas). Las fotos no van al repositorio; sí sus créditos en `/legal`.
   - El comando solo crea la cuenta de demostración y sus anuncios y fotos: ni cuentas de prueba, ni conversaciones, ni superusuario, ni sesiones, ni contraseñas de desarrollo.
+  - Cada foto del catálogo está en un solo anuncio y solo en uno cuyo título y descripción la describen; las demás no están en el catálogo. «Piscina con zona de césped» lleva una sola foto (la de la piscina rectangular con césped y tarima) y su descripción dice solo lo que se ve: sin sombra, sin duchas y sin medidas que la foto no respalde. «Barbacoa de obra con mesa» pasa a llamarse «Barbacoa de bola con ruedas», lleva solo la foto de la barbacoa de carbón de bola con ruedas y su descripción dice lo que se ve (barbacoa de carbón de bola, con tapa y ruedas, para un patio o jardín), sin «obra», «mesa», «fregadero», «terraza» ni aforo. Ningún otro anuncio, precio, categoría ni ubicación cambia.
+  - Los créditos de `/legal` listan solo las fotos del catálogo: los de las cuatro fotos que salen se quitan.
+  - En la instalación ya hecha, los dos anuncios se corrigen una sola vez a mano, con los servicios del proyecto y no con el comando: copia propia antes; las cuatro fotos que salen se borran con el servicio de borrado de fotos (registro y fichero); se cambian el título y la descripción; después, la limpieza de fotos en seco da 0 huérfanos y 0 registros sin fichero y las conversaciones siguen intactas. SI hiciera falta borrar algo más, ENTONCES se para. Queda anotado en la validación como operación única.
   - El superusuario (`admin@rentradar.es`) se crea en el servidor y solo sirve para aprobar cuentas.
   - Se hace copia de la base antes de cualquier recreación de su contenedor (subir el digest de PostGIS la recrea).
   - `create_demo_assets` y `add_demo_photos` siguen sin correr en producción.
@@ -122,6 +127,12 @@ Diez RF (tope 15, objetivo ~8). Los RF-1 a RF-10 son los de la propuesta del res
   - SI la clave falta o está vacía, ENTONCES el servicio no arranca: sin ella el aviso de cada registro saldría por la consola del servidor con el correo de la persona.
   - Sin dominio verificado, el servicio de correo solo entrega al correo de su propia cuenta: la verificación es previa a abrir el registro (RF-9, orden de la primera puesta).
   - El aviso de cuenta pendiente llega a una bandeja real del responsable (Q-1).
+
+### Aviso legal
+- RF-11: CUANDO una persona abre `/legal`, EL SISTEMA no muestra ninguna sección «Pendiente del responsable»: «Titular» es una línea que remite a «Quién trata tus datos» de `/privacy`, con un enlace a esa sección, y «Condiciones de uso» no aparece hasta la spec 014.
+  - `/legal` no repite el nombre ni el correo del titular: esa identidad vive solo en `/privacy` (RF-8).
+  - El enlace se alcanza con teclado, mide al menos 44 px y lleva a la sección «Quién trata tus datos»; se comprueba en el navegador.
+  - Los créditos de las fotos siguen al final de `/legal`, con su presentación y sus enlaces.
 
 ### Política de privacidad
 - RF-8: CUANDO una persona abre `/privacy`, EL SISTEMA le dice quién es el titular y su correo de contacto, que el servidor es de OVHcloud y está en el Reino Unido (país con decisión de adecuación de la Unión Europea vigente hasta el 27-12-2031, con la fuente citada) y cuánto pueden seguir sus datos en las copias tras borrar su cuenta (D-5). Cambio mínimo; el texto sigue «pendiente de revisión legal».
@@ -183,6 +194,8 @@ Cuatro RNF.
 - TLS entre contenedores del mismo servidor.
 - Moderación de anuncios, descarga de datos, canal de denuncias y el resto de lo legal pendiente de la auditoría.
 - Cambiar la política del proveedor de copias o contratar la opción Premium (salvo lo que decida D-5).
+- Fotos nuevas o cambios en otros anuncios del catálogo que no sean los dos de RF-6, un modo de ajuste del comando para instalaciones ya hechas y los comandos de demostración de desarrollo (`create_demo_assets`, `add_demo_photos`).
+- Condiciones de uso y el resto del aviso legal (014).
 
 ## Decisiones cerradas por el responsable
 Del encargo; no se reabren. Numeradas C-n para no confundirlas con las decisiones de la aclaración (D-n).
@@ -203,6 +216,7 @@ Del encargo; no se reabren. Numeradas C-n para no confundirlas con las decisione
 - Petición real desde fuera, con el servidor en producción: puertos cerrados, `http` y `www` redirigen, `/backoffice/` no responde 200, certificado válido, `q` ausente de los registros (RNF-4).
 - Navegador, en producción por HTTPS: `/`, `/map`, una ficha y `/privacy` a 375 × 667, 1280 × 800 y 667 × 375 (esta última solo donde la barra cambia), sin errores en consola ni contenido mixto; mapa con teselas, entrada, mensajería con dos cuentas y el canal conectado.
 - Restauración de prueba de la copia propia y primera pasada de la limpieza sin borrar (RF-10).
+- Los dos anuncios corregidos en producción tras copia propia, con la limpieza en seco en 0 y las conversaciones intactas; la ficha y la tarjeta de los dos anuncios y `/legal`, a 375 × 667 y 1280 × 800, sin errores en consola (RF-6, RF-11).
 - Memoria medida en el servidor con la compilación real (RNF-1) y arranque tras reiniciar (RNF-2).
 - Los documentos de seguridad y de arquitectura dejan de listar el despliegue como pendiente y anotan lo que queda.
 - Suites del backend y del frontend, compilación, análisis estático, `pin-check` y `python-audit` en verde.
@@ -211,7 +225,7 @@ Del encargo; no se reabren. Numeradas C-n para no confundirlas con las decisione
 - **P-1 `/messages/<id>` y barra final** en la lista de rutas del proxy (RF-3): sin ellas, esas páginas darían 404 al recargar.
 - **P-2 (descartada) CSP y cabeceras de seguridad** (D-7).
 - **P-3 (descartada) DMARC** en observación, para que los receptores sepan qué hacer con el correo que falle SPF y DKIM (RF-7).
-- **P-4 (descartada) Sección «Titular» de `/legal`**: hoy dice «Pendiente del responsable» y registrar personas sin identificar al titular del servicio es un incumplimiento previsible; se rellena con el mismo texto de RF-8.
+- **P-4 (descartada; resuelta de otro modo en el cambio 1) Sección «Titular» de `/legal`**: hoy dice «Pendiente del responsable» y registrar personas sin identificar al titular del servicio es un incumplimiento previsible. En lugar de repetir el texto de RF-8, la sección remite a `/privacy` (RF-11).
 - **P-5 `robots.txt`** (resuelta con Q-5): `Disallow: /` total; la demostración no se indexa.
 - **P-6 Sin `preconnect` al servidor de teselas**, aunque la memoria del proyecto lo apuntaba: anticiparía una petición a un tercero a quien nunca abre el mapa.
 
@@ -265,3 +279,9 @@ Todas con recomendación por defecto: aprobar es decir «sí a todas». Máximo 
 - Q-1: `admin@rentradar.es` es un buzón del responsable en su proveedor de correo (el MX no se toca) y es el contacto de `/privacy`. Q-2: foto de portada con el original de mayor resolución que exista fuera del repositorio, sin ampliar. Q-3: copia automática estándar del proveedor, sin opciones de pago; se dice «hasta 7 días». Q-4: textos redactados desde el código real, «pendientes de revisión legal»; el registro no se abre sin ellos. Q-5: no indexar.
 - El titular y el contacto de `/privacy` se añaden en un commit propio, con el texto exacto que autoriza el responsable.
 - El catálogo se carga con un comando propio (no con un volcado de la base de desarrollo).
+
+## Cambio 1 (17-12-2026, respuesta del responsable a la parada 3)
+- Catálogo (los datos de una instalación nueva): una foto por anuncio y solo donde encaja; «Barbacoa de obra con mesa» pasa a «Barbacoa de bola con ruedas»; «Piscina con zona de césped» lleva solo la foto rectangular y una descripción que dice lo que se ve; las otras cuatro fotos salen del catálogo y de `/legal`; ningún otro cambio (RF-6).
+- Sin código nuevo para ajustar lo que ya existe: el comando queda como estaba. La instalación ya hecha se corrige una sola vez a mano, con copia antes y con los servicios del proyecto (RF-6).
+- `/legal`: se quitan los dos «Pendiente del responsable»; «Titular» remite a `/privacy`; «Condiciones de uso» desaparece hasta la 014 (RF-11). Sin el nombre del titular en el cambio.
+- Sin tareas nuevas: todo entra en T10 como criterios.

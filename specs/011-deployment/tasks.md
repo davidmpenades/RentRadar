@@ -255,7 +255,7 @@ Reglas para todas las tareas:
   - **Conceptos de Django:** `migrate` antes del código nuevo (el orden de las migraciones respecto al tráfico) y `sendtestemail` para probar el correo.
   - Hecho cuando: pytest y ruff en verde y docs/deployment.md cubre primera puesta, despliegue, vuelta atrás, restauración, rotación de claves, túnel, abrir el registro y subir HSTS.
 
-- [ ] **T10. Primera puesta en el servidor y validación real.** RF-1 a RF-10, RNF-1 a RNF-4
+- [ ] **T10. Primera puesta en el servidor y validación real.** RF-1 a RF-11, RNF-1 a RNF-4
   - Commit: `chore(deploy): fit memory limits and record the deployment`
   - Media jornada más las paradas PA-1 a PA-5. Toca secretos, datos personales y despliegue; las paradas van al final y el reinicio y la apertura del registro quedan para después de ellas.
   - **Qué:**
@@ -271,6 +271,7 @@ Reglas para todas las tareas:
     2. Despliegue repetido y vuelta atrás.
     3. Reinicio (RNF-2).
     4. Navegador a los anchos de la spec.
+    5. Cambio 1: datos del catálogo y `/legal` (en commits propios, con los tests que se rompen), corrección única de los dos anuncios en producción y capturas de la ficha, la tarjeta y `/legal`.
   - **Qué me toca revisar:**
     - las paradas PA-1 a PA-5;
     - el OK al reinicio y a abrir el registro;
@@ -282,6 +283,7 @@ Reglas para todas las tareas:
     - la restauración de prueba está hecha;
     - `q` no aparece en ningún registro;
     - el certificado tiene más de 14 días;
+    - los dos anuncios de la demostración están corregidos en producción (copia antes, limpieza en seco en 0, conversaciones intactas) y la ficha, la tarjeta y `/legal` están comprobadas a 375 × 667 y 1280 × 800;
     - t11-a y sus sesiones están borradas;
     - el registro está abierto solo tras las paradas;
     - las suites, `pin-check` y `python-audit` están en verde.
