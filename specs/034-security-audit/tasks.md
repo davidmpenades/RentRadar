@@ -13,7 +13,7 @@
 - [x] **T5. Sondas en `tools/`.** RF-1 a RF-5, RF-7 a RF-9, RF-13
   - Commit: `feat(tools): add the production audit probes`
   - Hecho cuando: la orden con cada medida, topes de D-7 y salidas fuera del repositorio; `shellcheck`-limpia a ojo; sin dependencias nuevas.
-- [ ] **T6. Medir sin cuentas contra producción.** RF-3, RF-4, RF-7, RF-9 y línea base de RF-13
+- [x] **T6. Medir sin cuentas contra producción.** RF-3, RF-4, RF-7, RF-9 y línea base de RF-13
   - Commit: `docs(spec): record the anonymous production measurements of 034`
   - Hecho cuando: cada medida con orden, esperado, obtenido y fecha en `validation.md`.
 - [ ] **T7. Medir con las cuentas de prueba.** RF-1, RF-2, RF-3 (sesión), RF-5, RF-7 (registros), RF-8, RF-9 (escuchas)
@@ -22,7 +22,7 @@
 - [x] **T8. Documentación.** todos
   - Commit: `docs: record the audit results and the new limits`
   - Hecho cuando: `docs/security.md` y `docs/deployment.md` describen cabeceras, límites, la tarea nueva y los límites conocidos.
-- [ ] **T9. Validación parcial y petición de fusión.** todos
+- [x] **T9. Validación parcial y petición de fusión.** todos
   - Commit: `docs(spec): record the stage 1 validation of 034`
   - Hecho cuando: `validation.md` parcial, una vuelta de `/sdd-validate` y `pr-034.md`.
 - [ ] **T10. Etapa 2: despliegue, medida de RF-10 a RF-13, reinicio y cierre.** RF-10 a RF-13
