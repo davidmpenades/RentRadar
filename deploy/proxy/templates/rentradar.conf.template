@@ -11,6 +11,8 @@ server {
     listen [::]:80 default_server;
     server_name _;
 
+    include /etc/nginx/snippets/security-headers.conf;
+
     location /.well-known/acme-challenge/ {
         root /var/www/acme;
         default_type text/plain;
@@ -39,6 +41,7 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/${PROXY_HOST}/privkey.pem;
     include /etc/nginx/snippets/tls.conf;
     add_header Strict-Transport-Security "max-age=${PROXY_HSTS_SECONDS}" always;
+    include /etc/nginx/snippets/security-headers.conf;
 
     return 301 https://${PROXY_HOST}$request_uri;
 }
@@ -57,6 +60,7 @@ server {
 
     # Ninguna ubicación define sus propias cabeceras: si lo hiciera, perdería esta
     add_header Strict-Transport-Security "max-age=${PROXY_HSTS_SECONDS}" always;
+    include /etc/nginx/snippets/security-headers.conf;
 
     location /api/ {
         include /etc/nginx/snippets/proxy-api.conf;

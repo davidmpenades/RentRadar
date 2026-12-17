@@ -475,3 +475,37 @@ def test_long_cache_only_for_the_hashed_files_and_compression_only_for_the_build
         proxied = bool(setting(location, "proxy_pass"))
         assert not (proxied and setting(location, "gzip")), location.args
     assert setting(location_with(main, "/assets/"), "gzip") == [["on"]]
+
+
+SECURITY_HEADERS = [
+    ["X-Content-Type-Options", "nosniff", "always"],
+    ["X-Frame-Options", "DENY", "always"],
+    ["Referrer-Policy", "same-origin", "always"],
+]
+
+
+def public_servers(servers):
+    return [
+        server_listening(servers, "80"),
+        server_listening(servers, "443", "www.rentradar.es"),
+        main_server(servers),
+    ]
+
+
+def test_every_public_server_sets_the_three_security_headers_once(servers):
+    for server in public_servers(servers):
+        added = setting(server, "add_header")
+        for header in SECURITY_HEADERS:
+            assert added.count(header) == 1, (header, server.args)
+
+
+def test_the_application_headers_are_hidden_so_they_leave_once(servers):
+    hidden = [[header[0]] for header in SECURITY_HEADERS]
+    for server in public_servers(servers):
+        proxied = [loc for loc in locations(server) if setting(loc, "proxy_pass")]
+        for location in proxied:
+            for header in hidden:
+                assert header in setting(location, "proxy_hide_header"), (
+                    location.args,
+                    header,
+                )

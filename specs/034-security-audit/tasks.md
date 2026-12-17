@@ -1,4 +1,4 @@
-- [ ] **T1. Cabeceras de seguridad del proxy.** RF-13
+- [x] **T1. Cabeceras de seguridad del proxy.** RF-13
   - Commit: `feat(deploy): add security headers to every proxy response`
   - Hecho cuando: test de las tres cabeceras en los servidores públicos y ocultas en la API; `nginx -t` correcto con la imagen de producción; mutación (quitar una cabecera) muerta; suite en verde.
 - [ ] **T2. Límites por dirección en la API y en la subida de fotos.** RF-10
