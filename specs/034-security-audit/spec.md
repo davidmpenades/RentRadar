@@ -33,7 +33,7 @@ Medición contra lo desplegado (RF-1 a RF-8). Cada medida anota la orden, el res
 - RF-2. SI un bien está pausado o es de una cuenta inactiva, ENTONCES EL SISTEMA responde a su ficha y a sus fotos públicas igual que a un identificador inexistente.
   - *Medida:* producción, con el bien de prueba pausado y después activo; comparación de códigos y cuerpos.
 - RF-3. SI una petición llega sin credenciales válidas, ENTONCES EL SISTEMA responde 401 en toda ruta que exige sesión (sin cookie, cookie inventada, sesión cerrada, sesión de una cuenta borrada) y 403 en toda escritura sin la cabecera de protección contra falsificación de petición igual a la cookie, y no ejecuta nada.
-  - *Medida:* producción, ruta por ruta; la sesión cerrada y la de la cuenta borrada se comprueban con las cuentas de prueba (esta última, tras RF-11).
+  - *Medida:* producción, ruta por ruta; la sesión cerrada y la de la cuenta borrada se comprueban con las cuentas de prueba (esta última, tras RF-12).
 - RF-4. MIENTRAS una dirección real supere el límite de intentos de acceso (por dirección y por pareja dirección y correo), EL SISTEMA responde 429 con el tiempo de espera, también cuando el cliente envía cabeceras de reenvío falsas y atiendan procesos distintos, y vuelve a aceptar al acabar la espera.
   - *Medida:* producción. Ráfagas con tope sobre la ruta de acceso con una cuenta de prueba y cabeceras de reenvío distintas en cada petición; se anota en qué petición llega el primer 429 y que lo da la aplicación y no el proxy. Cubre la dirección del cliente en la API (RF-3 de la 011). La dirección que ve el canal no se puede medir desde fuera: límite conocido.
 - RF-5. MIENTRAS una cuenta supere el límite de lecturas, de envíos o de aperturas de conversaciones, EL SISTEMA responde 429 con el tiempo de espera y no ejecuta la operación.
@@ -50,7 +50,7 @@ Medición contra lo desplegado (RF-1 a RF-8). Cada medida anota la orden, el res
 Arreglos de límites heredados de la 011 (RF-10 a RF-13). Cada uno lleva test automático y, por ser de seguridad, mutación.
 
 - RF-10. MIENTRAS una dirección haga peticiones a la API por encima de un umbral holgado respecto del uso normal, EL SISTEMA responde 429 desde el proxy, y aplica uno más estricto a la subida de fotos.
-  - *Medida:* local (test de configuración y mutación) y producción: un recorrido normal (mapa, ficha, fotos, mensajes) no recibe ningún 429 y una ráfaga con tope sí.
+  - *Medida:* local (test de configuración y mutación) y producción: un recorrido normal (mapa, ficha, fotos, mensajes) no recibe ningún 429 y una ráfaga con tope sí. Los umbrales se fijan en el plan a partir del número de peticiones que se mida en ese recorrido.
 - RF-11. CADA día EL SISTEMA borra las sesiones caducadas.
   - *Medida:* local (test de la orden programada) y producción: recuento de sesiones caducadas antes y después de la primera ejecución y estado `ok` de la tarea.
 - RF-12. CUANDO se borra una cuenta, EL SISTEMA borra también sus sesiones en la misma operación.
@@ -73,6 +73,8 @@ Arreglos de límites heredados de la 011 (RF-10 a RF-13). Cada uno lleva test au
 - Más de 1000 parámetros en la consulta de la lista pública: la 006 ya lo tiene anotado como no capturado; la medida lo confirma o lo descarta.
 - Una cabecera repetida entre el proxy y la aplicación (por ejemplo, dos de marco) invalida su efecto: se comprueba que sale una sola.
 - Una sesión sin cuenta (cuenta borrada, sesión viva) no debe dar acceso ni al canal ni a la API.
+- Las 11 aperturas de RF-5 necesitan 11 bienes contactables y la cuenta B solo tiene uno: las demás se abren sobre bienes de demostración, sin mensajes, de modo que no aparecen en la bandeja del propietario y se borran con la cuenta interesada.
+- Orden de trabajo: primero los arreglos (RF-10 a RF-13) y su despliegue, después las medidas en una sola jornada UTC; así RF-3 mide ya con RF-12 desplegado.
 - Cuentas vivas a las 03:17 UTC: entrarían en la copia con sus sesiones hasta 28 días y harían fallar `restore-check.sh` (máximo 2 cuentas) hasta la copia siguiente al borrado.
 
 ## Fuera de alcance
