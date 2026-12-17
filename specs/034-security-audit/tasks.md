@@ -4,7 +4,7 @@
 - [x] **T2. Límites por dirección en la API y en la subida de fotos.** RF-10
   - Commit: `feat(deploy): limit api requests and photo uploads per address`
   - Hecho cuando: test de zonas, umbrales sobre los límites de la aplicación y ubicaciones; `nginx -t`; mutación (quitar el límite de la subida) muerta; suite en verde.
-- [ ] **T3. Purga diaria de sesiones caducadas.** RF-11
+- [x] **T3. Purga diaria de sesiones caducadas.** RF-11
   - Commit: `feat(deploy): clear expired sessions every day`
   - Hecho cuando: test del cron y de la orden con el motor propio; mutación (quitar la tarea) muerta; suite en verde.
 - [ ] **T4. Borrar las sesiones al borrar la cuenta.** RF-12
