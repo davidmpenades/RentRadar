@@ -10,7 +10,7 @@
 - [x] **T4. Borrar las sesiones al borrar la cuenta.** RF-12
   - Commit: `fix(users): delete a deleted account's sessions with it`
   - Hecho cuando: test de las sesiones de la cuenta, de otra y de personal; mutación (quitar el borrado) muerta; suite en verde.
-- [ ] **T5. Sondas en `tools/`.** RF-1 a RF-5, RF-7 a RF-9, RF-13
+- [x] **T5. Sondas en `tools/`.** RF-1 a RF-5, RF-7 a RF-9, RF-13
   - Commit: `feat(tools): add the production audit probes`
   - Hecho cuando: la orden con cada medida, topes de D-7 y salidas fuera del repositorio; `shellcheck`-limpia a ojo; sin dependencias nuevas.
 - [ ] **T6. Medir sin cuentas contra producción.** RF-3, RF-4, RF-7, RF-9 y línea base de RF-13
