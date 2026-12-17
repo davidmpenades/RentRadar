@@ -168,6 +168,8 @@ services:
       - SETUID
     security_opt:
       - no-new-privileges:true
+    # Un error no vuelca la consulta ni el detalle, que llevan los valores que escribió la persona
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
     env_file:
       - ${ENV_DIR:-/etc/rentradar}/db.env
     volumes:
