@@ -1,5 +1,5 @@
 # Validación — 034-security-audit
-Rama: `feature/034-security-audit` · Estado: **etapa 1 parcial**. Hecho: los cuatro arreglos en local (RF-10 a RF-13) y las medidas que no necesitan cuentas de prueba ni acceso al servidor. Pendiente: las medidas con cuentas de prueba y las lecturas del servidor (falta el destino de SSH), y la etapa 2 (despliegue, medida de RF-10 a RF-13, reinicio y cierre).
+Rama: `feature/034-security-audit` · Estado: **etapa 1 hecha, con la segunda vuelta de `/sdd-validate` bloqueada**. Hecho: los cuatro arreglos en local (RF-10 a RF-13), las medidas anónimas y las medidas con tres cuentas de prueba en producción (borradas, recuentos correctos). Pendiente: corregir las sondas que la segunda vuelta bloquea, el rango completo de puertos y las aperturas de conversación, y la etapa 2 (despliegue, medida de RF-10 a RF-13, reinicio y cierre).
 
 Veredictos: **cumple**, **con límite** (parte no medible, descrita), **defecto** (la medida muestra algo que el RF no admite) y **pendiente**.
 
@@ -9,7 +9,7 @@ Veredictos: **cumple**, **con límite** (parte no medible, descrita), **defecto*
 | Línea base (17-12-2026, tras recrear, con aprobación del responsable, el contenedor del backend de la pila local, cuyo montaje de `deploy/` había quedado vacío al cambiar de rama) | Backend 6 171 pasadas y 59 omitidas; vitest 96 ficheros y 3 317 pruebas. |
 | Al terminar la etapa 1 | Backend 6 180 pasadas y 59 omitidas (nueve pruebas nuevas); `ruff check` y `ruff format --check` en verde; `check-pins` (23 referencias) en verde. El frontend no cambia. |
 | Producción medida | La versión desplegada de la 011 (`4b30710f7888`); los arreglos de esta spec no están desplegados. |
-| Cuentas de prueba | Ninguna creada: no hay destino de SSH. No se tocó la base de producción. |
+| Cuentas de prueba | Tres cuentas y un bien con una foto, creados y medidos el 17-12-2026 entre las 16:45 y las 16:56 UTC (ninguna viva cerca de las 03:00 UTC) y borrados con `delete_account` y sus sesiones. Recuentos en «Recuentos». |
 
 ## Cómo se midió
 - **Producción:** `tools/audit-probes.sh <sonda> <dominio>` desde el equipo de desarrollo, con los topes de la spec (200 peticiones por sonda y 61 s entre pruebas del mismo contador). Las salidas se guardan fuera del repositorio; aquí van la medida, lo esperado y lo obtenido.
@@ -19,15 +19,15 @@ Veredictos: **cumple**, **con límite** (parte no medible, descrita), **defecto*
 ## Resumen por RF
 | RF | Veredicto | Verificación |
 |---|---|---|
-| RF-1 recurso ajeno | pendiente | Necesita tres cuentas de prueba (shell de Django en producción). |
-| RF-2 bien pausado o cuenta inactiva | pendiente | Necesita las cuentas y el bien de prueba. |
-| RF-3 sin credenciales | con límite | **Cumple lo anónimo:** 28 de 28 (ver «Medidas»). Falta la sesión cerrada y la de una cuenta borrada, que necesitan cuentas de prueba. |
+| RF-1 recurso ajeno | cumple | Conversación, mensajes, lectura, fotos del bien, bienes propios y perfil con A, B, C y anónimo: 404 idéntico byte a byte al de un identificador inexistente, 403 en el bien ajeno visible y nada cambió (29 de 29 en la segunda pasada). Ver «Con cuentas». La sonda tiene un fallo de control que bloquea la vuelta 2 (ver ahí). |
+| RF-2 bien pausado o cuenta inactiva | cumple | Ficha y las dos fotos públicas: 404 con cuerpo idéntico al de un identificador inexistente, con el bien pausado y con la propietaria inactiva (3 de 3 en cada estado). La sonda no tiene control positivo (vuelta 2). |
+| RF-3 sin credenciales | cumple | Anónimo 28 de 28; sesión cerrada con `logout` 12 de 12; sesión de una cuenta borrada 12 de 12 en HTTP y cierre 4401 en el canal. Medida antes del arreglo de RF-12: la fila de sesión seguía en la base y aun así da 401. Se repite en la etapa 2. |
 | RF-4 límites del acceso | cumple | 5 de 5 en la segunda pasada (ver «Medidas»). |
-| RF-5 límites de mensajería | pendiente | Necesita las cuentas y el bien de prueba. |
+| RF-5 límites de mensajería | con límite | **Cumple lecturas y envíos:** primer 429 en la lectura 121 y en el envío 21, con `retry_after`, sin ejecutar la operación y con vuelta a aceptar tras 61 s. **No medido:** aperturas de conversación (10 en 24 h): exige diez bienes de prueba contactables más, que D-1 no autoriza. |
 | RF-6 | retirado | Límite conocido (D-2). |
-| RF-7 entradas hostiles | con límite | **Cumple lo anónimo:** 40 casos, 0 errores 5xx y 0 ecos del valor. Faltan la lectura de los registros del servidor y las escrituras con sesión. Hallazgo menor en «Hallazgos». |
-| RF-8 canal de avisos | pendiente | Necesita las cuentas. |
-| RF-9 puertos | con límite | **Cumple lo medido:** solo 22, 80 y 443 abiertos en los puertos TCP 1 a 1024 y en 3000, 3306, 5000, 5432, 6379, 8000, 8001, 8080, 8081, 8443, 9200, 11211 y 27017 (IPv4). El rango completo 1 a 65535 no terminó (ver «Medidas»). Las escuchas del servidor y el cortafuegos necesitan SSH. |
+| RF-7 entradas hostiles | con límite | **Respuestas:** 40 casos anónimos repetidos con el criterio estricto (solo 2xx o 4xx), 0 errores 5xx y 0 ecos. **Registros:** el de la API repite la ruta hostil en los avisos de 400 (hallazgo menor); el registro de acceso del proxy no se pudo leer. Escrituras con sesión: no medidas. |
+| RF-8 canal de avisos | cumple | Sin cookie y cookie inventada: 4401; origen falso y sin origen: 4403; origen repetido: rechazada (HTTP 400); sesión válida sin avisos; trama del cliente: 4400; sexta conexión de la cuenta: cierra una con 4429 y quedan cinco; sesión cerrada y sesión de cuenta borrada: 4401 (9 de 9 más 1). El tope por dirección (20) queda como límite conocido (D-8). |
+| RF-9 puertos | **con límite, no cumplido del todo** | Escuchas del servidor (`ss`) y cortafuegos coinciden con 22, 80 y 443 hacia fuera. Escaneo TCP desde fuera: solo 22, 80 y 443 en los puertos 1 a 1024 y en doce de servicios; el rango 1 a 65535 **no se cubrió entero** (ver «Puertos»). No se da por cumplido hasta cubrirlo. |
 | RF-10 límites del proxy | cumple en local | `test_deploy_proxy` (umbral general sobre los límites de la aplicación, leídos de sus clases; subida más estricta), mutación M10, `nginx -t` y ráfagas en un nginx de la imagen de producción (ver «Medidas»). Producción en la etapa 2. |
 | RF-11 purga de sesiones | cumple en local | `test_deploy_scripts` (línea del cron, mismo nombre en el plan, sin chocar con otra tarea) y `test_session_store` (`clearsessions` con el motor propio borra solo las caducadas), mutaciones M11a y M11b. Producción en la etapa 2. |
 | RF-12 sesiones de una cuenta borrada | cumple en local | `test_account_deletion` (sesiones de la cuenta, también caducadas, y no las de otra ni las ilegibles; la cuenta de personal conserva las suyas; misma transacción), mutaciones M12a y M12b. Producción en la etapa 2. |
@@ -53,11 +53,26 @@ Veredictos: **cumple**, **con límite** (parte no medible, descrita), **defecto*
 - Acceso: JSON roto, lista, `null`, correo numérico, correo con NUL, tipo de contenido distinto: 400; contraseña de 5 000 caracteres: 413; método no admitido: 405.
 - Ninguna respuesta repite el marcador en los casos cuyo valor lo lleva; no lo llevan los de comodines, `limit`, zonas numéricas, 1 100 parámetros, ruta relativa, mayúsculas, `%00` de la foto y `null`, donde «no repite» no se mide. Solo se mira el cuerpo, no las cabeceras. Los registros del servidor no se pudieron leer (límite).
 
+**Con cuentas de prueba** (producción, 17-12-2026 16:45 a 16:56 UTC, salidas fuera del repositorio):
+- Preparación: tres cuentas (A interesada, B propietaria, C ajena) con `create_user`, un bien de B con `create_asset` (pausado, lejos de las ciudades del catálogo, título que lo identifica) y su foto generada sin EXIF ni GPS (JFIF, 800 × 600), subida por la API como B: 201. El bien estuvo activo, visible en el mapa, de las 16:47 a las 16:56.
+- **RF-2** (`hidden`): con el bien pausado y con B inactiva, ficha, foto `large` y foto `thumb`: 404 y cuerpo idéntico al de un identificador inexistente (`{"code":"not_found"}`). Con el bien activo la ficha daba 200.
+- **RF-1** (`owned`), 29 de 29 en la segunda pasada (la primera dio 4 diferencias por una expectativa mía equivocada: un anónimo sin la cabecera de protección recibe 403 antes que 401): A abre conversación sobre el bien de B (201) y envía un mensaje; C y el anónimo piden la conversación, sus mensajes, envían y marcan lectura: 404 (C) idéntico al de un identificador inexistente, 401 los GET y 403 las escrituras (anónimo, por la protección CSRF). La bandeja y los bienes de C no contienen lo ajeno. A y C subir foto, vista previa y borrar la foto de un bien visible ajeno: 403; A a un bien inexistente: 404. El perfil de A no contiene el correo de B. Después, la conversación, los mensajes, los bienes de B y su perfil son idénticos byte a byte a antes.
+- **RF-5** (`limits`): tras 61 s, 125 lecturas de A en 25 s: el primer 429 en la 121, cuerpo `{"code":"throttled","retry_after":42}`; tras 61 s, 200. Tras otros 61 s, 24 envíos: el primer 429 en el 21 (`retry_after` 57); tras 61 s, 201. Mensajes en la base tras la ráfaga: 22 de A (1 + 20 + 1), no 24: el 429 no ejecutó la operación.
+- **RF-3** (`session-closed`, `session-check`): tras `logout`, 12 rutas (6 lecturas y 6 escrituras con CSRF): 401. Tras borrar la cuenta de C con su sesión aún en la base (14 sesiones antes y después del borrado), las mismas 12: 401.
+- **RF-8** (`tools/audit-ws.py`, contenedor suelto sin base de datos): 9 de 9 con A y 1 de 1 con la cookie de la cuenta borrada (4401).
+- **Registros** (solo lectura, 24 h): `api` contiene el marcador 9 veces, siempre en la ruta de un aviso `django.request Bad Request: <ruta>` (identificador de bien o de foto con el marcador); no aparece en consultas ni en cuerpos. `realtime`, `proxy`, `db` y `redis`: 0. Las 6 trazas de la API son de la ruta con más de 1 000 parámetros (`TooManyFieldsSent`, nivel ERROR, respuesta 400). No se leyó el registro de acceso del proxy.
+- **Escuchas y cortafuegos** (solo lectura): TCP en 22, 80 y 443 (todas las direcciones) y el panel en `127.0.0.1:8081`; UDP solo DNS local y el cliente DHCP; `ufw` activo con entrada denegada por defecto y 22, 80 y 443 permitidos en IPv4 e IPv6.
+
+**Ráfagas contra producción actual** (línea base de RF-10, sin los arreglos): `api-burst` 200 peticiones seguidas a 27,6 por segundo: **sin 429 a 27,6 peticiones por segundo**; `uploads` 40 peticiones a 26,0 por segundo: **sin 429**. No son un cumplimiento: hoy no hay límite. Con 200 peticiones y 900 por minuto más 100 de ráfaga solo habrá 429 si el cliente supera unas 30 por segundo (la sonda dice 15 y es un error de la vuelta 2).
+
+**Entradas hostiles** repetidas con el veredicto estricto (`hostile`, 16:41 UTC): 40 de 40 válidas (12 × 200, 25 × 400, 404, 405, 413), 0 repiten el marcador. **Cabeceras** (`headers`, con el 503 del registro y un fichero real de `/assets/`): 6 de 30 como se espera; los 24 incumplimientos son los de siempre, páginas, 404, `http://`, `www`, el fichero y el 503 sin las tres cabeceras.
+
 **Puertos** (`nmap -sT -Pn -n --max-retries 1 --open`, solo IPv4):
 - El escaneo de 1 a 65535 de la sonda `ports` empezó a las 11:39 UTC y a las 13:21 UTC (más de 100 minutos) no había terminado: el servidor no responde a los puertos filtrados y a partir de unos mil puertos el ritmo cae. Se paró y no deja resultado parcial (`nmap` solo imprime al final).
 - Escaneo acotado, 4,5 segundos: puertos 1 a 1024 y 3000, 3306, 5000, 5432, 6379, 8000, 8001, 8080, 8081, 8443, 9200, 11211 y 27017: 22, 80 y 443 abiertos y los 1 034 restantes filtrados sin respuesta.
 - Un segundo intento del tramo 1025 a 8000 se cortó a mano antes de terminar y no cuenta.
-- Para cerrar RF-9 en la etapa 2: repetir el rango completo por tramos (por ejemplo, de 5 000 en 5 000) o contrastarlo con las escuchas del servidor (`ss`), que es lo definitivo.
+- Segundo intento, por tramos de 5 000 con el 443 incluido en cada uno (sin un puerto abierto nmap no calibra el tiempo de respuesta): 1 a 1024, 1025 a 5000 y 5001 a 10000 en segundos; 10001 a 15000 tardó 28 minutos; 15001 a 25000 en segundos; el tramo 25001 a 30000 llevaba más de 13 minutos cuando se paró. La sonda solo imprime el resultado al terminar, así que los tramos hechos no dejan lista de abiertos. **Cubierto sin resultado impreso: hasta el 25000; sin cubrir: 25001 a 65535.**
+- Para cerrar RF-9: la sonda debe imprimir cada tramo al terminarlo y repetirse; el contraste definitivo son las escuchas del servidor, ya leídas.
 
 **Límites del proxy en local** (nginx de la imagen de producción, API de pega): 250 `GET` seguidos a una ruta de la API: 102 normales y 148 con 429; 40 `POST` seguidos a la subida de fotos: 16 normales y 24 con 429; tras 65 s, 200 de nuevo. Las sondas `api-burst` y `uploads` dan OK contra ese nginx (429 desde la petición 103 y 17) y quedan para producción en la etapa 2.
 
@@ -76,22 +91,36 @@ Todas matan algún test; fichero restaurado con el mismo `sha256`.
 | M13c | El servidor del 80 deja de incluir las cabeceras | muerta |
 | M12b | El borrado de sesiones va antes de comprobar la cuenta de personal | muerta (la prueba de personal pasaba sin implementar y se demostró con esta) |
 
+## Recuentos
+| Momento | Cuentas | Bienes | Fotos | Conversaciones | Mensajes | Sesiones |
+|---|---|---|---|---|---|---|
+| Antes (16:45 UTC) | 2 | 30 | 2 | 1 | 2 | 2 |
+| Durante (16:55) | 5 | 31 | 3 | 2 | 24 | 14 |
+| Tras `delete_account` de las tres | 2 | 30 | 2 | 1 | 2 | 14 |
+| Tras borrar sus 12 sesiones | **2** | **30** | **2** | 1 | 2 | 2 |
+Coinciden con lo exigido (2 cuentas, 30 bienes, 2 fotos). Sin arreglo de RF-12, borrar la cuenta dejó sus 12 sesiones en la base, que se borraron a mano.
+
 ## Hallazgos
 - **Menor, RF-7.** Más de 1 000 parámetros en la consulta de la lista pública dan un 400 con la página HTML de error de Django, no el JSON de la API: la 006 ya lo tenía anotado como «no se captura». No hay 5xx ni fuga. Se anota para `/sdd-change` de la 006; no entra aquí.
 - **Informativo, RF-7.** Con 1 100 parámetros de cuatro caracteres, la línea de petición supera los 4 094 bytes que admite gunicorn y la respuesta es un 414 antes de llegar a Django; la sonda usa parámetros mínimos para ejercer la aplicación.
-- Ningún hallazgo grave (datos ajenos legibles o modificables): no se pudo medir RF-1 ni RF-2 en producción.
+- **Menor, RF-7.** El registro de la API repite, en los avisos de 400, la ruta con el identificador hostil (`Bad Request: <ruta>`); las consultas y los cuerpos no se registran. Con la ruta entera un valor con saltos de línea codificados podría falsificar líneas del registro: no se probó.
+- **Menor, RF-7.** Más de 1 000 parámetros registran una traza con nivel ERROR (`TooManyFieldsSent`) aunque la respuesta es un 400 controlado.
+- **Ningún hallazgo grave** (datos ajenos legibles o modificables): RF-1 y RF-2 medidos en producción con cuentas de prueba, sin diferencias.
 
 ## Límites
-- **Sin destino de SSH** no se pudieron hacer: crear las tres cuentas y el bien de prueba (RF-1, RF-2, RF-3 con sesión, RF-5, RF-8), leer los registros con marcador (RF-7), `ss` y el cortafuegos (RF-9) ni los recuentos de cuentas, bienes y fotos de antes y después. Los recuentos de producción son los de la 011 (2 cuentas, 30 bienes y 2 fotos) y no se tocó nada.
+- **Aperturas de conversación (RF-5):** no medidas; harían falta diez bienes de prueba contactables más (hoy solo hay uno, D-1).
+- **RF-7:** el registro de acceso del proxy no se leyó; las escrituras con sesión no se midieron con entradas hostiles.
+- **RF-9:** el rango TCP 25001 a 65535 no se cubrió y no hay resultado impreso del resto; se repite con la sonda corregida.
+- **`probe_normal`** (RF-10) no se corrige en la etapa 1: hace unas 7 peticiones y no prueba que el umbral deje pasar un recorrido largo. Se comprueba en la etapa 2 con el recorrido en Chrome.
 - Dirección del cliente en el canal de avisos (D-8), límite de registros por hora (D-2) y puertos UDP desde fuera (RF-9): límites conocidos.
 - IPv6: el equipo no tiene salida IPv6, el escaneo es solo de IPv4.
 - El 429 del proxy es una página HTML del servidor web, no JSON; el cliente de la aplicación solo reconoce el JSON de la aplicación.
 - `nginx -t` no se ejecuta en CI; se ha ejecutado en local con la imagen de producción en cada cambio del proxy.
 
 ## Vuelta 1 de `/sdd-validate` (etapa 1)
-Tres revisores (calidad, seguridad y documentación vigente) sobre el diff contra `dev`. Veredicto de los tres: **sin fallos en lo que se despliega** (proxy, cron y borrado de sesiones; el revisor de documentación no encuentra ningún uso incorrecto de nginx, Django, curl ni nmap) y **cambios necesarios en las sondas y en lo que decía este informe**. No hay verificación de interfaz: la spec no tiene pantalla (la de las teselas y las fotos con `same-origin` es de la etapa 2). Las frases de este informe que exageraban lo medido ya están corregidas; lo que cambia código queda a la espera de decisión.
+Tres revisores (calidad, seguridad y documentación vigente) sobre el diff contra `dev`. Veredicto de los tres: **sin fallos en lo que se despliega** (proxy, cron y borrado de sesiones; el revisor de documentación no encuentra ningún uso incorrecto de nginx, Django, curl ni nmap) y **cambios necesarios en las sondas y en lo que decía este informe**. No hay verificación de interfaz: la spec no tiene pantalla (la de las teselas y las fotos con `same-origin` es de la etapa 2). Las frases de este informe que exageraban lo medido ya están corregidas; lo que cambia código lo decidió el responsable.
 
-Propuestas de corrección, sin aplicar:
+Correcciones pedidas (aplicadas, salvo el punto 2, que no se corrige):
 1. `hostile_case` da OK con un `000`, un 429 o un 3xx: exigir un código de 200 a 499 y, en lo posible, uno esperado por caso; pasar `-g` a `curl`.
 2. `probe_normal` hace unas 7 peticiones y no pide ninguna foto: no demuestra que el umbral de 900 por minuto deje pasar el recorrido normal. Reproducir un recorrido real (lista, 20 a 50 miniaturas, fichas) o retirar la afirmación.
 3. `api-burst` solo da 429 si el cliente supera los 15 peticiones por segundo (el límite es una media, no un tope de ráfaga): lanzar la ráfaga en paralelo y medir el recuento de 429, no su posición; además hace 201 peticiones (D-7 marca 200).
@@ -102,3 +131,16 @@ Propuestas de corrección, sin aplicar:
 8. `ports` con `--max-retries 1` puede perder un puerto abierto por pérdida de paquetes y dar OK, y el rango completo tarda más de 100 minutos desde este equipo: aceptar un parámetro de rango y escanear por tramos, con el recuento de escuchas del servidor (RF-9) como contraste.
 
 Aceptado como riesgo, anotado: borrar una cuenta recorre y decodifica todas las sesiones dentro de la transacción (revisar al abrir el registro); un cubo compartido por IPv4 detrás de NAT agota los 900 por minuto de la API con unas quince personas activas; el 429 HTML del proxy llega al cliente como error genérico; el servidor del túnel (8081) no lleva las cabeceras; la ráfaga de la subida admite 16 peticiones seguidas, no las 20 que suponía el plan (diez fotos con sus vistas previas de golpe recibirían 429).
+
+## Vuelta 2 de `/sdd-validate` (etapa 1, solo diff de las correcciones)
+Revisaron los dos que bloquearon (calidad y seguridad). **Los dos bloquean; la etapa para aquí y no se corrige nada sin decisión del responsable.** Los cuatro bloqueantes de la vuelta 1 están corregidos (`hostile_case` ya no da OK con un 000, ráfagas sin la petición 201, `headers` con 503 y `/assets/`, puertos por tramos). Los nuevos son de las sondas añadidas:
+1. `probe_hidden` (RF-2) no tiene control positivo: con un identificador mal escrito da OK con dos 404. Medir además que la ficha da 200 con el bien activo, o que B lo ve en `me/assets/`.
+2. `probe_owned` y `probe_limits` no comprueban que el bien y la conversación sean de B: con un bien de demostración un error de uso enviaría mensajes a la cuenta de demostración. Abortar si `ASSET_ID` no está en `me/assets/` de B.
+3. `probe_session_check` da OK sin sesión si el fichero de cookie no existe o no trae `sessionid`: abortar si falta; `session-save` no debe guardar si el acceso no dio 200, ni fuera de un fichero con permisos 600 y fuera del repositorio.
+4. La expectativa de las ráfagas no depende de la velocidad: con 200 peticiones solo hay 429 por encima de unas 30 por segundo y el mensaje dice 15; con 0 respuestas debe ser DIFIERE.
+5. `headers`: las etiquetas (200) y (503) no comprueban el código; el 429 sigue sin medirse.
+6. `owned`: dos filas de anónimo con 403 contra 403 solo prueban la protección CSRF; la fila del perfil de B no ejerce ningún acceso cruzado; aceptar 200 como 201 oculta un cambio de contrato; `conv` vacío no aborta.
+7. `limits` no reinicia `limited_body` entre bucles y no cubre las aperturas.
+8. `audit-ws.py`: «rechazada» acepta cualquier HTTP 4xx (debería ser 400 o 403), las excepciones de conexión abortan con traza, variable sin usar, docstring de varias líneas.
+9. La cabecera de `audit-probes.sh` dice «cada línea es OK o DIFIERE» y ahora hay `SIN-DATO`; falta avisar de que entre invocaciones no hay espera automática.
+Mediciones con estos fallos de control: los resultados de RF-2, RF-3 (cuenta borrada) y RF-1 se obtuvieron con identificadores y cookies reales y cada uno tiene su contraste en la misma pasada (la ficha activa dio 200, la sesión abierta dio 200, A y B vieron la conversación), pero la sonda en sí no lo garantiza.

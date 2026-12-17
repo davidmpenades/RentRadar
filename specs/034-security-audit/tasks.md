@@ -16,7 +16,7 @@
 - [x] **T6. Medir sin cuentas contra producción.** RF-3, RF-4, RF-7, RF-9 y línea base de RF-13
   - Commit: `docs(spec): record the anonymous production measurements of 034`
   - Hecho cuando: cada medida con orden, esperado, obtenido y fecha en `validation.md`.
-- [ ] **T7. Medir con las cuentas de prueba.** RF-1, RF-2, RF-3 (sesión), RF-5, RF-7 (registros), RF-8, RF-9 (escuchas)
+- [x] **T7. Medir con las cuentas de prueba.** RF-1, RF-2, RF-3 (sesión), RF-5, RF-7 (registros), RF-8, RF-9 (escuchas)
   - Commit: `docs(spec): record the account-based production measurements of 034`
   - Hecho cuando: tres cuentas y un bien creados, medidos y borrados con sus sesiones; recuentos finales de 2 cuentas, 30 bienes y 2 fotos.
 - [x] **T8. Documentación.** todos
