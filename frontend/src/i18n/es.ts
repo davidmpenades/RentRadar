@@ -30,7 +30,8 @@ export const es = {
     pending: "Pendiente del responsable.",
     review: "Texto pendiente de revisión legal.",
     owner: "Titular",
-    terms: "Condiciones de uso",
+    ownerBefore: "Quién es el titular y cómo contactarle se explica en ",
+    ownerAfter: ", en la política de privacidad.",
     credits: {
       title: "Créditos de las fotos",
       intro: "Las fotos del fondo de la página de inicio son de estas personas. Se citan por cortesía.",

@@ -113,19 +113,20 @@ def test_the_values_are_the_ones_the_service_accepts():
         assert entry.description.strip() and entry.title.strip()
 
 
-def test_the_twenty_five_existing_listings_are_kept():
+def test_the_existing_listings_are_kept_but_for_the_barbecue_that_is_renamed():
     existing = {demo.title: demo for demo in DEMO_ASSETS}
     catalog = {entry.title: entry for entry in DEMO_CATALOG}
 
     kept = set(existing) & set(catalog)
 
-    assert len(kept) == 25
+    assert len(kept) == 24
+    assert set(existing) - kept == {"Barbacoa de obra con mesa"}
     for title in kept:
         assert catalog[title].category_slug == existing[title].category_slug
         assert catalog[title].price == existing[title].price
-    # Solo cambia el texto del que estaba pausado, que ahora se muestra
-    changed = [t for t in kept if catalog[t].description != existing[t].description]
-    assert changed == ["Piscina infantil con toldo"]
+    # Cambia el texto del que estaba pausado, que ahora se muestra, y el de la piscina
+    changed = {t for t in kept if catalog[t].description != existing[t].description}
+    assert changed == {"Piscina infantil con toldo", "Piscina con zona de césped"}
     assert "paus" not in catalog["Piscina infantil con toldo"].description
 
 
@@ -136,7 +137,8 @@ def test_twenty_two_of_the_existing_listings_leave_valencia():
     ]
 
     assert len(elsewhere) == 22
-    assert sum(1 for e in DEMO_CATALOG if e.title not in existing) == 5
+    # Las cinco nuevas y la barbacoa, que cambió de título
+    assert sum(1 for e in DEMO_CATALOG if e.title not in existing) == 6
 
 
 def test_the_owner_is_the_demo_account_of_the_platform_domain():
@@ -146,5 +148,5 @@ def test_the_owner_is_the_demo_account_of_the_platform_domain():
 def test_the_photos_are_the_credited_ones():
     named = [name for entry in DEMO_CATALOG for name in entry.photos]
 
-    assert len(named) == len(set(named)) == 6
+    assert len(named) == len(set(named)) == 2
     assert all(re.fullmatch(r"[a-z0-9-]+\.jpg", name) for name in named)

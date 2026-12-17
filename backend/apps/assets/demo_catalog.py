@@ -31,33 +31,34 @@ CITY_CENTRES = {
 }
 
 # Ubicaciones exactas ficticias a menos de 2 km del centro de su ciudad; tres anuncios
-# por ciudad. Los que ya existían en la demostración de desarrollo conservan su texto
+# por ciudad. Los que ya existían en la demostración de desarrollo conservan su texto,
+# salvo la piscina y la barbacoa, que describen la única foto que lleva cada una
 DEMO_CATALOG = (
     CatalogEntry(
         "València",
         "Piscina con zona de césped",
-        "Piscina privada de ocho por cuatro metros con zona de sombra, duchas y "
-        "césped para reuniones.",
+        "Piscina rectangular con borde de piedra y tarima de madera, rodeada de "
+        "césped y de árboles.",
         "pool",
         "25.00",
         "hour",
         1000,
         39.4655,
         -0.3659,
-        ("piscina-1.jpg", "piscina-2.jpg", "piscina-3.jpg", "piscina-4.jpg"),
+        ("piscina-1.jpg",),
     ),
     CatalogEntry(
         "València",
-        "Barbacoa de obra con mesa",
-        "Barbacoa de obra con mesa para ocho comensales y fregadero, en una terraza "
-        "cubierta.",
+        "Barbacoa de bola con ruedas",
+        "Barbacoa de carbón de bola, con tapa y ruedas, para usar en un patio o "
+        "jardín.",
         "barbecue",
         "20.00",
         "hour",
         2000,
         39.4809,
         -0.3903,
-        ("barbacoa-2.jpg", "barbacoa-3.jpg"),
+        ("barbacoa-2.jpg",),
     ),
     CatalogEntry(
         "València",

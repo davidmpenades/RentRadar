@@ -11,7 +11,7 @@ import { classesOf } from "../testing/classesOf";
 import { LegalPage } from "./LegalPage";
 import { PrivacyPage } from "./PrivacyPage";
 
-const legal = () => renderToStaticMarkup(createElement(LegalPage));
+const legal = () => renderToStaticMarkup(createElement(LegalPage, { onNavigate: () => {} }));
 const privacy = () => renderToStaticMarkup(createElement(PrivacyPage));
 const credited = (list: Parameters<typeof PhotoCredits>[0]["groups"][number]["credits"]) =>
   renderToStaticMarkup(createElement(PhotoCredits, { groups: [{ intro: es.legal.credits.intro, credits: list }] }));
@@ -51,12 +51,12 @@ describe.each([
 });
 
 describe("/legal", () => {
-  it("lleva titular y condiciones de uso como secciones, pendientes del responsable", () => {
-    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.terms, es.legal.credits.title]);
-    for (const title of [es.legal.owner, es.legal.terms]) {
-      expect(textOf(sectionOf(legal(), title))).toBe(title + PENDING);
-    }
-    expect(PENDING).toBe("Pendiente del responsable.");
+  it("lleva la sección del titular, que remite a /privacy, y no dice nada pendiente", () => {
+    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.credits.title]);
+    expect(legal()).not.toContain(PENDING);
+    expect(textOf(sectionOf(legal(), es.legal.owner))).toBe(
+      es.legal.owner + es.legal.ownerBefore + es.privacy.controller + es.legal.ownerAfter,
+    );
   });
 
   it("acaba con los créditos de las fotos, con la presentación literal", () => {
@@ -76,7 +76,8 @@ describe("créditos de las fotos", () => {
   it("cada entrada de credits.json sale una vez, con el autor como enlace a su página", () => {
     const html = legal();
     const links = anchors(html);
-    expect(links).toHaveLength(credits.length + demoCredits.length);
+    // Los créditos y el enlace de «Titular» a /privacy
+    expect(links).toHaveLength(credits.length + demoCredits.length + 1);
     for (const entry of credits) {
       const matching = links.filter((link) => attributesOf(link).href === entry.page);
       expect(matching, entry.file).toHaveLength(1);
@@ -144,9 +145,9 @@ describe("créditos de las fotos de demostración", () => {
     }
   });
 
-  it("son catorce enlaces en total y sigue habiendo tres h2 y el de los créditos va el último", () => {
-    expect(anchors(legal())).toHaveLength(14);
-    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.terms, es.legal.credits.title]);
+  it("son once enlaces en total, hay dos h2 y el de los créditos va el último", () => {
+    expect(anchors(legal())).toHaveLength(11);
+    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.credits.title]);
   });
 
   it("cada grupo es una lista con su propia presentación y no hay más secciones", () => {

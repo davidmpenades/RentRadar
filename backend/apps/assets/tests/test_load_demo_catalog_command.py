@@ -84,11 +84,11 @@ def test_with_a_folder_the_two_listings_get_their_photos(storage_root, folder):
     run("--photos", str(folder))
 
     pool = Asset.objects.get(title="Piscina con zona de césped")
-    barbecue = Asset.objects.get(title="Barbacoa de obra con mesa")
-    assert Photo.objects.filter(asset=pool).count() == 4
-    assert Photo.objects.filter(asset=barbecue).count() == 2
-    assert Photo.objects.count() == 6
-    assert len(stored_files(storage_root)) == 12
+    barbecue = Asset.objects.get(title="Barbacoa de bola con ruedas")
+    assert Photo.objects.filter(asset=pool).count() == 1
+    assert Photo.objects.filter(asset=barbecue).count() == 1
+    assert Photo.objects.count() == 2
+    assert len(stored_files(storage_root)) == 4
 
 
 def test_the_photos_are_added_once(storage_root, folder):
@@ -98,7 +98,7 @@ def test_the_photos_are_added_once(storage_root, folder):
     run("--photos", str(folder))
 
     assert stored_files(storage_root) == before
-    assert Photo.objects.count() == 6
+    assert Photo.objects.count() == 2
 
 
 def test_a_missing_photo_stops_everything_before_writing(storage_root, folder):
