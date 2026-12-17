@@ -58,7 +58,7 @@ server {
 
     root /usr/share/nginx/html;
 
-    # Ninguna ubicación define sus propias cabeceras: si lo hiciera, perdería esta
+    # Ninguna ubicación define sus propias cabeceras: si lo hiciera, perdería estas
     add_header Strict-Transport-Security "max-age=${PROXY_HSTS_SECONDS}" always;
     include /etc/nginx/snippets/security-headers.conf;
 
