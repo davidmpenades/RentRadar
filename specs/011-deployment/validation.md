@@ -20,7 +20,7 @@ Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo proba
 | Cuentas en producción al cerrar | 2: la de demostración y el superusuario. |
 
 ## Cómo se midió
-- **Anchos:** 375 × 667, 1280 × 800 y 667 × 375 (esta última solo donde la barra cambia).
+- **Anchos:** 375 × 667, 1280 × 800 y 667 × 375 (esta última solo donde la barra cambia). El ancho de 375 se fija con `emulate` (la herramienta `resize_page` no baja de 500 px: las capturas hechas así se repitieron). En cada página se mide `scrollWidth` frente a `innerWidth`.
 - **Desde fuera:** `curl` desde el equipo de desarrollo contra el dominio; sin IPv6 en el equipo, la dirección IPv6 se comprobó con `curl -6` desde el propio servidor y en el registro del proxy.
 - **En el servidor:** `post-check.sh` en cada despliegue, `restore-check.sh` sobre la última copia, `docker stats`, `VmHWM` y `memory.peak` para la memoria.
 - **Mutaciones:** sobre copias fuera del repositorio, una a una, con el hash del fichero antes y después, y los tests afectados tras cada una.
@@ -49,6 +49,8 @@ Veredictos: **cumple**, **con límite** (parte del criterio que no se pudo proba
 | RNF-2 arranque | cumple | Reinicio del servidor el 17-12-2026: volvió en unos 20 s, los cinco servicios sanos sin pasos manuales, núcleo nuevo sin aviso de reinicio pendiente, `post-check.sh` en verde, certificado sin reemitir (misma fecha de caducidad), UFW y fail2ban activos. |
 | RNF-3 secretos | cumple | Los secretos se generan en el servidor en ficheros 0600 dentro de una carpeta 0700 (`/etc/rentradar`) y no se imprimen (`test_deploy_scripts`: G1 a G4). Imágenes sin `.env`, `.git`, carpetas de uso privado del equipo, `*.pem` ni `*.key` (solo los enlaces `cert.pem` del paquete de certificados raíz); el historial de capas solo lleva variables de las imágenes base. `dist` del proxy: 30 ficheros, 0 `.map`, 0 `sourceMappingURL`, 0 nombres de variables secretas. Copias 0600 en carpeta 0700. |
 | RNF-4 registros | cumple | Marcador de búsqueda en 5 peticiones (también en el redireccionamiento de barra final, en una ruta de la aplicación con `?q`, en `Referer` y en `User-Agent`): 0 coincidencias en unos 90 KB de registros de Compose, del proxy y de Docker. Valor de cada secreto con `grep -F -c`: 0 coincidencias en todos los servicios. Mutación M13 (registro de acceso con la consulta). |
+
+**Recorrido de interfaz (17-12-2026, producción, sin sesión).** A 375 × 667 y a 1280 × 800: `scrollWidth` igual a `innerWidth` (sin desbordamiento horizontal) en `/legal`, `/privacy`, `/map` con el listado y las dos fichas; consola sin errores ni avisos propios. Solo con teclado a 375 px: en `/legal` el cuarto tabulador cae en el enlace «Quién trata tus datos» (44 px de alto, contorno de 2 px) y Intro navega a `/privacy` sin recargar y sin ninguna frase de pendiente; en `/map` el orden de tabulación es la cabecera, la búsqueda, las categorías, el municipio, los filtros, el mapa, los controles, el botón de resultados y las tres tarjetas, todos de al menos 44 px; Intro en una tarjeta abre la ficha con el foco en ella y Escape vuelve al listado. Capturas 11 a 13, 18 a 20, 23, 24 y 27 a 375 px; 14 a 17, 21, 22, 25 y 26 a 1280 px.
 
 **Cookies.** Observadas a mano con F12 en producción: `sessionid` con `Secure`, `HttpOnly` y `SameSite=Lax`; `csrftoken` con `Secure` y sin `HttpOnly` (valor por defecto de Django; el frontend lo lee para las cabeceras). HSTS con `max-age=86400`.
 
@@ -85,7 +87,7 @@ Todas matan algún test salvo la indicada. Copias y resultados fuera del reposit
 Los cambios del 17-12-2026 (datos del catálogo, `/legal`, `/privacy`, aviso quitado y `control_socket_disable`) no añaden lógica nueva: se actualizaron los tests que afirmaban lo anterior (`test_demo_catalog`, `test_load_demo_catalog_command`, `demoPhotoCredits.test.ts`, `LegalPages.test.ts`) y no se crearon tests ni mutaciones.
 
 ## Límites
-- **Franja blanca bajo la foto de la ficha de la barbacoa a 375 px** (captura 11): la foto no llena el marco. No se arregla en esta spec.
+- **Franja blanca bajo la foto de la ficha de la barbacoa a unos 500 px de ancho** (visible en la primera captura de la ficha, tomada a 500 px por el mínimo de la herramienta): la foto no llena el marco. Con 375 px emulados (captura 11 actual) y con 1280 px no aparece. No se arregla en esta spec.
 - **HSTS en 1 día** (`max-age=86400`), escalonado (D-7). Subirlo a un año a partir del 24-12-2026 si no hay incidencias (`docs/deployment.md`).
 - **Sin política de contenido (CSP)** ni DMARC (P-2 y P-3, descartadas).
 - **Sin alta disponibilidad**: un solo servidor, base de datos y Redis sin réplica.
