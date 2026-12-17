@@ -109,8 +109,7 @@ Cerrado por defecto: el proxy responde 503 a la ruta de registro mientras `REGIS
 Antes de abrirlo:
 - la clave real de Resend puesta y el dominio verificado (`sendtestemail` llega al buzón);
 - superusuario creado y contraseña de la demo puesta;
-- restauración de prueba hecha y la copia diaria en marcha;
-- el texto de `/privacy` desplegado y revisado por el responsable.
+- restauración de prueba hecha y la copia diaria en marcha.
 
 Para abrirlo: `REGISTRATION_OPEN=true` en `/etc/rentradar/compose.env`, `compose.sh up -d proxy` (un corte de un segundo) y `post-check.sh`. Para cerrarlo, el valor contrario y lo mismo.
 

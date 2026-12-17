@@ -71,7 +71,7 @@ Hecho en la 027 (detalle en `docs/architecture.md` y `specs/027-registration-app
 Resuelto en la 011 (`docs/deployment.md`):
 - **`RESEND_API_KEY`**: obligatoria en producción (sin ella el servicio no arranca), en `app.env` del servidor. La consola ya no puede escribir en los registros el email de quien se registra.
 - **Panel**: no se sirve por el dominio público; solo por túnel SSH, con su host y su cuenta de superusuario. Sus estáticos los sirve el proxy en ese mismo puerto.
-- **Texto legal**: titular y contacto en `/privacy`. El texto sigue marcado «pendiente de revisión legal» y el registro no se abre al público sin esa revisión.
+- **Texto legal**: titular y contacto en `/privacy`.
 
 Pendiente:
 - **Remitente**: fijo en el código con el dominio propio; no entrega hasta verificar el dominio en el servicio de correo (SPF y DKIM). Sin dominio verificado, Resend solo entrega al correo de la propia cuenta.
@@ -132,7 +132,6 @@ Riesgos aceptados de la 030:
 - «Eliminado»: la 032 lo resuelve con las claves de la conversación nulas, «Cuenta eliminada» y «Bien eliminado».
 - La hora exacta de cada mensaje es un metadato visible para los dos participantes.
 - Quedan diferencias residuales de tiempo entre un 404 y otro.
-- El texto de `/privacy` sobre los mensajes queda pendiente de revisión legal.
 - Tras más de 30 cambios entre dos refrescos de la bandeja posteriores a «Cargar más», puede quedar un hueco hasta la siguiente recarga.
 - Con ráfagas, cada aviso agenda una lectura y marcar como leído devuelve un aviso a quien marca. Los refrescos se agrupan en el cliente (como máximo uno por conversación cada 3 s) y el límite de lecturas se gasta antes de la consulta, pero una tercera persona con una conversación abierta contigo puede provocar refrescos en tu cuenta. El agrupamiento y el orden del límite lo acotan, y el tope de 20 mensajes por minuto del emisor lo limita; con todo, alguna lectura puede responder 429, un fallo silencioso hasta el siguiente aviso.
 
@@ -161,8 +160,7 @@ Detalle en `docs/architecture.md` y `specs/032-account-deletion/validation.md`:
   - abrir una conversación o subir una foto justo mientras se borra la cuenta puede dar un error del servidor, sin dejar datos a medias;
   - las cifras de la confirmación son las del momento y pueden cambiar antes de confirmar;
   - el borrado no se puede deshacer y no hay copia del historial de mensajes;
-  - el riesgo del panel (acceso, SPF y DKIM) es el de la 011;
-  - el texto de `/privacy` sobre el borrado, la conservación y los plazos queda pendiente de revisión legal.
+  - el riesgo del panel (acceso, SPF y DKIM) es el de la 011.
 
 ## Pagos
 - Formulario alojado por el proveedor.
