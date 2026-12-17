@@ -63,6 +63,7 @@ server {
     include /etc/nginx/snippets/security-headers.conf;
 
     location /api/ {
+        limit_req zone=api burst=100 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
 
@@ -83,6 +84,7 @@ server {
     # El único sitio con tope grande: la foto más grande que admite la API más 16 KiB de cabeceras del formulario
     location ~ ^/api/v1/assets/[^/]+/(photos|photo-preview)/$ {
         client_max_body_size 15376k;
+        limit_req zone=uploads burst=15 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
 

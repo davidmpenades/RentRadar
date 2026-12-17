@@ -1,7 +1,7 @@
 - [x] **T1. Cabeceras de seguridad del proxy.** RF-13
   - Commit: `feat(deploy): add security headers to every proxy response`
   - Hecho cuando: test de las tres cabeceras en los servidores públicos y ocultas en la API; `nginx -t` correcto con la imagen de producción; mutación (quitar una cabecera) muerta; suite en verde.
-- [ ] **T2. Límites por dirección en la API y en la subida de fotos.** RF-10
+- [x] **T2. Límites por dirección en la API y en la subida de fotos.** RF-10
   - Commit: `feat(deploy): limit api requests and photo uploads per address`
   - Hecho cuando: test de zonas, umbrales sobre los límites de la aplicación y ubicaciones; `nginx -t`; mutación (quitar el límite de la subida) muerta; suite en verde.
 - [ ] **T3. Purga diaria de sesiones caducadas.** RF-11
