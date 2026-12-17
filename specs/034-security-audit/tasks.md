@@ -7,7 +7,7 @@
 - [x] **T3. Purga diaria de sesiones caducadas.** RF-11
   - Commit: `feat(deploy): clear expired sessions every day`
   - Hecho cuando: test del cron y de la orden con el motor propio; mutación (quitar la tarea) muerta; suite en verde.
-- [ ] **T4. Borrar las sesiones al borrar la cuenta.** RF-12
+- [x] **T4. Borrar las sesiones al borrar la cuenta.** RF-12
   - Commit: `fix(users): delete a deleted account's sessions with it`
   - Hecho cuando: test de las sesiones de la cuenta, de otra y de personal; mutación (quitar el borrado) muerta; suite en verde.
 - [ ] **T5. Sondas en `tools/`.** RF-1 a RF-5, RF-7 a RF-9, RF-13

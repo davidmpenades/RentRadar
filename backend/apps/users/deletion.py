@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 
 from django.contrib.admin.models import DELETION, LogEntry
+from django.contrib.auth import SESSION_KEY
+from django.contrib.sessions.models import Session
 from django.db import transaction
 from django.views.decorators.debug import sensitive_variables
 
@@ -29,6 +31,16 @@ class DeletionSummary:
     messages: int
     conversations_deleted: int
     conversations_kept: int
+
+
+def delete_sessions_of(*, user_id):
+    # La sesión no apunta a la cuenta: se decodifica cada una para ver de quién es
+    owned = [
+        session.pk
+        for session in Session.objects.iterator()
+        if session.get_decoded().get(SESSION_KEY) == str(user_id)
+    ]
+    Session.objects.filter(pk__in=owned).delete()
 
 
 def is_protected_account(*, is_staff, is_superuser):
@@ -63,6 +75,7 @@ def delete_account(*, user_id, actor_id, storage) -> int:
                 single_object=True,
             )
             user.delete()
+            delete_sessions_of(user_id=user_id)
 
     # Fuera del bloque y de cualquier except: sin contexto ni valores
     if failure is not None:
