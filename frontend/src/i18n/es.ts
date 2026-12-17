@@ -27,7 +27,6 @@ export const es = {
   },
   legal: {
     title: "Aviso legal",
-    review: "Texto pendiente de revisión legal.",
     owner: "Titular",
     ownerBefore: "Quién es el titular y cómo contactarle se explica en ",
     ownerAfter: ", en la política de privacidad.",

@@ -191,7 +191,6 @@ describe("/privacy", () => {
     expect(section).toMatch(/Decisión de Ejecución C\(2025\) 8771 final, de 19 de diciembre de 2025/);
     expect(section).toMatch(/vigente hasta el 27 de diciembre de 2031/);
     expect(section).toMatch(/OVHcloud \(alojamiento\), Resend \(envío de correo\) y el servidor de teselas del mapa/);
-    expect(section.endsWith(es.legal.review)).toBe(true);
     expect(html).not.toContain("<a ");
   });
 
@@ -208,7 +207,6 @@ describe("/privacy", () => {
     expect(section).toMatch(/El servidor web anota la fecha, tu dirección IP, la ruta pedida sin los parámetros de búsqueda y el resultado, y los guarda 7 días/);
     expect(section).toMatch(/aviso con el correo de la cuenta nueva/);
     expect(section).toMatch(/La plataforma no envía ningún otro correo/);
-    expect(section.endsWith(es.legal.review)).toBe(true);
   });
 
   it("dice cuánto pueden seguir los datos en las copias tras borrar la cuenta", () => {
@@ -234,7 +232,6 @@ describe("/privacy", () => {
     expect(section).toMatch(/Tras eliminarla se conserva el registro interno de que se eliminó \(la fecha y un número interno, sin tu correo ni tu alias\)/);
     expect(section).toMatch(/el correo de tu petición y de su confirmación durante 12 meses/);
     expect(section).toMatch(/pueden seguir viéndose en la memoria del navegador hasta 5 minutos/);
-    expect(section.endsWith(es.legal.review)).toBe(true);
     expect(section).not.toContain(PENDING);
     // El correo va como texto: la página no lleva enlaces
     expect(html).not.toContain("<a ");
@@ -262,7 +259,6 @@ describe("/privacy", () => {
     expect(section).not.toMatch(/aún no existe/);
     expect(section).not.toMatch(/aún no están definidas/);
     expect(section).toMatch(/ni para publicidad, ni para estadísticas/);
-    expect(section.endsWith(es.legal.review)).toBe(true);
     expect(section).not.toContain(PENDING);
     expect(sectionOf(privacy(), es.privacy.messages.title)).not.toContain("<li");
   });
@@ -275,10 +271,6 @@ describe("/privacy", () => {
     expect(section).toMatch(/servicio de correo \(Resend\), que envía desde su región de Irlanda, por el aviso de cada registro nuevo/);
     expect(section).toMatch(/proveedor de correo donde el titular recibe los avisos y las peticiones enviadas a admin@rentradar.es/);
     expect(sectionOf(privacy(), es.privacy.thirdParties.title).match(/<li\b/g)).toHaveLength(5);
-  });
-
-  it("marca como pendiente de revisión legal el texto de cada sección nueva", () => {
-    expect(es.legal.review).toBe("Texto pendiente de revisión legal.");
   });
 
   it("no lleva la sección de créditos de las fotos ni sus enlaces", () => {

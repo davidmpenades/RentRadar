@@ -6,19 +6,19 @@ const { thirdParties, messages, deletion, controllerInfo, dataInfo, rightsInfo }
 const SECTIONS: readonly LegalSection[] = [
   {
     title: es.privacy.controller,
-    paragraphs: [controllerInfo.owner, controllerInfo.hosting, controllerInfo.processors, es.legal.review],
+    paragraphs: [controllerInfo.owner, controllerInfo.hosting, controllerInfo.processors],
   },
   {
     title: es.privacy.data,
-    paragraphs: [dataInfo.account, dataInfo.session, dataInfo.assets, dataInfo.limits, dataInfo.logs, dataInfo.mail, es.legal.review],
+    paragraphs: [dataInfo.account, dataInfo.session, dataInfo.assets, dataInfo.limits, dataInfo.logs, dataInfo.mail],
   },
   {
     title: messages.title,
-    paragraphs: [messages.stored, messages.seen, messages.alias, messages.kept, messages.deleted, messages.purpose, es.legal.review],
+    paragraphs: [messages.stored, messages.seen, messages.alias, messages.kept, messages.deleted, messages.purpose],
   },
   {
     title: es.privacy.rights,
-    paragraphs: [rightsInfo.intro, deletion.request, deletion.remains, deletion.backups, rightsInfo.complaint, es.legal.review],
+    paragraphs: [rightsInfo.intro, deletion.request, deletion.remains, deletion.backups, rightsInfo.complaint],
   },
   {
     title: thirdParties.title,
