@@ -17,6 +17,9 @@ max_requests_jitter = 50
 # El latido en memoria evita que un disco lento bloquee a un trabajador
 worker_tmp_dir = "/dev/shm"
 
+# El usuario de la aplicación no tiene dónde crear el socket de control
+control_socket_disable = True
+
 # La línea de petición lleva la búsqueda del usuario: no se registra
 accesslog = None
 errorlog = "-"
