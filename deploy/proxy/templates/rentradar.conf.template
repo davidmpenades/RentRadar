@@ -1,0 +1,152 @@
+# Las variables PROXY_ las sustituye la imagen al arrancar; el resto son variables de nginx
+# Cerrado salvo que el valor sea exactamente true: un error al escribirlo no abre el registro
+map "${PROXY_REGISTRATION_OPEN}" $registration_closed {
+    default 1;
+    "true" 0;
+}
+
+# Todo lo que llega en claro se lleva a https; solo la comprobación del certificado se atiende en el 80
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/acme;
+        default_type text/plain;
+    }
+
+    location / {
+        return 301 https://${PROXY_HOST}$request_uri;
+    }
+}
+
+# Un nombre que no es el nuestro no recibe ni el certificado
+server {
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name www.${PROXY_HOST};
+
+    ssl_certificate /etc/letsencrypt/live/${PROXY_HOST}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${PROXY_HOST}/privkey.pem;
+    include /etc/nginx/snippets/tls.conf;
+    add_header Strict-Transport-Security "max-age=${PROXY_HSTS_SECONDS}" always;
+
+    return 301 https://${PROXY_HOST}$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name ${PROXY_HOST};
+
+    ssl_certificate /etc/letsencrypt/live/${PROXY_HOST}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${PROXY_HOST}/privkey.pem;
+    include /etc/nginx/snippets/tls.conf;
+
+    root /usr/share/nginx/html;
+
+    # Ninguna ubicación define sus propias cabeceras: si lo hiciera, perdería esta
+    add_header Strict-Transport-Security "max-age=${PROXY_HSTS_SECONDS}" always;
+
+    location /api/ {
+        include /etc/nginx/snippets/proxy-api.conf;
+    }
+
+    # El registro sigue cerrado mientras no se ponga PROXY_REGISTRATION_OPEN en true
+    location ~ ^/api/v1/auth/register/?$ {
+        if ($registration_closed) {
+            return 503;
+        }
+        limit_req zone=entry burst=30 nodelay;
+        include /etc/nginx/snippets/proxy-api.conf;
+    }
+
+    location ~ ^/api/v1/auth/login/?$ {
+        limit_req zone=entry burst=30 nodelay;
+        include /etc/nginx/snippets/proxy-api.conf;
+    }
+
+    # El único sitio con tope grande: la foto más grande que admite la API más 16 KiB de cabeceras del formulario
+    location ~ ^/api/v1/assets/[^/]+/(photos|photo-preview)/$ {
+        client_max_body_size 15376k;
+        include /etc/nginx/snippets/proxy-api.conf;
+    }
+
+    location /ws/ {
+        limit_req zone=realtime burst=20 nodelay;
+        limit_conn realtime_conn 20;
+        include /etc/nginx/snippets/proxy-realtime.conf;
+    }
+
+    # Las páginas de la aplicación, una a una y con o sin barra final; el resto da 404
+    location = / { include /etc/nginx/snippets/spa.conf; }
+    location = /map { include /etc/nginx/snippets/spa.conf; }
+    location = /map/ { include /etc/nginx/snippets/spa.conf; }
+    location = /register { include /etc/nginx/snippets/spa.conf; }
+    location = /register/ { include /etc/nginx/snippets/spa.conf; }
+    location = /login { include /etc/nginx/snippets/spa.conf; }
+    location = /login/ { include /etc/nginx/snippets/spa.conf; }
+    location = /legal { include /etc/nginx/snippets/spa.conf; }
+    location = /legal/ { include /etc/nginx/snippets/spa.conf; }
+    location = /privacy { include /etc/nginx/snippets/spa.conf; }
+    location = /privacy/ { include /etc/nginx/snippets/spa.conf; }
+    location = /profile { include /etc/nginx/snippets/spa.conf; }
+    location = /profile/ { include /etc/nginx/snippets/spa.conf; }
+    location = /messages { include /etc/nginx/snippets/spa.conf; }
+    location = /messages/ { include /etc/nginx/snippets/spa.conf; }
+    location ~ ^/map/assets/[^/]+/?$ { include /etc/nginx/snippets/spa.conf; }
+    location ~ ^/messages/[^/]+/?$ { include /etc/nginx/snippets/spa.conf; }
+
+    # Los ficheros con huella en el nombre no cambian nunca
+    location /assets/ {
+        expires 1y;
+        include /etc/nginx/snippets/gzip.conf;
+        try_files $uri =404;
+    }
+
+    # Cualquier otro fichero de la compilación; lo que no existe es un 404 del proxy, no la aplicación
+    location / {
+        expires 1h;
+        include /etc/nginx/snippets/gzip.conf;
+        try_files $uri =404;
+    }
+}
+
+# El panel de administración solo se alcanza por un túnel SSH al bucle local del servidor
+server {
+    listen 8081;
+    server_name localhost;
+
+    location /backoffice/ {
+        set $upstream_api http://api:8000;
+        proxy_pass $upstream_api;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        # Host y esquema fijos: Django ve localhost sobre https y no redirige ni cambia el origen
+        proxy_set_header Host localhost;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Real-IP "";
+        proxy_read_timeout 60s;
+    }
+
+    location /static/ {
+        alias /var/lib/rentradar/static/;
+    }
+
+    location / {
+        return 404;
+    }
+}

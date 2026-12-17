@@ -10,4 +10,5 @@ channels-redis==4.3.0
 # redis 8 vence a los 5 s la espera bloqueante de channels-redis y corta el canal (https://github.com/django/channels_redis/issues/422)
 redis<8
 uvicorn==0.56.0
+gunicorn==27.0.1
 websockets==17.4

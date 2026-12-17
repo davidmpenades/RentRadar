@@ -16,8 +16,9 @@ backend/
 │   │   ├── test.py        # DEBUG siempre apagado; BD rentradar_test
 │   │   └── production.py  # Rechaza la configuración insegura
 │   ├── urls.py            # api/v1/ y el panel de Django en backoffice/
-│   ├── wsgi.py / asgi.py  # Mismo resolvedor que manage.py
-│   ├── realtime_asgi.py   # Aplicación ASGI del canal en tiempo real: solo websocket, HTTP recibe un 404 fijo; no toca asgi.py
+│   ├── wsgi.py            # Mismo resolvedor que manage.py; es lo que sirve gunicorn
+│   ├── gunicorn.conf.py   # Servidor de la API: síncrono, un hilo por proceso, sin registro de acceso
+│   ├── realtime_asgi.py   # Aplicación ASGI del canal en tiempo real: solo websocket, HTTP recibe un 404 fijo; no hay otra entrada ASGI
 │   └── tests/
 └── apps/                  # Una carpeta por app: core y las de dominio
     ├── core/
@@ -120,10 +121,16 @@ backend/
         ├── views.py       # Solo traducen entre HTTP y servicios/selectores
         ├── migrations/
         └── tests/
+
+deploy/
+├── docker-compose.prod.yml  # Producción: proxy, api, realtime, db, redis y certbot (solo bajo demanda); las imágenes propias por etiqueta de commit
+├── proxy/                   # Imagen de nginx: compila el frontend, plantilla del servidor, fragmentos (proxy, tls, gzip, spa) y el log de acceso sin `q`
+├── bin/                     # deploy, rollback, post-check (equipo) y server-deploy, backup, restore-check, generate-secrets, run-job, compose (servidor)
+└── cron/rentradar           # Tareas programadas: copia, limpieza de fotos, registros de acceso y certificado
 ```
 
 ## Selección de entorno
-`DJANGO_ENV` (`development`, `test` o `production`) decide el módulo de settings. `manage.py`, `wsgi.py` y `asgi.py` llaman a `configure_settings_module()`, que siempre sobrescribe `DJANGO_SETTINGS_MODULE`. Un valor distinto de los tres impide arrancar. pytest usa siempre `config.settings.test` (`--ds` en `pyproject.toml`).
+`DJANGO_ENV` (`development`, `test` o `production`) decide el módulo de settings. `manage.py`, `wsgi.py` y `realtime_asgi.py` llaman a `configure_settings_module()`, que siempre sobrescribe `DJANGO_SETTINGS_MODULE`. Un valor distinto de los tres impide arrancar. pytest usa siempre `config.settings.test` (`--ds` en `pyproject.toml`).
 
 ## Capas
 Las vistas y los serializers no contienen reglas de negocio ni hacen consultas propias: las escrituras van en `services.py` y las lecturas en `selectors.py`. Los tests de cada app viven en `apps/<app>/tests/`; los de configuración, en `config/tests/`.
@@ -239,6 +246,17 @@ Una conversación es el hilo entre un interesado y el propietario de un bien, ú
 - **Panel**: acción propia (`has_delete_account_permission`: superusuario activo), `changelist_view` para la selección vacía, URL `<id>/delete-account/` con confirmación (GET sin escribir, POST delega en el servicio y traduce sus resultados), y el enlace en la ficha solo para cuentas normales.
 - **Cliente**: `party.ts` devuelve `deleted` o `party`; `PartyName` pinta «Cuenta eliminada»; el bien nulo se pinta «Bien eliminado» con la imagen de «Otros»; el cuadro de escribir se sustituye por un párrafo y no se pinta la franja de pausa.
 
+## Producción (011)
+Procedimientos en `docs/deployment.md`; las decisiones de seguridad, en `docs/security.md`.
+- **Despliegue.** `deploy.sh` construye las dos imágenes propias (`rentradar-backend` y `rentradar-proxy`) desde `git archive` del commit, las envía con `docker save` por SSH y las etiqueta con el commit. En el servidor, `server-deploy.sh` hace la copia de la base, para la API y el canal, migra, recoge los estáticos y arranca con la etiqueta nueva; si la migración falla, vuelve a arrancar la anterior. `rollback.sh` cambia de etiqueta sin migrar.
+- **Red.** Dos redes de Compose: `edge` (con IPv6 y direcciones fijas, solo el proxy publica puertos) y `data`, sin salida a internet, donde viven PostGIS y Redis. El proxy tiene una dirección fija porque la API y el canal solo aceptan las cabeceras reenviadas de esa dirección.
+- **Proxy.** nginx termina TLS, sirve la compilación del frontend y las rutas de la aplicación una a una (las demás dan 404), y reenvía `/api/` a gunicorn y `/ws/` a Uvicorn. Lleva la política de entrada: topes de cuerpo, peticiones por minuto y conexiones por dirección, con la dirección agrupada por /64 en IPv6. Un segundo servidor, en el 8081 del bucle local, sirve el panel y sus estáticos para el túnel.
+- **API.** gunicorn síncrono con tres trabajadores de un hilo; el límite de memoria del contenedor sale del pico medido de una descodificación de 40 MP (`API_MEM_LIMIT` en `compose.env`). No registra accesos.
+- **Canal.** Un proceso Uvicorn con `config/realtime_asgi.py`, con los límites de trama del comando; su registro de conexiones vive en su memoria, por eso es uno solo.
+- **Datos.** PostGIS con un volumen y Redis sin persistencia. Las fotos en un volumen propio y los estáticos del panel en otro, que la API escribe y el proxy lee.
+- **Secretos y estado.** `/etc/rentradar` (0700) con un fichero por servicio y `compose.env`; `/var/backups/rentradar` con las copias; `/var/lib/rentradar-jobs` con el estado de las tareas y el historial de etiquetas. `generate-secrets.sh` los crea en el servidor sin imprimirlos ni sobrescribirlos.
+- **Tareas.** `run-job.sh` envuelve cada tarea del cron y deja su último estado, que lee `post-check.sh`.
+
 ## Logs
 `django.db.backends` está fijado en INFO en los tres entornos (en producción, con el handler que redacta secretos): con DEBUG, Django registra cada consulta con sus valores, entre ellos el email y el hash.
 
@@ -325,7 +343,7 @@ frontend/
     │   └── LoginForm.tsx        # Solo marcado (probado con react-dom/server): email con autocomplete="email" y contraseña no controlada con "current-password"
     ├── landing/        # PhotoCollage.tsx: la rejilla de 8 fotos (inicio y, desde 900 px, detrás de la entrada y el registro, que no la pintan por debajo para no pedir las fotos) · homeSearch.ts: lógica del buscador de inicio
     ├── legal/          # LegalSections.tsx (secciones de texto, nunca marcado) y PhotoCredits.tsx (créditos por grupos, cada uno con su presentación: los de assets/landing/credits.json y los de demoPhotoCredits.json, que llegan por parámetro)
-    ├── pages/          # MapPage.tsx (mapa, barra de filtros, panel y ficha), RegisterPage.tsx y LoginPage.tsx (estado, sesión, guarda y foco del formulario), LegalPage.tsx (aviso legal y créditos de las fotos), PrivacyPage.tsx y ProfilePage.tsx (acceso, una petición por visita y por reintento, y sesión caducada), MessagesPage.tsx (acceso, disposición y carga de la bandeja y de la conversación). Los textos legales «pendiente del responsable» están en i18n/es.ts
+    ├── pages/          # MapPage.tsx (mapa, barra de filtros, panel y ficha), RegisterPage.tsx y LoginPage.tsx (estado, sesión, guarda y foco del formulario), LegalPage.tsx (aviso legal y créditos de las fotos), PrivacyPage.tsx y ProfilePage.tsx (acceso, una petición por visita y por reintento, y sesión caducada), MessagesPage.tsx (acceso, disposición y carga de la bandeja y de la conversación).
     ├── map/            # Mapa MapLibre
     │   ├── MapView.tsx      # Crea y libera el mapa, la capa de círculos y los controles
     │   ├── style.ts         # Validación del estilo y de las URL permitidas, atribución fija

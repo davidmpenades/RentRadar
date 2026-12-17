@@ -63,7 +63,7 @@ function Page({
   if (route === "notFound") return <NotFoundPage />;
   if (route === "register" || route === "redirectToRegister") return <RegisterPage onLeave={onLeaveToMap} onNavigate={onNavigate} />;
   if (route === "login" || route === "redirectToLogin") return <LoginPage onLeave={onLeaveAfterLogin} onNavigate={onNavigate} />;
-  if (route === "legal" || route === "redirectToLegal") return <LegalPage />;
+  if (route === "legal" || route === "redirectToLegal") return <LegalPage onNavigate={onNavigate} />;
   if (route === "privacy" || route === "redirectToPrivacy") return <PrivacyPage />;
   if (route === "profile" || route === "redirectToProfile") return <ProfilePage onLeave={onLeaveToLogin} onLeaveToMap={onLeaveToMap} />;
   if (route === "messages" || route === "redirectToMessages") {

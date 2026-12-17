@@ -3,7 +3,11 @@ from django.core.exceptions import ImproperlyConfigured
 from django.utils import timezone as django_timezone
 
 from config.settings.base import build_channel_layers, exact_https_origins
-from config.tests.conftest import DEVELOPMENT_ENVIRON, PRODUCTION_ENVIRON
+from config.tests.conftest import (
+    DEVELOPMENT_ENVIRON,
+    PRODUCTION_ENVIRON,
+    REDIS_PASSWORD_SENTINEL,
+)
 
 
 @pytest.mark.parametrize(
@@ -123,18 +127,43 @@ def test_test_environment_uses_the_in_memory_channel_layer(load_settings):
     assert settings.CHANNEL_LAYERS == {"default": {"BACKEND": MEMORY_BACKEND}}
 
 
-@pytest.mark.parametrize("env", ["base", "production"])
-def test_base_and_production_declare_no_channel_layer(load_settings, env):
-    environ = PRODUCTION_ENVIRON if env == "production" else {}
-    settings = load_settings(env, **environ)
+def test_the_base_settings_declare_no_channel_layer(load_settings):
+    settings = load_settings("base")
 
     assert not hasattr(settings, "CHANNEL_LAYERS")
+
+
+def test_production_channel_layer_points_to_redis_with_its_password(load_settings):
+    settings = load_settings("production", **PRODUCTION_ENVIRON)
+
+    assert settings.CHANNEL_LAYERS == {
+        "default": {
+            "BACKEND": REDIS_BACKEND,
+            "CONFIG": {
+                "hosts": [
+                    {
+                        "host": "sentinel-redis-host",
+                        "port": 6379,
+                        "password": REDIS_PASSWORD_SENTINEL,
+                    }
+                ]
+            },
+        }
+    }
 
 
 def test_build_channel_layers_gets_the_host_and_port_as_given():
     layers = build_channel_layers("cache.internal", 6380)
 
     assert layers["default"]["CONFIG"]["hosts"] == [("cache.internal", 6380)]
+
+
+def test_build_channel_layers_adds_the_password_when_there_is_one():
+    layers = build_channel_layers("cache.internal", 6380, password="s3cret")
+
+    assert layers["default"]["CONFIG"]["hosts"] == [
+        {"host": "cache.internal", "port": 6380, "password": "s3cret"}
+    ]
 
 
 def test_development_allows_only_the_vite_origin(load_settings):
@@ -153,6 +182,15 @@ def test_production_origins_are_the_exact_https_hosts(load_settings):
     settings = load_settings("production", **PRODUCTION_ENVIRON)
 
     assert settings.REALTIME_ALLOWED_ORIGINS == ("https://rentradar.example",)
+
+
+def test_production_adds_the_tunnel_host_without_making_it_an_origin(load_settings):
+    settings = load_settings("production", **PRODUCTION_ENVIRON)
+
+    assert settings.ALLOWED_HOSTS == ["rentradar.example", ".example.com", "localhost"]
+    assert not any(
+        "localhost" in origin for origin in settings.REALTIME_ALLOWED_ORIGINS
+    )
 
 
 def test_the_base_settings_declare_no_realtime_origins(load_settings):

@@ -149,6 +149,23 @@ CACHES = {
         "LOCATION": "login-attempts",
         "OPTIONS": {"MAX_ENTRIES": 20000, "CULL_FREQUENCY": 10},
     },
+    # Cada uno con su almacén: sus contadores no compiten con los del resto
+    "messaging_reads": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "messaging-reads",
+    },
+    "display_name": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "display-name-saves",
+    },
+}
+
+# Una base de Redis por almacén: vaciar uno no toca los demás
+REDIS_CACHE_DATABASES = {
+    "default": 0,
+    "login": 1,
+    "messaging_reads": 2,
+    "display_name": 3,
 }
 
 
@@ -186,11 +203,34 @@ def build_database(name: str, user: str, password: str, host: str, port: int) ->
     }
 
 
-def build_channel_layers(host: str, port: int) -> dict:
+def build_redis_caches(host: str, port: int, password: str) -> dict:
+    # Con un segundo de espera, Redis caído da un error rápido y no una petición colgada
+    return {
+        alias: {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": f"redis://{host}:{port}",
+            "OPTIONS": {
+                "db": database,
+                "password": password,
+                "socket_timeout": 1,
+                "socket_connect_timeout": 1,
+            },
+        }
+        for alias, database in REDIS_CACHE_DATABASES.items()
+    }
+
+
+def build_channel_layers(host: str, port: int, password: str | None = None) -> dict:
+    # Con contraseña, el servidor se da como diccionario: la tupla no admite ninguna
+    redis_host = (
+        (host, port)
+        if password is None
+        else {"host": host, "port": port, "password": password}
+    )
     return {
         "default": {
             "BACKEND": "channels_redis.core.RedisChannelLayer",
-            "CONFIG": {"hosts": [(host, port)]},
+            "CONFIG": {"hosts": [redis_host]},
         }
     }
 

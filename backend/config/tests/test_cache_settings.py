@@ -1,3 +1,4 @@
+import pytest
 from django.conf import settings
 from django.core.cache import caches
 
@@ -12,8 +13,20 @@ def surviving_keys(alias, count):
     return len(store.get_many(keys))
 
 
-def test_the_cache_aliases_are_exactly_default_and_login():
-    assert set(settings.CACHES) == {"default", "login"}
+def test_the_cache_aliases_are_the_four_that_hold_limits():
+    assert set(settings.CACHES) == {
+        "default",
+        "login",
+        "messaging_reads",
+        "display_name",
+    }
+
+
+@pytest.mark.parametrize("alias", ["messaging_reads", "display_name"])
+def test_the_dedicated_stores_have_their_own_location(alias):
+    assert settings.CACHES[alias]["BACKEND"] == LOCMEM
+    locations = [cache.get("LOCATION") for cache in settings.CACHES.values()]
+    assert locations.count(settings.CACHES[alias]["LOCATION"]) == 1
 
 
 def test_default_is_local_memory_without_options():

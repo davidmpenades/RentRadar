@@ -39,7 +39,7 @@ describe("index.html", () => {
     expect(length).toBeLessThanOrEqual(160);
   });
 
-  it("declara las cinco etiquetas Open Graph y ninguna más", () => {
+  it("declara las etiquetas Open Graph del sitio, con el dominio real, y ninguna más", () => {
     const declared = tagsOf("meta")
       .filter((attributes) => attributes.property?.startsWith("og:"))
       .map(({ property, content }) => [property, content]);
@@ -49,6 +49,10 @@ describe("index.html", () => {
       ["og:type", "website"],
       ["og:locale", "es_ES"],
       ["og:site_name", "RentRadar"],
+      ["og:url", "https://rentradar.es/"],
+      ["og:image", "https://rentradar.es/og-image.jpg"],
+      ["og:image:width", "640"],
+      ["og:image:height", "640"],
     ]);
     expect(properties("og:title")[0]?.content).toBe(/<title>([^<]*)<\/title>/.exec(html)?.[1]);
   });

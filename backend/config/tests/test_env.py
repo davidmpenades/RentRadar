@@ -22,9 +22,16 @@ PRODUCTION_REQUIRED = (
     "DB_NAME",
     "DB_USER",
     "DB_PASSWORD",
+    "DJANGO_HSTS_SECONDS",
+    "REDIS_HOST",
+    "REDIS_PORT",
+    "REDIS_PASSWORD",
+    "RESEND_API_KEY",
 )
 SECRET_SENTINEL = "SENTINEL-SECRET-" + "k" * 40
 PASSWORD_SENTINEL = "SENTINEL-PASSWORD-7f3a"
+REDIS_SENTINEL = "SENTINEL-REDIS-" + "r" * 20
+MAIL_SENTINEL = "SENTINEL-MAIL-KEY-9c1d"
 
 
 def valid_production_environ(**overrides):
@@ -36,6 +43,11 @@ def valid_production_environ(**overrides):
         "DB_NAME": "SENTINEL-NAME",
         "DB_USER": "SENTINEL-USER",
         "DB_PASSWORD": PASSWORD_SENTINEL,
+        "DJANGO_HSTS_SECONDS": "86400",
+        "REDIS_HOST": "SENTINEL-REDIS-HOST",
+        "REDIS_PORT": "6379",
+        "REDIS_PASSWORD": REDIS_SENTINEL,
+        "RESEND_API_KEY": MAIL_SENTINEL,
     }
     environ.update(overrides)
     return environ
@@ -254,6 +266,52 @@ def test_load_production_config_rejects_malformed_port(port):
     message = production_error(environ)
     assert "DB_PORT" in message
     assert_no_value_leaks(message, environ)
+
+
+@pytest.mark.parametrize("seconds", ["abc", "86399", "31536001", "-1", "8_6400"])
+def test_load_production_config_rejects_hsts_out_of_range(seconds):
+    environ = valid_production_environ(DJANGO_HSTS_SECONDS=seconds)
+    message = production_error(environ)
+    assert "DJANGO_HSTS_SECONDS" in message
+    assert_no_value_leaks(message, environ)
+
+
+@pytest.mark.parametrize("seconds", ["86400", "2592000", "31536000"])
+def test_load_production_config_accepts_hsts_in_range(seconds):
+    config = load_production_config(
+        valid_production_environ(DJANGO_HSTS_SECONDS=seconds)
+    )
+    assert config.hsts_seconds == int(seconds)
+
+
+@pytest.mark.parametrize("port", ["abc", "0", "70000"])
+def test_load_production_config_rejects_malformed_redis_port(port):
+    message = production_error(valid_production_environ(REDIS_PORT=port))
+    assert "REDIS_PORT" in message
+
+
+@pytest.mark.parametrize("password", ["short", "insecure-" + "r" * 30])
+def test_load_production_config_rejects_weak_redis_password(password):
+    environ = valid_production_environ(REDIS_PASSWORD=password)
+    message = production_error(environ)
+    assert "REDIS_PASSWORD" in message
+    assert_no_value_leaks(message, environ)
+
+
+@pytest.mark.parametrize("blank", ["", "   ", "\t"])
+def test_load_production_config_treats_a_blank_mail_key_as_missing(blank):
+    message = production_error(valid_production_environ(RESEND_API_KEY=blank))
+    assert "RESEND_API_KEY" in message
+
+
+def test_load_production_config_keeps_the_secrets_untrimmed():
+    config = load_production_config(
+        valid_production_environ(
+            REDIS_PASSWORD=REDIS_SENTINEL + " ", RESEND_API_KEY=MAIL_SENTINEL + " "
+        )
+    )
+    assert config.redis_password == REDIS_SENTINEL + " "
+    assert config.mail_api_key == MAIL_SENTINEL + " "
 
 
 def test_load_production_config_rejects_secret_key_of_49_characters():

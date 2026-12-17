@@ -11,7 +11,7 @@ import { classesOf } from "../testing/classesOf";
 import { LegalPage } from "./LegalPage";
 import { PrivacyPage } from "./PrivacyPage";
 
-const legal = () => renderToStaticMarkup(createElement(LegalPage));
+const legal = () => renderToStaticMarkup(createElement(LegalPage, { onNavigate: () => {} }));
 const privacy = () => renderToStaticMarkup(createElement(PrivacyPage));
 const credited = (list: Parameters<typeof PhotoCredits>[0]["groups"][number]["credits"]) =>
   renderToStaticMarkup(createElement(PhotoCredits, { groups: [{ intro: es.legal.credits.intro, credits: list }] }));
@@ -24,7 +24,7 @@ const textOf = (html: string) => html.replace(/<[^>]*>/g, "");
 const sectionOf = (html: string, title: string) =>
   html.match(new RegExp(`<section\\b[^>]*><h2\\b[^>]*>${title}</h2>.*?</section>`))?.[0] ?? "";
 
-const PENDING = es.legal.pending;
+const PENDING = "Pendiente del responsable.";
 
 describe.each([
   ["/legal", legal, es.legal.title],
@@ -51,12 +51,12 @@ describe.each([
 });
 
 describe("/legal", () => {
-  it("lleva titular y condiciones de uso como secciones, pendientes del responsable", () => {
-    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.terms, es.legal.credits.title]);
-    for (const title of [es.legal.owner, es.legal.terms]) {
-      expect(textOf(sectionOf(legal(), title))).toBe(title + PENDING);
-    }
-    expect(PENDING).toBe("Pendiente del responsable.");
+  it("lleva la sección del titular, que remite a /privacy, y no dice nada pendiente", () => {
+    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.credits.title]);
+    expect(legal()).not.toContain(PENDING);
+    expect(textOf(sectionOf(legal(), es.legal.owner))).toBe(
+      es.legal.owner + es.legal.ownerBefore + es.privacy.controller + es.legal.ownerAfter,
+    );
   });
 
   it("acaba con los créditos de las fotos, con la presentación literal", () => {
@@ -76,7 +76,8 @@ describe("créditos de las fotos", () => {
   it("cada entrada de credits.json sale una vez, con el autor como enlace a su página", () => {
     const html = legal();
     const links = anchors(html);
-    expect(links).toHaveLength(credits.length + demoCredits.length);
+    // Los créditos y el enlace de «Titular» a /privacy
+    expect(links).toHaveLength(credits.length + demoCredits.length + 1);
     for (const entry of credits) {
       const matching = links.filter((link) => attributesOf(link).href === entry.page);
       expect(matching, entry.file).toHaveLength(1);
@@ -144,9 +145,9 @@ describe("créditos de las fotos de demostración", () => {
     }
   });
 
-  it("son catorce enlaces en total y sigue habiendo tres h2 y el de los créditos va el último", () => {
-    expect(anchors(legal())).toHaveLength(14);
-    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.terms, es.legal.credits.title]);
+  it("son once enlaces en total, hay dos h2 y el de los créditos va el último", () => {
+    expect(anchors(legal())).toHaveLength(11);
+    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.credits.title]);
   });
 
   it("cada grupo es una lista con su propia presentación y no hay más secciones", () => {
@@ -170,7 +171,7 @@ describe("secciones de texto", () => {
 });
 
 describe("/privacy", () => {
-  it("lleva las tres secciones del titular, los datos y los derechos, pendientes del responsable", () => {
+  it("lleva las secciones del titular, los datos, los mensajes, los derechos y los terceros", () => {
     expect(headings(privacy(), 2)).toEqual([
       es.privacy.controller,
       es.privacy.data,
@@ -178,15 +179,51 @@ describe("/privacy", () => {
       es.privacy.rights,
       es.privacy.thirdParties.title,
     ]);
-    for (const title of [es.privacy.controller, es.privacy.data]) {
-      expect(textOf(sectionOf(privacy(), title))).toBe(title + PENDING);
-    }
   });
 
-  it("los derechos explican el borrado de la cuenta y lo que queda, y acaban pendientes del responsable", () => {
+  it("el titular lleva su nombre y su contacto, y el resto de la sección dice dónde están los datos", () => {
+    const html = sectionOf(privacy(), es.privacy.controller);
+    const section = textOf(html);
+    expect(section.startsWith(es.privacy.controller + "Titular: David Moreno. Contacto: admin@rentradar.es.")).toBe(true);
+    expect(section).not.toContain(PENDING);
+    expect(section).toMatch(/servidor virtual de OVHcloud situado en el Reino Unido/);
+    // La fuente de la decisión de adecuación va citada como texto, sin enlace
+    expect(section).toMatch(/Decisión de Ejecución C\(2025\) 8771 final, de 19 de diciembre de 2025/);
+    expect(section).toMatch(/vigente hasta el 27 de diciembre de 2031/);
+    expect(section).toMatch(/OVHcloud \(alojamiento\), Resend \(envío de correo\) y el servidor de teselas del mapa/);
+    expect(html).not.toContain("<a ");
+  });
+
+  it("explica qué datos se tratan y para qué, solo los que el código guarda o cuenta", () => {
+    const section = textOf(sectionOf(privacy(), es.privacy.data));
+    expect(section).toMatch(/tu correo, la huella de tu contraseña \(nunca la contraseña\), si la cuenta está aprobada, la fecha de alta, la del último acceso y, si lo pones, tu alias/);
+    expect(section).toMatch(/sesión que se guarda en la base de datos y dura 14 días/);
+    expect(section).toMatch(/dos cookies técnicas/);
+    expect(section).toMatch(/ni cookies ni almacenamiento propios de analítica ni de publicidad/);
+    expect(section).toMatch(/Se guarda la ubicación exacta que indicas, pero la web solo muestra una zona aproximada/);
+    expect(section).toMatch(/sin metadatos/);
+    expect(section).toMatch(/se cuentan las peticiones por dirección IP/);
+    expect(section).toMatch(/de minutos a un día/);
+    expect(section).toMatch(/El servidor web anota la fecha, tu dirección IP, la ruta pedida sin los parámetros de búsqueda y el resultado, y los guarda 7 días/);
+    expect(section).toMatch(/aviso con el correo de la cuenta nueva/);
+    expect(section).toMatch(/La plataforma no envía ningún otro correo/);
+  });
+
+  it("dice cuánto pueden seguir los datos en las copias tras borrar la cuenta", () => {
+    const section = textOf(sectionOf(privacy(), es.privacy.rights));
+    expect(section).toMatch(/copias propias de la base de datos hasta 28 días/);
+    expect(section).toMatch(/copia automática del proveedor del servidor hasta 7 días/);
+    expect(section).toMatch(/en el peor caso, unos 35 días en total/);
+    expect(section).toMatch(/se vuelven a aplicar los borrados posteriores a la copia/);
+  });
+
+  it("los derechos explican cómo ejercerlos, el borrado de la cuenta y lo que queda, y la reclamación ante la AEPD", () => {
     const html = sectionOf(privacy(), es.privacy.rights);
     const section = textOf(html);
-    expect(section.startsWith(es.privacy.rights + "Puedes pedir que se elimine tu cuenta escribiendo a admin@rentradar.es desde el correo de la cuenta.")).toBe(true);
+    expect(section.startsWith(es.privacy.rights + "Tienes los derechos de acceso, rectificación, supresión, oposición, limitación del tratamiento y portabilidad")).toBe(true);
+    expect(section).toMatch(/escribe a admin@rentradar.es desde el correo de tu cuenta y te responderemos en el plazo de un mes/);
+    expect(section).toMatch(/reclamación ante la Agencia Española de Protección de Datos \(aepd.es\)/);
+    expect(section).toMatch(/Puedes pedir que se elimine tu cuenta escribiendo a admin@rentradar.es desde el correo de la cuenta\./);
     expect(section).toMatch(/Te responderemos a ese correo para confirmar que la petición es tuya y, una vez confirmada, la eliminaremos en el plazo de un mes/);
     expect(section).toMatch(/Se borran tu cuenta, tu alias, tus bienes con sus fotos y los mensajes que has escrito/);
     expect(section).toMatch(/La otra persona de cada conversación conserva la conversación y sus propios mensajes y verá «Cuenta eliminada» en lugar de tu alias/);
@@ -195,7 +232,7 @@ describe("/privacy", () => {
     expect(section).toMatch(/Tras eliminarla se conserva el registro interno de que se eliminó \(la fecha y un número interno, sin tu correo ni tu alias\)/);
     expect(section).toMatch(/el correo de tu petición y de su confirmación durante 12 meses/);
     expect(section).toMatch(/pueden seguir viéndose en la memoria del navegador hasta 5 minutos/);
-    expect(section.endsWith(PENDING)).toBe(true);
+    expect(section).not.toContain(PENDING);
     // El correo va como texto: la página no lleva enlaces
     expect(html).not.toContain("<a ");
   });
@@ -217,20 +254,23 @@ describe("/privacy", () => {
     expect(section).toMatch(/No se envían por correo ni a terceros/);
     expect(section).toMatch(/Los mensajes se conservan mientras exista la cuenta de la persona que los escribió; no hay borrado automático/);
     expect(section).toMatch(/nadie puede editar ni borrar un mensaje suelto/);
+    expect(section).toMatch(/Si una persona elimina su cuenta, se borran los mensajes que escribió; la otra persona conserva la conversación y sus propios mensajes y verá «Cuenta eliminada»/);
     expect(section).not.toMatch(/sin límite de tiempo/);
     expect(section).not.toMatch(/aún no existe/);
     expect(section).not.toMatch(/aún no están definidas/);
     expect(section).toMatch(/ni para publicidad, ni para estadísticas/);
-    expect(section.endsWith(PENDING)).toBe(true);
+    expect(section).not.toContain(PENDING);
     expect(sectionOf(privacy(), es.privacy.messages.title)).not.toContain("<li");
   });
 
-  it("nombra los tres terceros, cada uno con su momento", () => {
+  it("nombra los cinco terceros, cada uno con su momento", () => {
     const section = textOf(sectionOf(privacy(), es.privacy.thirdParties.title));
-    expect(section).toMatch(/servidor de teselas del mapa, cuando abres el mapa/);
+    expect(section).toMatch(/OVHcloud, que aloja el servidor en el Reino Unido: guarda todos los datos de la plataforma, también las copias/);
+    expect(section).toMatch(/servidor de teselas del mapa \(OpenFreeMap\), cuando abres el mapa: recibe tu dirección IP y la zona que miras/);
     expect(section).toMatch(/Unsplash y Pexels, cuando pulsas el crédito de una foto/);
-    expect(section).toMatch(/servicio de correo \(Resend\), por el aviso de cada registro nuevo/);
-    expect(sectionOf(privacy(), es.privacy.thirdParties.title).match(/<li\b/g)).toHaveLength(3);
+    expect(section).toMatch(/servicio de correo \(Resend\), que envía desde su región de Irlanda, por el aviso de cada registro nuevo/);
+    expect(section).toMatch(/proveedor de correo donde el titular recibe los avisos y las peticiones enviadas a admin@rentradar.es/);
+    expect(sectionOf(privacy(), es.privacy.thirdParties.title).match(/<li\b/g)).toHaveLength(5);
   });
 
   it("no lleva la sección de créditos de las fotos ni sus enlaces", () => {
@@ -240,7 +280,13 @@ describe("/privacy", () => {
     for (const entry of credits) expect(privacy()).not.toContain(entry.author);
   });
 
-  it("no cita normas ni artículos", () => {
-    expect(privacy()).not.toMatch(/art[ií]culo|RGPD|LOPD|Reglamento|Ley\b/i);
+  it("no cita artículos ni leyes concretas; solo nombra el RGPD al hablar de los derechos", () => {
+    expect(privacy()).not.toMatch(/art[ií]culo|LOPD|Ley\b/i);
+    expect(textOf(sectionOf(privacy(), es.privacy.rights))).toContain("(RGPD)");
+  });
+
+  it("ninguna página legal dice «Pendiente del responsable»", () => {
+    expect(privacy()).not.toContain(PENDING);
+    expect(legal()).not.toContain(PENDING);
   });
 });

@@ -1,3 +1,4 @@
+from django.core.cache import caches
 from django.utils import timezone
 from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.views.decorators.debug import sensitive_variables
@@ -61,10 +62,17 @@ MESSAGE_MAX_BYTES = 24576
 READ_MAX_BYTES = 1024
 
 
+MESSAGING_READS_CACHE_ALIAS = "messaging_reads"
+
+
 class ReadAllowance(UserRateThrottle):
     # La tasa va en la clase: THROTTLE_RATES se lee al importar y no se puede cambiar
     rate = "120/min"
     scope = "messaging_reads"
+
+    @property
+    def cache(self):
+        return caches[MESSAGING_READS_CACHE_ALIAS]
 
 
 def spend_read_allowance(request, view):

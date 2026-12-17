@@ -58,6 +58,8 @@ services:
     volumes:
       - ./backend:/app
       - ./.env.example:/.env.example:ro
+      # Solo lectura: los tests de la configuración de producción la leen
+      - ./deploy:/deploy:ro
       # Las fotos subidas no van en el bind mount: el UID 10001 no puede escribir en él
       - photos-data:/var/lib/rentradar/photos
     depends_on:

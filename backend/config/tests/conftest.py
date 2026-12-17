@@ -17,10 +17,17 @@ DEVELOPMENT_ENVIRON = {
 }
 SECRET_SENTINEL = "sentinel-secret-key-" + "k" * 40
 PASSWORD_SENTINEL = "sentinel-db-password-xyz"
+REDIS_PASSWORD_SENTINEL = "sentinel-redis-password-0123456789"
+MAIL_KEY_SENTINEL = "re_sentinel_mail_key_abc"
 VALID_ENVIRON = {
     "DJANGO_ENV": "production",
     "DJANGO_SECRET_KEY": SECRET_SENTINEL,
     "DJANGO_ALLOWED_HOSTS": "rentradar.example,.example.com",
+    "DJANGO_HSTS_SECONDS": "86400",
+    "REDIS_HOST": "sentinel-redis-host",
+    "REDIS_PORT": "6379",
+    "REDIS_PASSWORD": REDIS_PASSWORD_SENTINEL,
+    "RESEND_API_KEY": MAIL_KEY_SENTINEL,
     "DB_HOST": "sentinel-db-host",
     "DB_PORT": "5432",
     "DB_NAME": "sentinel_db",

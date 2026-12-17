@@ -21,12 +21,8 @@ def test_the_key_is_returned_untrimmed():
     assert read_mail_api_key({"RESEND_API_KEY": KEY}) == KEY
 
 
-@pytest.mark.parametrize(
-    ("env", "environ"),
-    [("development", DEVELOPMENT_ENVIRON), ("production", PRODUCTION_ENVIRON)],
-)
-def test_without_the_key_the_mail_goes_to_the_console(load_settings, env, environ):
-    module = load_settings(env, **environ)
+def test_without_the_key_the_development_mail_goes_to_the_console(load_settings):
+    module = load_settings("development", **DEVELOPMENT_ENVIRON)
 
     assert module.EMAIL_BACKEND == CONSOLE
     assert module.EMAIL_TIMEOUT == 5
@@ -35,12 +31,15 @@ def test_without_the_key_the_mail_goes_to_the_console(load_settings, env, enviro
 
 @pytest.mark.parametrize(
     ("env", "environ"),
-    [("development", DEVELOPMENT_ENVIRON), ("production", PRODUCTION_ENVIRON)],
+    [
+        ("development", DEVELOPMENT_ENVIRON),
+        ("production", {**PRODUCTION_ENVIRON, "RESEND_API_KEY": "x"}),
+    ],
 )
 def test_with_the_key_the_mail_goes_through_the_smtp_server_of_resend(
     load_settings, env, environ
 ):
-    module = load_settings(env, RESEND_API_KEY=KEY, **environ)
+    module = load_settings(env, **{**environ, "RESEND_API_KEY": KEY})
 
     assert module.EMAIL_BACKEND == SMTP
     assert module.EMAIL_HOST == "smtp.resend.com"
@@ -51,7 +50,9 @@ def test_with_the_key_the_mail_goes_through_the_smtp_server_of_resend(
 
 
 def test_the_production_logs_hide_the_key(load_settings):
-    module = load_settings("production", RESEND_API_KEY=KEY, **PRODUCTION_ENVIRON)
+    module = load_settings(
+        "production", **{**PRODUCTION_ENVIRON, "RESEND_API_KEY": KEY}
+    )
 
     secrets = module.LOGGING["formatters"]["redacting"]["secrets"]
     assert KEY in secrets
