@@ -255,7 +255,7 @@ Reglas para todas las tareas:
   - **Conceptos de Django:** `migrate` antes del código nuevo (el orden de las migraciones respecto al tráfico) y `sendtestemail` para probar el correo.
   - Hecho cuando: pytest y ruff en verde y docs/deployment.md cubre primera puesta, despliegue, vuelta atrás, restauración, rotación de claves, túnel, abrir el registro y subir HSTS.
 
-- [ ] **T10. Primera puesta en el servidor y validación real.** RF-1 a RF-11, RNF-1 a RNF-4
+- [x] **T10. Primera puesta en el servidor y validación real.** RF-1 a RF-11, RNF-1 a RNF-4
   - Commit: `chore(deploy): fit memory limits and record the deployment`
   - Media jornada más las paradas PA-1 a PA-5. Toca secretos, datos personales y despliegue; las paradas van al final y el reinicio y la apertura del registro quedan para después de ellas.
   - **Qué:**
