@@ -173,7 +173,7 @@ Reglas para todas las tareas:
       - el aviso por correo;
       - las copias (OD-1).
     - Los encargados son OVHcloud (alojamiento en el Reino Unido, con la decisión de adecuación de la Comisión C(2025) 8771, vigente hasta el 27-12-2031), Resend (dominio verificado y envío) y OpenFreeMap.
-    - Todo en texto plano, sin las palabras prohibidas por el test y marcado como pendiente de revisión legal.
+    - Todo en texto plano, sin las palabras prohibidas por el test.
     - El titular sigue «Pendiente del responsable.» hasta T7.
   - **RF:** RF-5 y RF-8.
   - **Cómo se prueba:** vitest de metadatos y robots (sin sitemap ni preconnect) y de cada frase obligatoria de RF-8, con 4 terceros. El navegador va en T10.
@@ -284,6 +284,8 @@ Reglas para todas las tareas:
     - `q` no aparece en ningún registro;
     - el certificado tiene más de 14 días;
     - los dos anuncios de la demostración están corregidos en producción (copia antes, limpieza en seco en 0, conversaciones intactas) y la ficha, la tarjeta y `/legal` están comprobadas a 375 × 667 y 1280 × 800;
+    - `/privacy` a 375 × 667 y 1280 × 800 trae las secciones de mensajes y derechos, sin ninguna frase «Pendiente del responsable» (cambio 2);
+    - el arranque de la API no registra el error del socket de control de gunicorn;
     - t11-a y sus sesiones están borradas;
     - el registro está abierto solo tras las paradas;
     - las suites, `pin-check` y `python-audit` están en verde.

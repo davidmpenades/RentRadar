@@ -135,9 +135,10 @@ Once RF (tope 15, objetivo ~8). Los RF-1 a RF-10 son los de la propuesta del res
   - Los créditos de las fotos siguen al final de `/legal`, con su presentación y sus enlaces.
 
 ### Política de privacidad
-- RF-8: CUANDO una persona abre `/privacy`, EL SISTEMA le dice quién es el titular y su correo de contacto, que el servidor es de OVHcloud y está en el Reino Unido (país con decisión de adecuación de la Unión Europea vigente hasta el 27-12-2031, con la fuente citada) y cuánto pueden seguir sus datos en las copias tras borrar su cuenta (D-5). Cambio mínimo; el texto sigue «pendiente de revisión legal».
+- RF-8: CUANDO una persona abre `/privacy`, EL SISTEMA le dice quién es el titular y su correo de contacto, que el servidor es de OVHcloud y está en el Reino Unido (país con decisión de adecuación de la Unión Europea vigente hasta el 27-12-2031, con la fuente citada) y cuánto pueden seguir sus datos en las copias tras borrar su cuenta (D-5), qué pasa con sus mensajes al borrar la cuenta, cómo ejercer sus derechos (correo de contacto, plazo de un mes y reclamación ante la autoridad de control) y que el servicio de correo envía desde su región de Irlanda (cambio 2).
   - El texto exacto del titular y del correo lo autoriza el responsable en la aprobación; en el repositorio se refiere a él como «el titular».
   - El proveedor se añade a la lista de terceros que reciben datos.
+  - Los textos de mensajes y derechos se redactan desde el código real y no dejan ninguna frase «Pendiente del responsable» en la aplicación.
   - SI el plazo de las copias cambia (otra opción contratada o otra política del proveedor), ENTONCES el texto se corrige en el mismo cambio.
 
 ### Despliegue
@@ -206,7 +207,7 @@ Del encargo; no se reabren. Numeradas C-n para no confundirlas con las decisione
 | C-3 dominio | `rentradar.es`; `www` redirige a él. El DNS lo hace el responsable: solo A y AAAA de `@` y `www`; nadie toca MX, TXT de correo, DKIM ni servidores de nombres, y el servicio de correo añade los suyos |
 | C-4 registro | Abierto con aprobación manual (ya existe); servicio de correo configurado y su clave exigida antes de abrirlo; borrado de cuenta hecho (032) |
 | C-5 panel | Solo por túnel SSH; `/backoffice/` no se expone; sin límite de intentos ni segundo factor; el superusuario se crea en el servidor y solo sirve para aprobar |
-| C-6 `/privacy` | Titular y correo de contacto; servidor en el Reino Unido con decisión de adecuación (fuente citada); plazo real de las copias del proveedor, o se dice que no se encontró; cambio mínimo y «pendiente de revisión legal» |
+| C-6 `/privacy` | Titular y correo de contacto; servidor en el Reino Unido con decisión de adecuación (fuente citada); plazo real de las copias del proveedor, o se dice que no se encontró |
 | C-7 demostración | Volcado sin cuentas de prueba, conversaciones, superusuario ni contraseñas de desarrollo; anuncios a una cuenta normal; 10 ciudades × 3 anuncios; se conservan los 25 y se completa; hasta 30 fotos nuevas, fuera del repositorio |
 | C-8 terceros | Sin analítica ni terceros nuevos; los mensajes a anuncios llegan solo dentro de la aplicación (el correo es la 013) |
 
@@ -276,7 +277,7 @@ Todas con recomendación por defecto: aprobar es decir «sí a todas». Máximo 
 - D-4: volcado nocturno en el servidor, con 7 diarias y 3 semanales; sin copia tirada desde el equipo (la del proveedor ya es externa al disco). D-5: «hasta 7 días» (proveedor) y «hasta 28 días» (propias); como la copia del proveedor puede contener a su vez una copia propia, `/privacy` añade que el máximo conjunto es de unos 35 días.
 - D-7: solo lo que exija `check --deploy`, con HSTS escalonado; sin CSP. D-9: Alicante en lugar de Bilbao; se reubican 22 de los 25 anuncios y el bien pausado se activa para que cada ciudad muestre tres.
 - P-1 y P-6 se quedan; P-2, P-3 y P-4 quedan fuera; P-5, con `Disallow: /` total.
-- Q-1: `admin@rentradar.es` es un buzón del responsable en su proveedor de correo (el MX no se toca) y es el contacto de `/privacy`. Q-2: foto de portada con el original de mayor resolución que exista fuera del repositorio, sin ampliar. Q-3: copia automática estándar del proveedor, sin opciones de pago; se dice «hasta 7 días». Q-4: textos redactados desde el código real, «pendientes de revisión legal»; el registro no se abre sin ellos. Q-5: no indexar.
+- Q-1: `admin@rentradar.es` es un buzón del responsable en su proveedor de correo (el MX no se toca) y es el contacto de `/privacy`. Q-2: foto de portada con el original de mayor resolución que exista fuera del repositorio, sin ampliar. Q-3: copia automática estándar del proveedor, sin opciones de pago; se dice «hasta 7 días». Q-4: textos redactados desde el código real; el registro no se abre sin ellos. Q-5: no indexar.
 - El titular y el contacto de `/privacy` se añaden en un commit propio, con el texto exacto que autoriza el responsable.
 - El catálogo se carga con un comando propio (no con un volcado de la base de desarrollo).
 
@@ -285,3 +286,9 @@ Todas con recomendación por defecto: aprobar es decir «sí a todas». Máximo 
 - Sin código nuevo para ajustar lo que ya existe: el comando queda como estaba. La instalación ya hecha se corrige una sola vez a mano, con copia antes y con los servicios del proyecto (RF-6).
 - `/legal`: se quitan los dos «Pendiente del responsable»; «Titular» remite a `/privacy`; «Condiciones de uso» desaparece hasta la 014 (RF-11). Sin el nombre del titular en el cambio.
 - Sin tareas nuevas: todo entra en T10 como criterios.
+
+## Cambio 2 (17-12-2026, respuestas del responsable a las paradas 4 y 5)
+- `/privacy` (RF-8): se añaden las secciones «Mensajes entre usuarios» y «Cómo ejercer tus derechos». Dicen qué se guarda de un mensaje, quién lo ve y qué pasa con él al borrar la cuenta; los derechos del RGPD, el correo de contacto, el plazo de un mes y la reclamación ante la autoridad de control; y que el servicio de correo envía desde su región de Irlanda. Se redactan desde el código real.
+- Se quita el aviso que llevaban las páginas legales debajo de cada sección: en la aplicación no queda ninguna frase «Pendiente del responsable» (RF-8, RF-11).
+- API (RF-2): gunicorn arranca sin socket de control, porque el usuario de la aplicación no tiene dónde crearlo y el arranque registraba un error. Sin cambio de comportamiento.
+- Sin tareas nuevas ni RF nuevos (siguen 11 RF y 10 tareas): todo entra en T10 como criterios.
