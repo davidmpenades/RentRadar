@@ -52,7 +52,7 @@ Cada tarea es un commit que deja vitest, build y eslint en verde; su [x] va en e
     - las imágenes no salen en base64 dentro del JS ni del CSS;
     - el collage sigue detrás de la entrada desde 900 px.
 
-- [ ] **T6. Recogida al desplazar.** RF-4, RF-5
+- [x] **T6. Recogida al desplazar.** RF-4, RF-5
   - cover.css: línea de tiempo en el contenedor de la portada, `clip-path` y desvanecido con `visibility` discreta, dentro de `@supports` y `prefers-reduced-motion: no-preference`.
   - `animation-timeline` después del atajo y `animation-duration: 1ms`.
   - Commit: `feat(frontend): gather the home cover on scroll`

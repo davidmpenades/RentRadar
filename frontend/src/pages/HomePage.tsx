@@ -53,7 +53,7 @@ export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters()
     <div className="h-full overflow-y-auto">
       <main>
         <HomeCover />
-        <div className="relative rounded-t-[1.75rem] bg-sky p-7 min-[900px]:p-10">
+        <div className="relative z-2 rounded-t-[1.75rem] bg-sky p-7 min-[900px]:p-10">
           <div className="mx-auto flex max-w-[55rem] flex-col gap-6 rounded-[1.375rem] border border-line bg-surface p-5">
             <form role="search" onSubmit={handleSubmit} className="flex flex-col gap-3">
               <div className="flex flex-col gap-2">

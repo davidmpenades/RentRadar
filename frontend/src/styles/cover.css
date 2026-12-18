@@ -2,6 +2,7 @@
 .cover {
   --cover-ink: #f1f4ff;
   --cover-veil: rgb(8 13 28 / 0.84);
+  --cover-stage-height: calc(100dvh - var(--top-bar-height) - 72px);
   position: relative;
 }
 
@@ -10,7 +11,7 @@
   position: relative;
   display: grid;
   align-items: end;
-  height: calc(100dvh - var(--top-bar-height) - 72px);
+  height: var(--cover-stage-height);
   margin-inline: 12px;
   overflow: hidden;
   isolation: isolate;
@@ -19,8 +20,8 @@
 }
 
 @media (min-height: 500px) {
-  .cover-stage {
-    min-height: 470px;
+  .cover {
+    --cover-stage-height: max(calc(100dvh - var(--top-bar-height) - 72px), 470px);
   }
 }
 
@@ -146,5 +147,62 @@
 @media (max-height: 499px) {
   .cover-pin {
     width: 120px;
+  }
+
+  .cover-photo-1 {
+    width: 19%;
+  }
+}
+
+/* La hoja sube sobre la portada: el bloque mide la holgura de desplazamiento más que el escenario y la hoja lo recubre con margen negativo */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .cover {
+      height: calc(var(--cover-stage-height) + 18dvh + 72px);
+      margin-bottom: calc(-18dvh - 72px);
+    }
+
+    /* clip en vez de hidden: así el escenario no es un contenedor de desplazamiento y su contenido usa la línea de tiempo del contenedor de la página */
+    .cover-stage {
+      position: sticky;
+      top: 0;
+      margin-inline: 0;
+      overflow: clip;
+      border-radius: 0;
+      animation: cover-gather linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll();
+      animation-range: 0 55dvh;
+    }
+
+    .cover-front {
+      animation: cover-fade-out linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll();
+      animation-range: 0 18dvh;
+    }
+  }
+}
+
+@keyframes cover-gather {
+  from {
+    clip-path: inset(0 round 0);
+  }
+
+  to {
+    clip-path: inset(0 12px round 28px);
+  }
+}
+
+/* visibility discreta: al final el contenido sale del orden de tabulación y del árbol de accesibilidad */
+@keyframes cover-fade-out {
+  from {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  to {
+    opacity: 0;
+    visibility: hidden;
   }
 }
