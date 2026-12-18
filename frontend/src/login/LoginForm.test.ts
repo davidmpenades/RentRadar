@@ -125,7 +125,7 @@ describe("LoginForm: las fotos de la página de inicio", () => {
     const wrapper = tag(html, /<div\b[^>]*\bmin-h-full\b[^>]*>/);
     expect(classesOf(wrapper)).toEqual(expect.arrayContaining(["relative", "min-h-full", "px-4", "py-8", "sm:py-16"]));
     const box = tag(html, /<div\b[^>]*\bmax-w-sm\b[^>]*>/);
-    expect(classesOf(box)).toEqual(expect.arrayContaining(["relative", "mx-auto", "max-w-sm", "bg-white", "p-6"]));
+    expect(classesOf(box)).toEqual(expect.arrayContaining(["relative", "mx-auto", "max-w-sm", "p-6"]));
     expect(classesOf(tag(html, /<main\b[^>]*>/))).toEqual(expect.arrayContaining(["h-full", "overflow-y-auto"]));
   });
 

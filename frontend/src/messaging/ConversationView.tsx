@@ -78,7 +78,7 @@ function Header({
 }) {
   const statusLabel = conversation?.asset ? assetStatusLabel(conversation.asset.availability) : null;
   return (
-    <header className="flex shrink-0 items-center gap-3 border-b border-ink/10 bg-white px-3 py-2">
+    <header className="flex shrink-0 items-center gap-3 border-b border-line bg-surface px-3 py-2">
       {onBack && <BackButton onBack={onBack} />}
       {conversation && <AssetThumbnail asset={conversation.asset} />}
       <div className="grid min-w-0 flex-1 grid-cols-1">
@@ -106,14 +106,14 @@ function MessageBubble({ message, party }: { message: Message; party: string }) 
   return (
     <li
       className={`flex max-w-[75%] flex-col rounded-2xl px-3 py-2 ${
-        mine ? "self-end rounded-br-md bg-accent text-white" : "self-start rounded-bl-md bg-ink/8"
+        mine ? "self-end rounded-br-md bg-accent text-accent-ink" : "self-start rounded-bl-md bg-ink/8"
       }`}
     >
       <span className="sr-only">{mine ? es.messaging.conversation.you : party}: </span>
       <p dir="auto" className="whitespace-pre-wrap wrap-anywhere">
         {message.text}
       </p>
-      <time dateTime={message.created_at} className={`mt-0.5 self-end text-xs tabular-nums ${mine ? "text-white/85" : "text-muted"}`}>
+      <time dateTime={message.created_at} className={`mt-0.5 self-end text-xs tabular-nums ${mine ? "text-accent-ink/85" : "text-muted"}`}>
         {formatMessageTime(message.created_at)}
       </time>
     </li>
@@ -199,7 +199,7 @@ function History({
       </div>
       {conversation.other_party_deleted ? (
         // Ocupa el sitio del cuadro de escribir; el relleno inferior respeta el área segura como él
-        <p className="min-h-11 shrink-0 border-t border-ink/10 bg-ink/6 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-muted">
+        <p className="min-h-11 shrink-0 border-t border-line bg-ink/6 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-muted">
           {es.messaging.conversation.partyGone}
         </p>
       ) : (
@@ -240,9 +240,9 @@ export function ConversationView({ state, now, onBack, onRetry, onLoadOlder, onS
   // Con la otra parte eliminada no se puede seguir escribiendo: la franja de «podéis seguir escribiéndoos» sobra
   const strip = ready && conversation.asset && !conversation.other_party_deleted ? stripText(conversation.asset.availability) : null;
   return (
-    <section aria-labelledby={TITLE_ID} className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
+    <section aria-labelledby={TITLE_ID} className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
       <Header conversation={ready ? conversation : null} title={title} onBack={onBack} headingRef={headingRef} />
-      {strip && <p className="shrink-0 border-b border-ink/10 bg-sky px-4 py-2 text-sm text-muted">{strip}</p>}
+      {strip && <p className="shrink-0 border-b border-line bg-sky px-4 py-2 text-sm text-muted">{strip}</p>}
       {/* Siempre montada para que lo que cambie se anuncie; solo se ve mientras carga o si falla */}
       <div
         role="status"

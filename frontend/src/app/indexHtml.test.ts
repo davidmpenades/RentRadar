@@ -24,12 +24,12 @@ describe("index.html", () => {
     expect(html).not.toContain("data:,");
   });
 
-  it("declara el color de tema del navegador: el de la barra, blanco", () => {
-    expect(metas("theme-color")).toEqual([{ name: "theme-color", content: "#FFFFFF" }]);
+  it("declara el color de tema del navegador: el de la barra, azul noche", () => {
+    expect(metas("theme-color")).toEqual([{ name: "theme-color", content: "#0A1020" }]);
   });
 
-  it("declara el esquema de color claro, porque no hay modo oscuro", () => {
-    expect(metas("color-scheme")).toEqual([{ name: "color-scheme", content: "light" }]);
+  it("declara el esquema de color oscuro, porque la interfaz es oscura y no hay modo claro", () => {
+    expect(metas("color-scheme")).toEqual([{ name: "color-scheme", content: "dark" }]);
   });
 
   it("declara la descripción de la página, de 70 a 160 caracteres", () => {

@@ -49,7 +49,7 @@ export function MessageComposer({ onSend }: MessageComposerProps) {
 
   const unavailable = !isSendable(state.text) || state.sending;
   return (
-    <div className="shrink-0 border-t border-ink/10 bg-white px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div className="shrink-0 border-t border-line bg-surface px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <div className="flex items-end gap-2">
         <label htmlFor="composer-input" className="sr-only">
           {es.messaging.composer.label}

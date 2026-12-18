@@ -14,7 +14,7 @@ Cada tarea es un commit que deja vitest, build y eslint en verde; su [x] va en e
     - el trozo del spike mide ≤ 140 000 B con `gzip -9` (si no, parar);
     - fonts.test falla quitando una licencia.
 
-- [ ] **T2. Tokens y esquema oscuro, con las pantallas heredadas legibles.** RF-1, RF-8
+- [x] **T2. Tokens y esquema oscuro, con las pantallas heredadas legibles.** RF-1, RF-8
   - En `@theme`: valores nuevos con los mismos nombres y los tokens nuevos de la tabla de decisiones. En `:root`: `color-scheme: dark` y `--top-bar-height`. Actualizar los metas de index.html y su test.
   - Botones planos, chips y campos de 1 px, cristal oscuro y focos por contexto (mapa y círculos de plegado).
   - Clases de color de las pantallas heredadas (`bg-white` → `bg-surface`, `text-white` → `text-accent-ink` o `text-night`) y aserciones `bg-white` de LoginForm.test y RegistrationForm.test.

@@ -36,7 +36,7 @@ export function AccountDisclosure({ logoutPending, onNavigate, onLogout, buttonR
       <ul
         id="account-menu"
         hidden={!open}
-        className="absolute top-full right-0 z-30 mt-2 w-48 rounded-2xl border border-ink/10 bg-white py-1 shadow-lg"
+        className="absolute top-full right-0 z-30 mt-2 w-48 rounded-2xl border border-line-strong bg-surface py-1 shadow-lg"
       >
         <li>
           <AppLink

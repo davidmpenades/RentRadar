@@ -7,7 +7,7 @@ export function ConnectionNotice({ visible }: ConnectionNoticeProps) {
   return (
     <div role="status">
       {visible && (
-        <p className="min-h-7 border-b border-ink/10 bg-sky px-4 py-1 text-sm leading-5 text-muted">
+        <p className="min-h-7 border-b border-line bg-surface px-4 py-1 text-sm leading-5 text-muted">
           {es.messaging.reconnecting}
         </p>
       )}

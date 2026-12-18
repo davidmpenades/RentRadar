@@ -1,10 +1,10 @@
 @layer components {
   .glass {
-    --glass-bg: rgb(236 243 255 / 0.88);
+    --glass-bg: rgb(18 26 46 / 0.9);
     --glass-filter: blur(22px);
-    --btn-secondary-bg: rgb(255 255 255 / 0.7);
-    --btn-secondary-bg-hover: rgb(255 255 255 / 0.9);
-    border: 1px solid rgb(255 255 255 / 0.95);
+    --btn-secondary-bg: transparent;
+    --btn-secondary-bg-hover: rgb(238 242 255 / 0.08);
+    border: 1px solid var(--color-line);
     background-color: var(--glass-bg);
     box-shadow: var(--shadow-glass);
     -webkit-backdrop-filter: var(--glass-filter);
@@ -14,28 +14,28 @@
   /* Los tres respaldos dejan la misma superficie, opaca y sin filtro */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .glass {
-      --glass-bg: #edf3ff;
+      --glass-bg: #121a2e;
       --glass-filter: none;
-      --btn-secondary-bg: #dfe8ff;
-      --btn-secondary-bg-hover: #d3e0ff;
+      --btn-secondary-bg: #121a2e;
+      --btn-secondary-bg-hover: #1a2440;
     }
   }
 
   @media (prefers-reduced-transparency: reduce) {
     .glass {
-      --glass-bg: #edf3ff;
+      --glass-bg: #121a2e;
       --glass-filter: none;
-      --btn-secondary-bg: #dfe8ff;
-      --btn-secondary-bg-hover: #d3e0ff;
+      --btn-secondary-bg: #121a2e;
+      --btn-secondary-bg-hover: #1a2440;
     }
   }
 
   @media (prefers-contrast: more) {
     .glass {
-      --glass-bg: #edf3ff;
+      --glass-bg: #121a2e;
       --glass-filter: none;
-      --btn-secondary-bg: #dfe8ff;
-      --btn-secondary-bg-hover: #d3e0ff;
+      --btn-secondary-bg: #121a2e;
+      --btn-secondary-bg-hover: #1a2440;
     }
   }
 
