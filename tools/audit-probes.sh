@@ -16,6 +16,7 @@
 #   session-closed  (con cuentas) la cookie de una sesión cerrada con logout ya no vale
 #   session-save    (con cuentas) entra con C y guarda su cookie en PROBE_KEEP (un fichero fuera del repositorio, con permisos 600)
 #   session-check   usa la cookie guardada, ya borrada la cuenta de C: debe dar 401 en toda ruta que exige sesión
+# owned acepta que A ya tuviera abierta la conversacion (200) solo si su identificador es PROBE_KNOWN_CONV
 # Con cuentas: A_EMAIL, A_PASSWORD, B_EMAIL, B_PASSWORD, C_EMAIL, C_PASSWORD, ASSET_ID, PHOTO_ID y PROBE_PHOTO_FILE en el entorno; limits pide también CONV_ID, ASSET_ID, B_EMAIL y B_PASSWORD
 # Cada línea es OK, DIFIERE o SIN-DATO (medido sin veredicto), la medida, lo esperado y lo obtenido; ABORTA (salida 2) si falla una comprobación previa y entonces no se envía nada más
 # Topes: 200 peticiones por sonda y 61 segundos de espera entre pruebas del mismo contador; entre dos invocaciones no hay espera automática, la pones tú
@@ -501,13 +502,22 @@ probe_owned() {
   control "la ficha publica del bien responde" 200 "$status"
   control "la ficha publica del bien lista la foto" si "$(grep -qF "$PHOTO_ID" "$work/out" && echo si || echo no)"
   req A POST conversations/ -H "$json" -d "{\"asset_id\":\"$ASSET_ID\"}"
-  control "A abre una conversacion sobre el bien de B (201: una segunda pasada con la misma cuenta da 200 y aborta)" 201 "$status"
   conv=$(id_of)
   [ -n "$conv" ] || abort "la respuesta de la apertura no trae el identificador de la conversacion"
-  req B GET conversations/
-  control "la bandeja de B contiene la conversacion abierta por A" si "$(grep -qF "$conv" "$work/out" && echo si || echo no)"
+  # Una segunda pasada con la misma cuenta da 200: solo vale si es la conversacion conocida
+  case "$status:$conv" in
+    201:*) control "A abre una conversacion sobre el bien de B" 201 "$status" ;;
+    200:"${PROBE_KNOWN_CONV:-sin-conversacion-conocida}") control "A reabre la conversacion conocida" 200 "$status" ;;
+    *) abort "la apertura dio $status con la conversacion $conv: solo vale 201, o 200 con PROBE_KNOWN_CONV" ;;
+  esac
+  # Sin mensajes el propietario no la ve ni sale en su bandeja: antes de escribir se mira desde A
+  req A GET "conversations/$conv/"
+  control "A ve la conversacion abierta" 200 "$status"
+  control "la conversacion es sobre el bien de B" si "$(grep -qF "$ASSET_ID" "$work/out" && echo si || echo no)"
   req A POST "conversations/$conv/messages/" -H "$json" -d "{\"client_id\":\"$(printf '00000000-0000-4000-8000-%012d' "$(date +%s)")\",\"text\":\"mensaje de prueba 034\"}"
   control "A envia un mensaje" 201 "$status"
+  req B GET conversations/
+  control "la bandeja de B contiene la conversacion tras el primer mensaje" si "$(grep -qF "$conv" "$work/out" && echo si || echo no)"
   # Lo que ven A y B antes de que C lo intente todo
   req A GET "conversations/$conv/"
   cp "$work/out" "$work/before-conv"
