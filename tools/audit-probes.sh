@@ -10,15 +10,16 @@
 #   uploads     ráfaga de 40 peticiones a la subida de fotos, sin credenciales
 #   normal      un recorrido corto (página, mapa, sesión, lista y tres fichas) sin ningún 429; no prueba que el umbral deje pasar un recorrido largo
 #   prepare     (con cuentas) entra con B y sube la foto del bien de prueba; imprime el identificador de la foto
-#   hidden      (con cuentas) ficha y fotos públicas del bien de prueba frente a un identificador inexistente
+#   hidden      (con cuentas) ficha y fotos públicas del bien de prueba: con PROBE_STATE=activo da 200 y deja el control en PROBE_CONTROL; con pausado o inactivo exige ese control y compara con un identificador inexistente
 #   owned       (con cuentas) recursos ajenos: conversación, mensajes, lectura y fotos de un bien, con A, B, C y anónimo
-#   limits      (con cuentas) límites de la cuenta A: lecturas y envíos de mensajes
+#   limits      (con cuentas) límites de la cuenta A: lecturas y envíos de mensajes (no cubre las aperturas de conversación)
 #   session-closed  (con cuentas) la cookie de una sesión cerrada con logout ya no vale
-#   session-save    (con cuentas) entra con C y guarda su cookie en PROBE_KEEP (un fichero fuera del repositorio)
+#   session-save    (con cuentas) entra con C y guarda su cookie en PROBE_KEEP (un fichero fuera del repositorio, con permisos 600)
 #   session-check   usa la cookie guardada, ya borrada la cuenta de C: debe dar 401 en toda ruta que exige sesión
-# Con cuentas: A_EMAIL, A_PASSWORD, B_EMAIL, B_PASSWORD, C_EMAIL, C_PASSWORD, ASSET_ID, PHOTO_ID y PROBE_PHOTO_FILE en el entorno
-# Cada línea es OK o DIFIERE, la medida, lo esperado y lo obtenido
-# Topes: 200 peticiones por sonda y 61 segundos de espera entre pruebas del mismo contador
+# Con cuentas: A_EMAIL, A_PASSWORD, B_EMAIL, B_PASSWORD, C_EMAIL, C_PASSWORD, ASSET_ID, PHOTO_ID y PROBE_PHOTO_FILE en el entorno; limits pide también CONV_ID, ASSET_ID, B_EMAIL y B_PASSWORD
+# Cada línea es OK, DIFIERE o SIN-DATO (medido sin veredicto), la medida, lo esperado y lo obtenido; ABORTA (salida 2) si falla una comprobación previa y entonces no se envía nada más
+# Topes: 200 peticiones por sonda y 61 segundos de espera entre pruebas del mismo contador; entre dos invocaciones no hay espera automática, la pones tú
+# Los límites de las ráfagas se leen de deploy/proxy/ junto a este script: sin esos ficheros la ráfaga informa del ritmo sin veredicto
 # PROBE_PORT y PROBE_CURL_OPTS (por ejemplo --resolve y -k) permiten probar contra un proxy local; PROBE_PORT_RANGES cambia los tramos de ports
 set -u
 
@@ -47,6 +48,30 @@ row() {
   printf '%-8s %s | esperado=%s | obtenido=%s\n' "$verdict" "$1" "$2" "$3"
 }
 
+abort() {
+  printf 'ABORTA   %s\n' "$1"
+  exit 2
+}
+
+control() {
+  # Como row, pero si la comprobación previa falla la sonda se detiene antes de enviar nada más
+  row "$@"
+  [ "$2" = "$3" ] || abort "comprobacion previa fallida: $1"
+}
+
+outside_repo() {
+  # Un fichero con cookies o con el control no puede quedar dentro de un repositorio de git: fichero y nombre de la variable
+  command -v git > /dev/null || abort "falta git para comprobar que $2 queda fuera del repositorio"
+  folder=$(dirname "$1")
+  [ -d "$folder" ] || abort "la carpeta de $2 no existe"
+  if git -C "$folder" rev-parse --is-inside-work-tree > /dev/null 2>&1; then abort "$2 esta dentro de un repositorio de git"; fi
+}
+
+has_cookie() {
+  # Fichero de cookies de curl y nombre: existe y trae esa cookie con valor
+  [ -f "$1" ] && awk -v name="$2" '$6 == name && $7 != "" {found = 1} END {exit !found}' "$1"
+}
+
 csrf_session() {
   # Cookie de la protección CSRF en un fichero y su valor en la variable token
   jar="$work/jar"
@@ -57,11 +82,10 @@ csrf_session() {
 
 echo "# sonda=$probe fecha=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-headers_of() {
-  # Cabeceras de seguridad de una dirección: cuántas veces sale cada una y con qué valor
+security_headers() {
+  # Cuántas veces sale cada cabecera de seguridad y con qué valor: etiqueta y cabeceras recibidas
   label=$1
-  shift
-  received=$(fetch -D - -o /dev/null "$@" | tr -d '\r')
+  received=$2
   for pair in "X-Content-Type-Options:nosniff" "X-Frame-Options:DENY" "Referrer-Policy:same-origin"; do
     name=${pair%%:*}
     wanted=${pair#*:}
@@ -71,20 +95,32 @@ headers_of() {
   done
 }
 
+headers_of() {
+  # Código y cabeceras de seguridad de una dirección: etiqueta, código esperado y argumentos de curl
+  label=$1
+  wanted_code=$2
+  shift 2
+  received=$(fetch -D - -o /dev/null "$@" | tr -d '\r')
+  got_code=$(printf '%s\n' "$received" | awk 'NR == 1 {print $2}')
+  row "$label codigo" "$wanted_code" "${got_code:-sin-respuesta}"
+  security_headers "$label" "$received"
+}
+
 probe_headers() {
-  headers_of "pagina /" "$base/"
-  headers_of "pagina /map" "$base/map"
-  headers_of "fichero inexistente (404)" "$base/assets/inexistente.js"
-  headers_of "ruta inexistente (404)" "$base/nada"
+  headers_of "pagina /" 200 "$base/"
+  headers_of "pagina /map" 200 "$base/map"
+  headers_of "fichero inexistente (404)" 404 "$base/assets/inexistente.js"
+  headers_of "ruta inexistente (404)" 404 "$base/nada"
   asset=$(fetch "$base/" | grep -o '/assets/[^"]*\.js' | head -n 1)
-  if [ -n "$asset" ]; then headers_of "fichero real $asset (200)" "$base$asset"; else row "fichero real de /assets/" "encontrado" "no-encontrado"; fi
-  headers_of "registro cerrado (503)" "$api/auth/register/"
-  headers_of "lista publica (API)" "$api/public/assets/?south=39.40&west=-0.45&north=39.55&east=-0.30&limit=1"
-  headers_of "sesion (API)" "$api/auth/session/"
+  if [ -n "$asset" ]; then headers_of "fichero real $asset (200)" 200 "$base$asset"; else row "fichero real de /assets/" "encontrado" "no-encontrado"; fi
+  headers_of "registro cerrado (503)" 503 "$api/auth/register/"
+  headers_of "lista publica (API)" 200 "$api/public/assets/?south=39.40&west=-0.45&north=39.55&east=-0.30&limit=1"
+  headers_of "sesion (API)" 200 "$api/auth/session/"
   if [ -z "${PROBE_PORT:-}" ]; then
-    headers_of "http:// (301)" "http://$host/"
-    headers_of "www (301)" "https://www.$host/"
+    headers_of "http:// (301)" 301 "http://$host/"
+    headers_of "www (301)" 301 "https://www.$host/"
   fi
+  echo "# las cabeceras del 429 del proxy se miden en la rafaga api-burst"
 }
 
 probe_anonymous() {
@@ -252,46 +288,88 @@ burst() {
   total=$3
   shift 3
   : > "$work/args"
+  : > "$work/heads"
   i=0
   while [ "$i" -lt "$total" ]; do
     printf 'url = "%s"\noutput = "/dev/null"\n' "$url" >> "$work/args"
     i=$((i + 1))
   done
-  # shellcheck disable=SC2086
   began=$(date +%s.%N)
-  curl -s -g --max-time 120 ${PROBE_CURL_OPTS:-} -X "$method" "$@" -w '%{http_code} %{content_type}\n' -K "$work/args" > "$work/codes"
+  # shellcheck disable=SC2086
+  curl -s -g --max-time 120 ${PROBE_CURL_OPTS:-} -X "$method" "$@" -D "$work/heads" -w '%{http_code} %{content_type}\n' -K "$work/args" > "$work/codes"
   ended=$(date +%s.%N)
   first=$(grep -n '^429 ' "$work/codes" | head -n 1 | cut -d: -f1)
   first=${first:-ninguno}
   count=$(grep -c '^429 ' "$work/codes")
-  answered=$(grep -c '^[0-9][0-9][0-9] ' "$work/codes")
+  # Una petición sin respuesta sale con 000 y no cuenta
+  answered=$(grep '^[0-9][0-9][0-9] ' "$work/codes" | grep -vc '^000 ')
   speed=$(awk -v n="$answered" -v a="$began" -v b="$ended" 'BEGIN {printf "%.1f", n / (b - a)}')
   giver=$(grep '^429 ' "$work/codes" | head -n 1 | cut -d' ' -f2)
+  limited_head=$(tr -d '\r' < "$work/heads" | awk 'BEGIN {RS = ""} /^HTTP\/[0-9.]+ 429/ {print; exit}')
+}
+
+limit_of() {
+  # Ritmo por minuto y ráfaga de una zona de límites, leídos de la configuración del proxy junto a este script
+  conf="$(dirname "$0")/../deploy/proxy"
+  rate=$(sed -n "s|.*limit_req_zone .*zone=$1:[^ ]* rate=\([0-9][0-9]*\)r/m;.*|\1|p" "$conf/nginx.conf" 2> /dev/null | head -n 1)
+  allowed_burst=$(sed -n "s|.*limit_req zone=$1 burst=\([0-9][0-9]*\) .*|\1|p" "$conf/templates/rentradar.conf.template" 2> /dev/null | head -n 1)
+}
+
+burst_verdict() {
+  # medida y zona: con el ritmo medido, el límite deja pasar la ráfaga y la primera petición rechazada es la siguiente a la ráfaga más una
+  label=$1
+  zone=$2
+  echo "# $answered respuestas de $total a $speed peticiones por segundo: 429 en $count, el primero en la peticion $first (tipo ${giver:-ninguno})"
+  if [ "$answered" -eq 0 ]; then
+    row "$label: respuestas recibidas" "alguna" "ninguna"
+    return
+  fi
+  limit_of "$zone"
+  if [ -z "$rate" ] || [ -z "$allowed_burst" ]; then
+    echo "SIN-DATO $label: ritmo de $speed peticiones por segundo; no se pudo leer el limite de deploy/proxy/, sin veredicto"
+    return
+  fi
+  # Con el ritmo medido, el límite deja pasar la ráfaga más lo que se recupera en la duración de la prueba; con menos de 5 peticiones de margen no hay veredicto
+  outcome=$(awk -v n="$answered" -v s="$speed" -v r="$rate" -v b="$allowed_burst" 'BEGIN {
+    per_second = r / 60
+    allowed = b + 1 + per_second * n / s
+    need = (n > b + 1) ? per_second * n / (n - b - 1) : 0
+    if (n - allowed >= 5) verdict = "si"
+    else if (allowed - n >= 5) verdict = "no"
+    else verdict = "dudoso"
+    printf "%s %.1f", verdict, need
+  }')
+  expectation=${outcome%% *}
+  need=${outcome#* }
+  case $expectation in
+    si)
+      if [ "$first" != ninguno ] && [ "$first" -ge $((allowed_burst + 2)) ]; then got="429 desde la peticion $((allowed_burst + 2))"; else got="primer 429: $first"; fi
+      row "$label (limite de $rate por minuto y rafaga de $allowed_burst; por encima de $need por segundo tiene que haber 429)" "429 desde la peticion $((allowed_burst + 2))" "$got"
+      ;;
+    no)
+      row "$label (limite de $rate por minuto y rafaga de $allowed_burst; a $speed por segundo no se alcanza)" "ningun 429" "$([ "$count" -eq 0 ] && echo 'ningun 429' || echo "primer 429: $first")"
+      ;;
+    *)
+      echo "SIN-DATO $label: ritmo de $speed peticiones por segundo, demasiado cerca del umbral de $need para dar veredicto"
+      ;;
+  esac
 }
 
 probe_api_burst() {
-  burst GET "$api/auth/session/" 200
-  echo "# $answered respuestas a $speed peticiones por segundo: 429 en $count, el primero en la peticion $first (tipo $giver)"
-  # El límite es una media de 15 por segundo más 100 de ráfaga: por debajo de esa velocidad no hay 429 que esperar
-  if [ "$first" = ninguno ]; then
-    echo "SIN-DATO ruta de sesion: sin 429 a $speed peticiones por segundo (hace falta superar 15 para llegar al limite)"
-  elif [ "$first" -ge 101 ] && [ "$first" -le 140 ]; then
-    row "primer 429 de la ruta de sesion (sin limite propio)" entre-101-y-140 entre-101-y-140
+  total=200
+  burst GET "$api/auth/session/" "$total"
+  burst_verdict "ruta de sesion (sin limite propio)" api
+  if [ "$count" -gt 0 ]; then
+    security_headers "429 del proxy" "$limited_head"
   else
-    row "primer 429 de la ruta de sesion (sin limite propio)" entre-101-y-140 "$first"
+    echo "SIN-DATO cabeceras del 429 del proxy: no hubo ningun 429"
   fi
 }
 
 probe_uploads() {
-  burst POST "$api/assets/$nil/photos/" 40 -H 'Content-Type: application/json' -d '{}'
-  echo "# $answered respuestas a $speed peticiones por segundo: 429 en $count, el primero en la peticion $first (tipo $giver)"
-  if [ "$first" = ninguno ]; then
-    echo "SIN-DATO subida de fotos: sin 429 a $speed peticiones por segundo (hace falta superar 0,5 para llegar al limite)"
-  elif [ "$first" -ge 17 ] && [ "$first" -le 30 ]; then
-    row "primer 429 de la subida de fotos" entre-17-y-30 entre-17-y-30
-  else
-    row "primer 429 de la subida de fotos" entre-17-y-30 "$first"
-  fi
+  total=40
+  burst POST "$api/assets/$nil/photos/" "$total" -H 'Content-Type: application/json' -d '{}'
+  burst_verdict "subida de fotos" uploads
 }
 
 probe_normal() {
@@ -323,13 +401,23 @@ login_as() {
   eval "TOKEN_$who=\$csrf"
 }
 
+anon_session() {
+  # Un anónimo con su cookie y su cabecera de protección CSRF: así una escritura sin sesión llega a la comprobación de la sesión
+  : > "$work/jar-anon"
+  fetch -c "$work/jar-anon" -o /dev/null "$api/auth/session/"
+  TOKEN_anon=$(awk '$6 == "csrftoken" {print $7}' "$work/jar-anon")
+  [ -n "$TOKEN_anon" ] || abort "el anonimo no recibio la cookie de proteccion CSRF"
+}
+
 req() {
-  # cuenta (A, B, C o anon), método, ruta y el resto de argumentos de curl: deja el código en status y el cuerpo en out
+  # cuenta (A, B, C o anon), método, ruta y el resto de argumentos de curl: deja el código en status y el cuerpo en out; anon lleva la protección CSRF si hay anon_session
   who=$1
   method=$2
   path=$3
   shift 3
-  if [ "$who" = anon ]; then
+  if [ "$who" = anon ] && [ -f "$work/jar-anon" ]; then
+    status=$(fetch -b "$work/jar-anon" -o "$work/out" -w '%{http_code}' -X "$method" -H "X-CSRFToken: $TOKEN_anon" -H "Origin: $base" "$@" "$api/$path")
+  elif [ "$who" = anon ]; then
     status=$(fetch -o "$work/out" -w '%{http_code}' -X "$method" "$@" "$api/$path")
   else
     eval "csrf=\${TOKEN_$who}"
@@ -359,19 +447,37 @@ json='Content-Type: application/json'
 probe_prepare() {
   : "${ASSET_ID:?falta ASSET_ID}" "${PROBE_PHOTO_FILE:?falta PROBE_PHOTO_FILE}"
   login_as B
-  row "B entra" 200 "$login_status"
+  control "B entra" 200 "$login_status"
   req B POST "assets/$ASSET_ID/photos/" -F "file=@$PROBE_PHOTO_FILE" -F crop_left=0 -F crop_top=0 -F crop_width=800 -F crop_height=600
   row "B sube la foto de su bien" 201 "$status"
   echo "# PHOTO_ID=$(grep -o '"id":"[^"]*"' "$work/out" | head -n 1 | cut -d'"' -f4)"
 }
 
 probe_hidden() {
-  : "${ASSET_ID:?falta ASSET_ID}" "${PHOTO_ID:?falta PHOTO_ID}"
-  state=${PROBE_STATE:-pausado}
-  same_as_missing "ficha publica del bien ($state)" 404 anon GET "public/assets/$ASSET_ID/" "public/assets/$nil/"
-  for size in large thumb; do
-    same_as_missing "foto $size del bien ($state)" 404 anon GET "public/assets/$ASSET_ID/photos/$PHOTO_ID/$size/" "public/assets/$nil/photos/$nil/$size/"
-  done
+  : "${ASSET_ID:?falta ASSET_ID}" "${PHOTO_ID:?falta PHOTO_ID}" "${PROBE_CONTROL:?falta PROBE_CONTROL (un fichero fuera del repositorio)}"
+  state=${PROBE_STATE:?falta PROBE_STATE: activo, pausado o inactivo}
+  outside_repo "$PROBE_CONTROL" PROBE_CONTROL
+  case $state in
+    activo)
+      # Control positivo: con el bien activo la ficha y las dos fotos se sirven; solo entonces queda el control para los demás estados
+      req anon GET "public/assets/$ASSET_ID/"
+      control "ficha publica del bien (activo)" 200 "$status"
+      for size in large thumb; do
+        req anon GET "public/assets/$ASSET_ID/photos/$PHOTO_ID/$size/"
+        control "foto $size del bien (activo)" 200 "$status"
+      done
+      (umask 077 && printf '%s %s\n' "$ASSET_ID" "$PHOTO_ID" > "$PROBE_CONTROL")
+      echo "# control guardado: el bien y la foto se sirven mientras el bien esta activo"
+      ;;
+    pausado | inactivo)
+      grep -qxF "$ASSET_ID $PHOTO_ID" "$PROBE_CONTROL" 2> /dev/null || abort "sin control positivo previo de este bien y esta foto: ejecuta antes PROBE_STATE=activo"
+      same_as_missing "ficha publica del bien ($state)" 404 anon GET "public/assets/$ASSET_ID/" "public/assets/$nil/"
+      for size in large thumb; do
+        same_as_missing "foto $size del bien ($state)" 404 anon GET "public/assets/$ASSET_ID/photos/$PHOTO_ID/$size/" "public/assets/$nil/photos/$nil/$size/"
+      done
+      ;;
+    *) abort "PROBE_STATE vale activo, pausado o inactivo" ;;
+  esac
 }
 
 id_of() {
@@ -380,22 +486,30 @@ id_of() {
 }
 
 probe_owned() {
-  : "${ASSET_ID:?falta ASSET_ID}" "${PHOTO_ID:?falta PHOTO_ID}" "${PROBE_PHOTO_FILE:?falta PROBE_PHOTO_FILE}"
+  : "${ASSET_ID:?falta ASSET_ID}" "${PHOTO_ID:?falta PHOTO_ID}" "${PROBE_PHOTO_FILE:?falta PROBE_PHOTO_FILE}" "${A_EMAIL:?falta A_EMAIL}" "${B_EMAIL:?falta B_EMAIL}" "${C_EMAIL:?falta C_EMAIL}"
+  { [ "$A_EMAIL" != "$B_EMAIL" ] && [ "$A_EMAIL" != "$C_EMAIL" ] && [ "$B_EMAIL" != "$C_EMAIL" ]; } || abort "A, B y C deben ser tres cuentas distintas"
   for who in A B C; do
     login_as "$who"
-    row "$who entra" 200 "$login_status"
+    control "$who entra" 200 "$login_status"
   done
+  anon_session
+  # Antes de escribir nada: el bien y su foto son de B, no de una cuenta de demostración
+  req B GET me/assets/
+  control "el bien de prueba esta en los bienes de B" si "$(grep -qF "$ASSET_ID" "$work/out" && echo si || echo no)"
+  control "la foto esta en los bienes de B" si "$(grep -qF "$PHOTO_ID" "$work/out" && echo si || echo no)"
   req A POST conversations/ -H "$json" -d "{\"asset_id\":\"$ASSET_ID\"}"
-  # Si ya existía (otra pasada), la respuesta es 200 y vale lo mismo
-  row "A abre una conversacion sobre el bien de B" 201 "$([ "$status" = 200 ] && echo 201 || echo "$status")"
+  control "A abre una conversacion sobre el bien de B (201: una segunda pasada con la misma cuenta da 200 y aborta)" 201 "$status"
   conv=$(id_of)
-  req A POST "conversations/$conv/messages/" -H "$json" -d '{"client_id":"00000000-0000-4000-8000-0000000000a1","text":"mensaje de prueba 034"}'
-  row "A envia un mensaje" 201 "$([ "$status" = 200 ] && echo 201 || echo "$status")"
+  [ -n "$conv" ] || abort "la respuesta de la apertura no trae el identificador de la conversacion"
+  req B GET conversations/
+  control "la bandeja de B contiene la conversacion abierta por A" si "$(grep -qF "$conv" "$work/out" && echo si || echo no)"
+  req A POST "conversations/$conv/messages/" -H "$json" -d "{\"client_id\":\"$(printf '00000000-0000-4000-8000-%012d' "$(date +%s)")\",\"text\":\"mensaje de prueba 034\"}"
+  control "A envia un mensaje" 201 "$status"
   # Lo que ven A y B antes de que C lo intente todo
   req A GET "conversations/$conv/"
   cp "$work/out" "$work/before-conv"
   req B GET "conversations/$conv/messages/"
-  row "B (la otra parte) lee los mensajes" 200 "$status"
+  control "B (la otra parte) lee los mensajes" 200 "$status"
   cp "$work/out" "$work/before-messages"
   req B GET me/assets/
   cp "$work/out" "$work/before-assets"
@@ -403,13 +517,13 @@ probe_owned() {
   cp "$work/out" "$work/before-profile"
   missing_conv="$nil"
   for who in C anon; do
-    # Sin sesión una lectura da 401 y una escritura sin la cabecera de protección da 403 antes de mirar la sesión
-    if [ "$who" = anon ]; then wanted=401; wanted_write=403; else wanted=404; wanted_write=404; fi
+    # Sin sesión (con la protección CSRF correcta) todo da 401; con la sesión de C, 404 como un identificador inexistente
+    if [ "$who" = anon ]; then wanted=401; else wanted=404; fi
     same_as_missing "$who: GET conversacion ajena" $wanted "$who" GET "conversations/$conv/" "conversations/$missing_conv/"
     same_as_missing "$who: GET mensajes de conversacion ajena" $wanted "$who" GET "conversations/$conv/messages/" "conversations/$missing_conv/messages/"
-    same_as_missing "$who: POST mensaje en conversacion ajena" $wanted_write "$who" POST "conversations/$conv/messages/" "conversations/$missing_conv/messages/" \
+    same_as_missing "$who: POST mensaje en conversacion ajena" $wanted "$who" POST "conversations/$conv/messages/" "conversations/$missing_conv/messages/" \
       -H "$json" -d '{"client_id":"00000000-0000-4000-8000-0000000000c1","text":"intruso"}'
-    same_as_missing "$who: POST lectura de conversacion ajena" $wanted_write "$who" POST "conversations/$conv/read/" "conversations/$missing_conv/read/" -H "$json" -d '{}'
+    same_as_missing "$who: POST lectura de conversacion ajena" $wanted "$who" POST "conversations/$conv/read/" "conversations/$missing_conv/read/" -H "$json" -d '{}'
   done
   req C GET conversations/
   row "la bandeja de C no contiene la conversacion" no "$(grep -q "$conv" "$work/out" && echo si || echo no)"
@@ -424,14 +538,18 @@ probe_owned() {
     row "$who: borrar la foto de un bien ajeno" 403 "$status"
   done
   req anon POST "assets/$ASSET_ID/photos/" -F "file=@$PROBE_PHOTO_FILE"
-  row "anonimo: subir una foto (sin la cabecera de proteccion)" 403 "$status"
+  row "anonimo: subir una foto (con proteccion CSRF y sin sesion)" 401 "$status"
   req A POST "assets/$nil/photos/" -F "file=@$PROBE_PHOTO_FILE" -F crop_left=0 -F crop_top=0 -F crop_width=800 -F crop_height=600
   row "A: subir una foto a un bien inexistente" 404 "$status"
-  # El perfil y los datos propios: lo de una cuenta no se lee ni se cambia desde otra
-  req A GET me/profile/
-  row "el perfil de A no contiene el correo de B" no "$(grep -qF "$B_EMAIL" "$work/out" && echo si || echo no)"
-  req A PUT me/profile/ -H "$json" -d '{"display_name":"Prueba A"}'
-  echo "# A modifica su perfil: $status"
+  # El perfil es el de la sesión: A cambia el suyo y no puede fijar datos de B con campos de más
+  req A PUT me/profile/ -H "$json" -d '{"display_name":"Prueba A 034"}'
+  own_status=$status
+  req A PUT me/profile/ -H "$json" -d "{\"display_name\":\"Prueba A 034\",\"email\":\"$B_EMAIL\"}"
+  row "A intenta fijar el correo de B desde su perfil (solo se admite display_name)" 400 "$status"
+  row "ese error no repite el correo de B" no "$(grep -qF "$B_EMAIL" "$work/out" && echo si || echo no)"
+  req B GET me/profile/
+  cmp -s "$work/out" "$work/before-profile" && same=identico || same=distinto
+  row "A cambia su alias (200) y el perfil de B queda identico, sin el alias de A" "200 identico no" "$own_status $same $(grep -qF 'Prueba A 034' "$work/out" && echo si || echo no)"
   # Nada cambió para B ni para la conversacion
   req A GET "conversations/$conv/"
   cmp -s "$work/out" "$work/before-conv" && same=identico || same=distinto
@@ -442,19 +560,28 @@ probe_owned() {
   req B GET me/assets/
   cmp -s "$work/out" "$work/before-assets" && same=identico || same=distinto
   row "los bienes de B no cambiaron (fotos incluidas)" identico "$same"
-  req B GET me/profile/
-  cmp -s "$work/out" "$work/before-profile" && same=identico || same=distinto
-  row "el perfil de B no cambio" identico "$same"
   echo "# CONV_ID=$conv"
 }
 
 probe_limits() {
-  : "${CONV_ID:?falta CONV_ID}"
+  : "${CONV_ID:?falta CONV_ID}" "${ASSET_ID:?falta ASSET_ID}" "${A_EMAIL:?falta A_EMAIL}" "${B_EMAIL:?falta B_EMAIL}"
+  [ "$A_EMAIL" != "$B_EMAIL" ] || abort "A y B deben ser dos cuentas distintas"
   login_as A
-  row "A entra" 200 "$login_status"
+  control "A entra" 200 "$login_status"
+  login_as B
+  control "B entra" 200 "$login_status"
+  # Antes de enviar nada: el bien y la conversacion son de B y A es la otra parte
+  req B GET me/assets/
+  control "el bien de prueba esta en los bienes de B" si "$(grep -qF "$ASSET_ID" "$work/out" && echo si || echo no)"
+  req B GET "conversations/$CONV_ID/"
+  control "B ve la conversacion" 200 "$status"
+  control "la conversacion es sobre el bien de B" si "$(grep -qF "$ASSET_ID" "$work/out" && echo si || echo no)"
+  req A GET "conversations/$CONV_ID/"
+  control "A ve la conversacion" 200 "$status"
   echo "# espera de $pause s para que se vacien los contadores de A"
   sleep "$pause"
   first=ninguno
+  limited_body=""
   i=1
   while [ "$i" -le 125 ]; do
     req A GET "conversations/$CONV_ID/"
@@ -473,6 +600,7 @@ probe_limits() {
   echo "# espera de $pause s para vaciar tambien el contador de envios"
   sleep "$pause"
   first=ninguno
+  limited_body=""
   i=1
   while [ "$i" -le 24 ]; do
     id=$(printf '00000000-0000-4000-8000-%012d' "$((1000 + i))")
@@ -485,7 +613,6 @@ probe_limits() {
   done
   row "envios de A: primer 429 (20 por minuto)" 21 "$first"
   echo "# cuerpo del 429: ${limited_body:-ninguno}"
-  login_as B
   req B GET "conversations/$CONV_ID/messages/?limit=50"
   echo "# mensajes que ve B tras la ráfaga: $(grep -o '"text"' "$work/out" | wc -l) (esperado 20 de la ráfaga y 1 de antes)"
   echo "# espera de $pause s"
@@ -510,26 +637,32 @@ protected_routes() {
 
 probe_session_closed() {
   login_as A
-  row "A entra" 200 "$login_status"
+  control "A entra" 200 "$login_status"
   req A GET me/assets/
-  row "con la sesion abierta, GET me/assets/" 200 "$status"
+  control "con la sesion abierta, GET me/assets/" 200 "$status"
   req A POST auth/logout/ -H "$json" -d '{}'
-  row "A cierra la sesion" 204 "$status"
+  control "A cierra la sesion" 204 "$status"
   label="sesion cerrada"
   protected_routes A
 }
 
 probe_session_save() {
   : "${PROBE_KEEP:?falta PROBE_KEEP}"
+  outside_repo "$PROBE_KEEP" PROBE_KEEP
   login_as C
-  row "C entra" 200 "$login_status"
-  cp "$work/jar-C" "$PROBE_KEEP"
+  control "C entra" 200 "$login_status"
   req C GET me/assets/
-  row "con la sesion abierta, GET me/assets/" 200 "$status"
+  control "con la sesion abierta, GET me/assets/" 200 "$status"
+  (umask 077 && : > "$PROBE_KEEP")
+  chmod 600 "$PROBE_KEEP"
+  cat "$work/jar-C" > "$PROBE_KEEP"
+  control "fichero de cookie guardado: permisos y cookie de sesion" "600 si" "$(stat -c %a "$PROBE_KEEP") $(has_cookie "$PROBE_KEEP" sessionid && echo si || echo no)"
 }
 
 probe_session_check() {
   : "${PROBE_KEEP:?falta PROBE_KEEP}"
+  has_cookie "$PROBE_KEEP" sessionid || abort "el fichero de cookie no existe o no trae sessionid: sin una sesion que antes funcionara el 401 no prueba nada"
+  has_cookie "$PROBE_KEEP" csrftoken || abort "el fichero de cookie no trae csrftoken"
   cp "$PROBE_KEEP" "$work/jar-C"
   TOKEN_C=$(awk '$6 == "csrftoken" {print $7}' "$work/jar-C")
   label="sesion de la cuenta borrada"
