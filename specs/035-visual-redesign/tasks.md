@@ -30,7 +30,7 @@ Cada tarea es un commit que deja vitest, build y eslint en verde; su [x] va en e
   - Commit: `feat(frontend): show the brand name and rank the header actions`
   - Hecho cuando: a 375 × 667 la marca y los dos botones caben sin desbordar y cada caja mide ≥ 44 px; con sesión siguen la campana y el menú.
 
-- [ ] **T4. Escena del pin y su imagen.** RF-9
+- [x] **T4. Escena del pin y su imagen.** RF-9
   - pinScene.ts sin el ojo y con los anillos, y `render.html` de desarrollo.
   - Exportar la WebP de 480 × 453 a `assets/cover/pin.webp`, con su procedencia en README.md y coverAssets.test.
   - Tipos de three según la decisión.

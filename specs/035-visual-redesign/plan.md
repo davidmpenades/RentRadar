@@ -257,7 +257,7 @@ Sin cambios. Las fotos de los bienes siguen llegando por las rutas públicas de 
 - three 0.187.0 puede no traer tipos propios. Se comprueba al instalarlo (T1) y decide la fila «Tipos de three».
 - Vite resuelve en fonts.css la ruta relativa a node_modules igual que en la maqueta.
 - Rolldown conserva el comentario `@license` de three en el trozo. Si no, la licencia MIT queda anotada en docs.
-- La WebP de `toDataURL` de Chrome lleva solo VP8X, ALPH y VP8, sin ICCP ni EXIF. Lo comprueba coverAssets.test.
+- La WebP de `toDataURL` de Chrome lleva un bloque ICCP (perfil sRGB); se quita a nivel de contenedor, sin recodificar, y coverAssets.test comprueba que no quede ninguno.
 - Los ficheros apaisados de 1600 × 1200 y 960 × 720 son la misma foto que `assets/landing/kayak.webp`: la comparación de la miniatura da una diferencia media de 0,56 sobre 255 con el recorte cuadrado, pero no es una comparación píxel a píxel.
 - Chrome mueve el foco fuera de un elemento que pasa a `visibility: hidden`.
 - three 0.187 no usa `eval` ni `new Function`, así que `script-src 'self'` basta.

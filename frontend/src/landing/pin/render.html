@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pin: render de desarrollo</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+        font: 14px sans-serif;
+        color: #444;
+      }
+      main {
+        display: flex;
+        gap: 24px;
+        padding: 12px;
+      }
+      canvas {
+        display: block;
+        width: 480px;
+        height: 453px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <figure>
+        <canvas id="still"></canvas>
+        <figcaption>Imagen: fotograma fijo, densidad 1</figcaption>
+      </figure>
+      <figure>
+        <canvas id="live"></canvas>
+        <figcaption>Versión viva: gira y sigue al puntero</figcaption>
+      </figure>
+    </main>
+    <script type="module" src="./render.ts"></script>
+  </body>
+</html>
