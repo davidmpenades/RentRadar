@@ -55,7 +55,7 @@ Peso de la aplicación en producción. Método único: `npm run build` y `gzip -
 
 ## Requisitos no funcionales
 - **Móvil primero:** se diseña a 375 × 667 y se amplía; se verifica a 375 × 667, 1280 × 800 y 667 × 375 en portada, mapa y ficha, sin errores nuevos en consola.
-- **Sin cambio de comportamiento:** ninguna ruta, petición, texto de error, orden de foco ni regla de negocio cambia; los tests existentes siguen en verde sin editarse, salvo los que leen un valor de estilo copiado de otro fichero (el esquema de color del documento) y los de los iconos de categoría, que se borran con ellos.
+- **Sin cambio de comportamiento:** ninguna ruta, petición, texto de error, orden de foco ni regla de negocio cambia; los tests existentes siguen en verde sin editarse, salvo los que leen un valor de estilo copiado de otro fichero (el esquema de color del documento), los de los iconos de categoría, que se borran con ellos, y las aserciones de una clase, un tamaño o un fichero que un RF de esta spec cambia, que se borran y se comprueban en el navegador.
 - **Pantallas heredadas:** entrada, registro, mensajería, perfil, páginas legales y de error heredan los tokens globales y no se rediseñan; se comprueba que siguen legibles, con contraste AA y foco visible, a 375 y a 1280 px.
 - **Privacidad:** el rediseño no añade peticiones de terceros, almacenamiento ni cookies; el estado del botón de pausa vive solo en la página.
 - **Licencias:** toda fuente, foto o icono nuevo lleva su licencia anotada con autor y dirección de origen; la licencia de las fuentes (OFL) vive en el repositorio junto a ellas; el pin se genera de la escena propia. Sin licencia anotada no entra.
