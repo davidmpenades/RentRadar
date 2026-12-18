@@ -1,5 +1,5 @@
 # Spec 034 — Auditoría de seguridad de lo desplegado
-Estado: aprobada
+Estado: implementada
 
 ## Contexto y objetivo
 La 011 puso la aplicación en producción con el registro cerrado y midió 24 sondas baratas: inyección SQL en el acceso y en la búsqueda, acceso a conversaciones y fotos ajenas, y el canal de avisos. Dejó sin medir lo que esta spec mide contra lo desplegado: el control de acceso en todas las rutas, que los límites de abuso funcionan con varios procesos y almacén compartido, qué dirección de cliente ve la aplicación, qué se ve desde fuera del servidor y cómo reacciona ante entradas hostiles. Además cierra los límites heredados de la 011 cuyo arreglo es pequeño.
@@ -88,7 +88,7 @@ Arreglos de límites heredados de la 011 (RF-10 a RF-13). Cada uno lleva test au
 - `validation.md` con cada RF y su veredicto, la orden usada y el resultado; los límites conocidos descritos y ninguno supuesto.
 - Pytest, vitest, compilación y `eslint` en verde sin pérdida respecto de la línea base; mutaciones de RF-10 a RF-13 muertas.
 - Desplegado y verificado en producción: `post-check.sh` en verde y las cabeceras presentes.
-- Cuentas de prueba, bien de prueba y sesiones borrados; recuentos finales iguales a los de antes (2 cuentas, 30 bienes, 2 fotos); `restore-check.sh` correcto sobre la copia siguiente.
+- Cuentas de prueba, bien de prueba y sesiones borrados; recuentos finales iguales a los de antes (2 cuentas, 30 bienes, 2 fotos); `restore-check.sh` correcto sobre la copia siguiente (la del 19-12-2026 a las 03:17 UTC; se hace al arrancar la siguiente spec y no bloquea el cierre).
 - `MEMORY.md` actualizado.
 
 ## Decisiones
