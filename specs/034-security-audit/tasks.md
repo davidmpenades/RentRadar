@@ -1,0 +1,30 @@
+- [x] **T1. Cabeceras de seguridad del proxy.** RF-13
+  - Commit: `feat(deploy): add security headers to every proxy response`
+  - Hecho cuando: test de las tres cabeceras en los servidores públicos y ocultas en la API; `nginx -t` correcto con la imagen de producción; mutación (quitar una cabecera) muerta; suite en verde.
+- [x] **T2. Límites por dirección en la API y en la subida de fotos.** RF-10
+  - Commit: `feat(deploy): limit api requests and photo uploads per address`
+  - Hecho cuando: test de zonas, umbrales sobre los límites de la aplicación y ubicaciones; `nginx -t`; mutación (quitar el límite de la subida) muerta; suite en verde.
+- [x] **T3. Purga diaria de sesiones caducadas.** RF-11
+  - Commit: `feat(deploy): clear expired sessions every day`
+  - Hecho cuando: test del cron y de la orden con el motor propio; mutación (quitar la tarea) muerta; suite en verde.
+- [x] **T4. Borrar las sesiones al borrar la cuenta.** RF-12
+  - Commit: `fix(users): delete a deleted account's sessions with it`
+  - Hecho cuando: test de las sesiones de la cuenta, de otra y de personal; mutación (quitar el borrado) muerta; suite en verde.
+- [x] **T5. Sondas en `tools/`.** RF-1 a RF-5, RF-7 a RF-9, RF-13
+  - Commit: `feat(tools): add the production audit probes`
+  - Hecho cuando: la orden con cada medida, topes de D-7 y salidas fuera del repositorio; `shellcheck`-limpia a ojo; sin dependencias nuevas.
+- [x] **T6. Medir sin cuentas contra producción.** RF-3, RF-4, RF-7, RF-9 y línea base de RF-13
+  - Commit: `docs(spec): record the anonymous production measurements of 034`
+  - Hecho cuando: cada medida con orden, esperado, obtenido y fecha en `validation.md`.
+- [x] **T7. Medir con las cuentas de prueba.** RF-1, RF-2, RF-3 (sesión), RF-5, RF-7 (registros), RF-8, RF-9 (escuchas)
+  - Commit: `docs(spec): record the account-based production measurements of 034`
+  - Hecho cuando: tres cuentas y un bien creados, medidos y borrados con sus sesiones; recuentos finales de 2 cuentas, 30 bienes y 2 fotos.
+- [x] **T8. Documentación.** todos
+  - Commit: `docs: record the audit results and the new limits`
+  - Hecho cuando: `docs/security.md` y `docs/deployment.md` describen cabeceras, límites, la tarea nueva y los límites conocidos.
+- [x] **T9. Validación parcial y petición de fusión.** todos
+  - Commit: `docs(spec): record the stage 1 validation of 034`
+  - Hecho cuando: `validation.md` parcial, una vuelta de `/sdd-validate` y `pr-034.md`.
+- [ ] **T10. Etapa 2: despliegue, medida de RF-10 a RF-13, reinicio y cierre.** RF-10 a RF-13
+  - Commit: `docs(spec): close spec 034`
+  - Hecho cuando: desplegado, medido en producción, servidor reiniciado con `post-check.sh` en verde, recuentos finales correctos y `validation.md` completo.

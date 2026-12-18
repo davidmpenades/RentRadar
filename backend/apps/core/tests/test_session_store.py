@@ -1,7 +1,11 @@
 import re
+from datetime import timedelta
 
 import pytest
 from django.contrib.sessions.backends.db import SessionStore as DatabaseSessionStore
+from django.contrib.sessions.models import Session
+from django.core.management import call_command
+from django.utils import timezone
 
 from apps.core.session_store import SessionStore
 from apps.core.tests.helpers import KEY_WITHOUT_ROW
@@ -62,3 +66,19 @@ def test_keys_created_by_django_are_well_formed():
 
     for key in (created, store.session_key):
         assert re.fullmatch(r"[a-z0-9]{32}", key)
+
+
+@pytest.mark.django_db
+def test_clearsessions_with_the_own_engine_deletes_only_the_expired_ones():
+    now = timezone.now()
+    data = SessionStore().encode({})
+    Session.objects.create(
+        session_key="a" * 32, session_data=data, expire_date=now - timedelta(days=1)
+    )
+    Session.objects.create(
+        session_key="b" * 32, session_data=data, expire_date=now + timedelta(days=1)
+    )
+
+    call_command("clearsessions")
+
+    assert list(Session.objects.values_list("session_key", flat=True)) == ["b" * 32]

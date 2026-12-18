@@ -41,7 +41,7 @@ Hecho en la 011 (procedimientos en `docs/deployment.md`, evidencia en `specs/011
 
 Queda, para después de la 011:
 - Cookies con el prefijo `__Host-`. Obliga a cambiar el nombre de la cookie CSRF que lee `session.ts`.
-- CSP y cabeceras de seguridad. `img-src` necesita `data:` por los 39 iconos SVG del CSS de maplibre-gl y por un png de 1 × 1 de maplibre-gl; comprobar si también hace falta `blob:`, o sustituirlos por ficheros propios.
+- CSP. (Las cabeceras de seguridad básicas las trae la 034.) `img-src` necesita `data:` por los 39 iconos SVG del CSS de maplibre-gl y por un png de 1 × 1 de maplibre-gl; comprobar si también hace falta `blob:`, o sustituirlos por ficheros propios.
 - Contenedores con el sistema de ficheros de solo lectura. Hoy corren con las capacidades reducidas y `no-new-privileges`; la API y el canal, sin root.
 - Copias cifradas y fuera del servidor. Las propias viven en el mismo disco que la base; el proveedor guarda hasta 7 días más, y por eso `/privacy` habla de hasta 35 días en el peor caso. No hay copia en el portátil, a propósito.
 - PostgreSQL con mínimos privilegios: la aplicación usa la cuenta propietaria de la base. Registro de consultas sin valores, por comprobar.
@@ -51,6 +51,16 @@ Queda, para después de la 011:
 - Cloudflare: WAF, gestión de bots y límites.
 - Rotación de claves, documentada pero sin ensayar. Rotar `SECRET_KEY` cierra todas las sesiones y reinicia los contadores del par de la entrada, porque su clave no usa `SECRET_KEY_FALLBACKS`. El resolutor de sesión del canal sí acepta los hashes de reserva, como Django, pero sin escribir.
 - Las claves reales nunca están en el portátil.
+
+## Auditoría de lo desplegado (034)
+Procedimientos en `docs/deployment.md`; sondas en `tools/audit-probes.sh` (curl y nmap, con topes de ráfaga); evidencia en `specs/034-security-audit/validation.md`.
+Las cabeceras, los límites del proxy y las sesiones que siguen están en el repositorio y salen a producción en la etapa 2 de la 034; hasta entonces producción no los tiene.
+- Cabeceras: el proxy añade `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` y `Referrer-Policy: same-origin` a toda respuesta (páginas, ficheros, 404, 429, 503 y redirecciones del 80 y de `www`) y oculta las que envía la API, para que salgan una sola vez. Antes solo las traía la API.
+- Límites por dirección en el proxy, por encima de los de la aplicación: 900 peticiones por minuto en `/api/` (la aplicación llega a 600 por minuto en las fotos públicas, así que responde antes en las rutas con límite propio) y 30 por minuto, con ráfaga de 15, en la subida de fotos. Donde la aplicación no limita (sesión, perfil, borrado de fotos), el proxy es el único límite; su 429 es el del servidor web, no JSON. Dos cuentas desde una misma dirección comparten estos cubos.
+- Sesiones: `clearsessions` borra cada día las caducadas, y borrar una cuenta borra sus sesiones en la misma transacción. Como la sesión no guarda una clave a la cuenta, el borrado decodifica cada fila: coste lineal en las sesiones, aceptable con el volumen actual (vigencia de 14 días).
+- Medido contra producción sin cuentas: rutas protegidas sin sesión, con una sesión inventada o con una escritura sin protección CSRF o con otra distinta de la cookie (401 y 403); la petición 21 al acceso en un minuto da 429 de la aplicación con `Retry-After` aunque cada petición lleve una cabecera de reenvío distinta, y la pareja dirección y correo cae al sexto fallo; entradas hostiles anónimas sin ningún 5xx ni eco del valor.
+- Medido en producción con tres cuentas de prueba, ya borradas con sus sesiones: recursos ajenos (conversación, mensajes, lectura, fotos del bien, bienes y perfil) con 404 idéntico al de un identificador inexistente o 403 en el bien ajeno visible; bien pausado o de cuenta inactiva con 404 idéntico; 429 en la lectura 121 y en el envío 21 de mensajes; canal de avisos cerrado con 4401, 4403 y 4400 y una conexión menos a la sexta; sesión cerrada o de cuenta borrada con 401. Las aperturas de conversación (10 al día) no se midieron. El registro de la API repite la ruta hostil en los avisos de 400.
+- Límites conocidos: la dirección que ve el canal de avisos y el límite de registros por hora (el registro sigue cerrado) no se miden; el escaneo TCP completo no terminó desde fuera (solo se confirmaron los puertos 1 a 1024 y los de servicios del proyecto: 22, 80 y 443 abiertos), y los puertos UDP no se escanean desde fuera (cortafuegos y escuchas del servidor, de solo lectura). Más de 1000 parámetros en la consulta de la lista pública da un 400 HTML de Django, no el JSON de la API. El registro de acceso del proxy rota por día, no por tamaño.
 
 ## Correo y cuenta (013 y 014)
 - Verificación del email: la cuenta no se puede usar hasta verificarlo.

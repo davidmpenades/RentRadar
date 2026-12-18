@@ -11,6 +11,8 @@ server {
     listen [::]:80 default_server;
     server_name _;
 
+    include /etc/nginx/snippets/security-headers.conf;
+
     location /.well-known/acme-challenge/ {
         root /var/www/acme;
         default_type text/plain;
@@ -39,6 +41,7 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/${PROXY_HOST}/privkey.pem;
     include /etc/nginx/snippets/tls.conf;
     add_header Strict-Transport-Security "max-age=${PROXY_HSTS_SECONDS}" always;
+    include /etc/nginx/snippets/security-headers.conf;
 
     return 301 https://${PROXY_HOST}$request_uri;
 }
@@ -55,10 +58,12 @@ server {
 
     root /usr/share/nginx/html;
 
-    # Ninguna ubicación define sus propias cabeceras: si lo hiciera, perdería esta
+    # Ninguna ubicación define sus propias cabeceras: si lo hiciera, perdería estas
     add_header Strict-Transport-Security "max-age=${PROXY_HSTS_SECONDS}" always;
+    include /etc/nginx/snippets/security-headers.conf;
 
     location /api/ {
+        limit_req zone=api burst=100 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
 
@@ -79,6 +84,7 @@ server {
     # El único sitio con tope grande: la foto más grande que admite la API más 16 KiB de cabeceras del formulario
     location ~ ^/api/v1/assets/[^/]+/(photos|photo-preview)/$ {
         client_max_body_size 15376k;
+        limit_req zone=uploads burst=15 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
 

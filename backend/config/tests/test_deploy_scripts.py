@@ -344,24 +344,43 @@ def test_every_job_in_the_cron_file_goes_through_run_job_and_names_real_scripts(
         for line in (DEPLOY_DIR / "cron/rentradar").read_text().splitlines()
         if line and not line.startswith(("#", "SHELL=", "PATH="))
     ]
-    assert len(lines) == 4
+    assert len(lines) == 5
     names = []
+    times = []
     for line in lines:
         fields = line.split(None, 6)
         assert re.fullmatch(r"[\d*,/-]+", " ".join(fields[:5]).replace(" ", "")), line
         assert fields[5] == "root"
+        times.append(tuple(fields[:2]))
         command = fields[6]
         assert command.startswith("sh /opt/rentradar/bin/run-job.sh "), line
         names.append(command.split()[2])
         for script in re.findall(r"/opt/rentradar/bin/([\w-]+\.sh)", command):
             assert (BIN / script).exists(), script
-    assert names == ["backup", "photo-cleanup", "access-logs", "certificates"]
+    assert names == [
+        "backup",
+        "photo-cleanup",
+        "access-logs",
+        "session-cleanup",
+        "certificates",
+    ]
+    # Ninguna tarea cae en el mismo minuto que otra
+    assert len(set(times)) == len(times)
 
 
 def test_the_cleanup_job_runs_a_real_command_with_a_real_option():
     assert "clean_orphan_photos" in get_commands()
     text = (DEPLOY_DIR / "cron/rentradar").read_text()
     assert "clean_orphan_photos --delete" in text
+
+
+def test_the_session_job_runs_clearsessions_through_the_api_service():
+    assert "clearsessions" in get_commands()
+    text = (DEPLOY_DIR / "cron/rentradar").read_text()
+    assert (
+        "run-job.sh session-cleanup sh /opt/rentradar/bin/compose.sh run --rm api "
+        "python manage.py clearsessions\n"
+    ) in text
 
 
 # --- secretos ---

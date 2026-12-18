@@ -124,6 +124,7 @@ Arranca en 86 400 s (un día). Se sube por tramos y solo después de comprobar q
 | `backup` | 03:17 | Copia y rotación |
 | `photo-cleanup` | 03:43 | Borra los ficheros de fotos que ningún registro referencia (edad mínima de 24 horas) |
 | `access-logs` | 04:05 | Borra los registros de acceso del proxy de más de 7 días |
+| `session-cleanup` | 04:12 | Borra las sesiones caducadas (`clearsessions`); las de una cuenta borrada se borran con ella |
 | `certificates` | 04:31 y 16:31 | Renueva el certificado si falta poco y recarga el proxy |
 
 ## Registros

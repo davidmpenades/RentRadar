@@ -444,7 +444,7 @@ def test_deleting_twice_reports_the_account_as_gone(world, victim, actor, storag
 # Sesiones y bloqueo
 
 
-def test_the_old_cookie_no_longer_authenticates_and_the_session_row_stays(
+def test_the_old_cookie_no_longer_authenticates_and_its_session_row_goes(
     victim, actor, storage
 ):
     client = Client()
@@ -455,7 +455,61 @@ def test_the_old_cookie_no_longer_authenticates_and_the_session_row_stays(
     remove(victim, actor, storage)
 
     assert client.get("/api/v1/auth/session/").json() == {"user": None}
-    assert Session.objects.count() == sessions
+    assert Session.objects.count() == sessions - 1
+
+
+def session_key_of(user):
+    client = Client()
+    client.force_login(user)
+    return client.session.session_key
+
+
+def test_every_session_of_the_account_goes_and_no_other_does(
+    victim, survivor, actor, storage
+):
+    gone = [session_key_of(victim), session_key_of(victim)]
+    expired = session_key_of(victim)
+    Session.objects.filter(session_key=expired).update(
+        expire_date=NOW.replace(year=2020)
+    )
+    kept = session_key_of(survivor)
+    unreadable = Session.objects.create(
+        session_key="u" * 32, session_data="no-es-una-sesion", expire_date=NOW
+    )
+
+    remove(victim, actor, storage)
+
+    left = set(Session.objects.values_list("session_key", flat=True))
+    assert left == {kept, unreadable.session_key}
+    assert not left & {*gone, expired}
+
+
+def test_a_staff_account_keeps_its_sessions(actor, storage):
+    key = session_key_of(actor)
+
+    with pytest.raises(StaffAccount):
+        delete_account(user_id=actor.pk, actor_id=actor.pk, storage=storage)
+
+    assert Session.objects.filter(session_key=key).exists()
+
+
+def test_the_sessions_go_in_the_same_transaction_as_the_account(
+    victim, actor, storage, monkeypatch
+):
+    key = session_key_of(victim)
+    real = deletion.delete_sessions_of
+
+    def delete_then_fail(*, user_id):
+        real(user_id=user_id)
+        raise DatabaseError("fallo tras borrar las sesiones")
+
+    monkeypatch.setattr(deletion, "delete_sessions_of", delete_then_fail)
+
+    with pytest.raises(DatabaseError):
+        remove(victim, actor, storage)
+
+    assert User.objects.filter(pk=victim.pk).exists()
+    assert Session.objects.filter(session_key=key).exists()
 
 
 def test_the_account_lock_is_taken_before_anything_is_deleted(

@@ -475,3 +475,87 @@ def test_long_cache_only_for_the_hashed_files_and_compression_only_for_the_build
         proxied = bool(setting(location, "proxy_pass"))
         assert not (proxied and setting(location, "gzip")), location.args
     assert setting(location_with(main, "/assets/"), "gzip") == [["on"]]
+
+
+SECURITY_HEADERS = [
+    ["X-Content-Type-Options", "nosniff", "always"],
+    ["X-Frame-Options", "DENY", "always"],
+    ["Referrer-Policy", "same-origin", "always"],
+]
+
+
+def public_servers(servers):
+    return [
+        server_listening(servers, "80"),
+        server_listening(servers, "443", "www.rentradar.es"),
+        main_server(servers),
+    ]
+
+
+def test_every_public_server_sets_the_three_security_headers_once(servers):
+    for server in public_servers(servers):
+        added = setting(server, "add_header")
+        for header in SECURITY_HEADERS:
+            assert added.count(header) == 1, (header, server.args)
+
+
+def test_the_application_headers_are_hidden_so_they_leave_once(servers):
+    hidden = [[header[0]] for header in SECURITY_HEADERS]
+    for server in public_servers(servers):
+        proxied = [loc for loc in locations(server) if setting(loc, "proxy_pass")]
+        for location in proxied:
+            for header in hidden:
+                assert header in setting(location, "proxy_hide_header"), (
+                    location.args,
+                    header,
+                )
+
+
+def zone_rates(http):
+    # Peticiones por minuto de cada zona de límite, leídas de «rate=NNNr/m»
+    rates = {}
+    for args in setting(http, "limit_req_zone"):
+        zone = next(a for a in args if a.startswith("zone=")).split("=")[1]
+        rate = next(a for a in args if a.startswith("rate="))
+        rates[zone.split(":")[0]] = int(re.fullmatch(r"rate=(\d+)r/m", rate)[1])
+    return rates
+
+
+def per_minute(rate):
+    count, _, unit = rate.partition("/")
+    assert unit == "min", rate
+    return int(count)
+
+
+def test_the_api_limit_sits_above_every_per_minute_limit_of_the_application(
+    http, servers
+):
+    from apps.assets.views import PublicAssetDetailThrottle, PublicListThrottle
+    from apps.messaging.views import ReadAllowance
+    from apps.photos.views import PublicPhotoThrottle
+    from apps.places.views import MunicipalitySuggestionThrottle
+
+    application = [
+        per_minute(throttle.rate)
+        for throttle in (
+            PublicListThrottle,
+            PublicAssetDetailThrottle,
+            PublicPhotoThrottle,
+            ReadAllowance,
+            MunicipalitySuggestionThrottle,
+        )
+    ]
+    api = location_with(main_server(servers), "/api/")
+    assert setting(api, "limit_req")[0][0] == "zone=api"
+    assert zone_rates(http)["api"] > max(application)
+
+
+def test_photo_uploads_have_their_own_stricter_limit_per_address(http, servers):
+    upload = next(
+        loc
+        for loc in locations(main_server(servers))
+        if loc.args[-1].startswith("^/api/v1/assets/")
+    )
+    assert setting(upload, "limit_req")[0][0] == "zone=uploads"
+    rates = zone_rates(http)
+    assert rates["uploads"] < rates["api"]
