@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@fontsource-variable/bricolage-grotesque";
+@import "./fonts.css";
 @import "./buttons.css";
 @import "./fields.css";
 @import "./fold.css";
@@ -19,7 +19,8 @@
   --color-muted: #424b5a;
   --color-lemon: #f5d547;
   --color-danger: #b3261e;
-  --font-sans: "Bricolage Grotesque Variable", sans-serif;
+  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Unbounded Variable", ui-sans-serif, system-ui, sans-serif;
   --shadow-btn-primary:
     0 2px 4px rgb(15 39 99 / 0.22), 0 12px 24px -6px rgb(22 71 184 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.25);
   --shadow-btn-primary-pressed:

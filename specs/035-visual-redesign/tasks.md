@@ -1,7 +1,7 @@
 # Tareas 035 — Rediseño visual
 Cada tarea es un commit que deja vitest, build y eslint en verde; su [x] va en ese mismo commit.
 
-- [ ] **T1. Dependencias, fuentes propias y spike del peso de three.** RF-6, RF-7
+- [x] **T1. Dependencias, fuentes propias y spike del peso de three.** RF-6, RF-7
   - Añadir three 0.187.0, @fontsource-variable/unbounded 5.3.1 y @fontsource-variable/manrope 5.3.2 exactas en `dependencies`, y quitar Bricolage (paquete, lock e import).
   - Regenerar el lock con `npm install --ignore-scripts`.
   - Escribir fonts.css con los dos `@font-face` latin, copiar las licencias OFL a `assets/fonts/` y añadir fonts.test.
