@@ -25,6 +25,6 @@
 - [x] **T9. Validación parcial y petición de fusión.** todos
   - Commit: `docs(spec): record the stage 1 validation of 034`
   - Hecho cuando: `validation.md` parcial, una vuelta de `/sdd-validate` y `pr-034.md`.
-- [x] **T10. Etapa 2: despliegue, medida de RF-10 a RF-13, reinicio y cierre.** RF-10 a RF-13
+- [ ] **T10. Etapa 2: despliegue, medida de RF-10 a RF-13, reinicio y cierre.** RF-10 a RF-13
   - Commit: `docs(spec): close spec 034`
   - Hecho cuando: desplegado, medido en producción, servidor reiniciado con `post-check.sh` en verde, recuentos finales correctos y `validation.md` completo.

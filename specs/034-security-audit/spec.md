@@ -1,5 +1,5 @@
 # Spec 034 — Auditoría de seguridad de lo desplegado
-Estado: implementada
+Estado: aprobada
 
 ## Contexto y objetivo
 La 011 puso la aplicación en producción con el registro cerrado y midió 24 sondas baratas: inyección SQL en el acceso y en la búsqueda, acceso a conversaciones y fotos ajenas, y el canal de avisos. Dejó sin medir lo que esta spec mide contra lo desplegado: el control de acceso en todas las rutas, que los límites de abuso funcionan con varios procesos y almacén compartido, qué dirección de cliente ve la aplicación, qué se ve desde fuera del servidor y cómo reacciona ante entradas hostiles. Además cierra los límites heredados de la 011 cuyo arreglo es pequeño.
