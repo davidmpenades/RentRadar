@@ -28,7 +28,8 @@ describe("HomePage", () => {
   });
 
   it("se desplaza dentro de su contenedor, que ocupa toda la zona de contenido", () => {
-    const root = page().match(/^<div\b[^>]*>/)?.[0] ?? "";
+    // React 19 antepone al marcado un <link rel="preload"> por cada imagen: el contenedor es el primer div
+    const root = page().match(/<div\b[^>]*>/)?.[0] ?? "";
     expect(classesOf(root)).toEqual(expect.arrayContaining(["h-full", "overflow-y-auto"]));
   });
 
@@ -36,22 +37,6 @@ describe("HomePage", () => {
     const link = page().match(/<a\b[^>]*>[^<]*<\/a>/g)?.find((tag) => tag.includes(es.home.goToMap)) ?? "";
     expect(attributesOf(link).href).toBe("/map");
     expect(classesOf(link)).toEqual(expect.arrayContaining(["btn", "btn-secondary"]));
-  });
-
-  describe("el collage de fotos", () => {
-    const collage = () => page().match(/<div\b[^>]*home-collage[^>]*>(?:<div\b[^>]*><\/div>)*<\/div>/)?.[0] ?? "";
-
-    it("está oculto a la tecnología de apoyo, con 8 teselas sin texto ni controles", () => {
-      const html = collage();
-      expect(tagOf(html, "div")).toMatch(/\saria-hidden="true"/);
-      expect(html.match(/home-tile-\d/g)).toHaveLength(8);
-      expect(html.replace(/<[^>]*>/g, "")).toBe("");
-      expect(html).not.toMatch(/<(a|button|input|img)\b|tabindex/);
-    });
-
-    it("queda fuera del formulario", () => {
-      expect(page().match(/<form\b[\s\S]*<\/form>/)?.[0] ?? "").not.toContain("home-collage");
-    });
   });
 
   describe("la explicación de la demostración", () => {

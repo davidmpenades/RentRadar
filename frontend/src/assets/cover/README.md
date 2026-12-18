@@ -1,5 +1,13 @@
 # Imágenes de la portada
 
+## kayak-1600.webp y kayak-960.webp
+- Qué son: la foto de fondo de la portada, en dos anchos (1600 × 1200 y 960 × 720 px) para el `srcset`. Sin EXIF, XMP ni perfil de color.
+- Procedencia: la misma fotografía que `src/assets/landing/kayak.webp`, que es un recorte cuadrado de 640 px. Su autor (André Lergier), su página de origen y su licencia (Unsplash License) constan en `src/assets/landing/credits.json` y se muestran en la página de créditos. Las dos de esta carpeta son reescalados de esa misma foto, sin otro recurso de terceros.
+- Huella (sha256), para detectar un cambio del fichero:
+  - `kayak-1600.webp`: `486861d92d08d8e45fcc299fce52774d6d42013a0f22596f5a12100862387f0f`
+  - `kayak-960.webp`: `8ae13429b2e7011a7e2f8cf412483842187880f455c164b21f8cf95606bd7c95`
+- Se importan siempre con `?no-inline`, para que salgan como ficheros y nunca en base64 dentro del JavaScript ni del CSS.
+
 ## pin.webp
 - Qué es: el pin de la marca con sus tres anillos, de 480 × 453 px, con fondo transparente.
 - Procedencia: render de la escena propia de `src/landing/pin/pinScene.ts`, la misma que dibuja la versión tridimensional. No lleva ningún recurso de terceros.

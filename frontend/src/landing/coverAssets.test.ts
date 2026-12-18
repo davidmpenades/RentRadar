@@ -21,7 +21,11 @@ const bytesOf = (dataUri: string) =>
 // Solo los bloques de imagen: EXIF, XMP e ICCP quedan fuera
 const IMAGE_CHUNKS = new Set(["VP8 ", "VP8L", "VP8X", "ALPH"]);
 const VP8X_ALPHA_FLAG = 0x10;
-const EXPECTED = [{ file: "pin.webp", width: 480, height: 453, alpha: true }];
+const EXPECTED = [
+  { file: "kayak-1600.webp", width: 1600, height: 1200, alpha: false },
+  { file: "kayak-960.webp", width: 960, height: 720, alpha: false },
+  { file: "pin.webp", width: 480, height: 453, alpha: true },
+];
 
 function hasAlpha(view: DataView, chunks: Chunk[]): boolean {
   const [first] = chunks;

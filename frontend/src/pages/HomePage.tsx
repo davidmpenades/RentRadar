@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 import { AppLink } from "../app/AppLink";
 import { SiteFooter } from "../app/SiteFooter";
 import { es } from "../i18n/es";
-import { PhotoCollage } from "../landing/PhotoCollage";
+import { HomeCover } from "../landing/HomeCover";
 import { homePlaceBridge, placeWarningAfter, searchSubmission, type HomeSearch } from "../landing/homeSearch";
 import { CategoryChips } from "../search/CategoryChips";
 import { clearFilters, setText, toggleCategory, type FilterState } from "../search/filters";
@@ -52,10 +52,9 @@ export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters()
   return (
     <div className="h-full overflow-y-auto">
       <main>
-        <div className="relative min-[900px]:px-4 min-[900px]:py-12">
-          <PhotoCollage />
-          <div className="relative mx-auto flex flex-col min-[900px]:max-w-[40rem] gap-6 bg-white p-4 min-[900px]:rounded-surface min-[900px]:p-6 min-[900px]:shadow-glass">
-            <h1 className="text-2xl font-bold text-balance">{es.home.title}</h1>
+        <HomeCover />
+        <div className="relative rounded-t-[1.75rem] bg-sky p-7 min-[900px]:p-10">
+          <div className="mx-auto flex max-w-[55rem] flex-col gap-6 rounded-[1.375rem] border border-line bg-surface p-5">
             <form role="search" onSubmit={handleSubmit} className="flex flex-col gap-3">
               <div className="flex flex-col gap-2">
                 <h2 className="text-base font-bold">{es.home.whatTitle}</h2>

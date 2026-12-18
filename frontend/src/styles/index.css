@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./fonts.css";
 @import "./buttons.css";
+@import "./cover.css";
 @import "./fields.css";
 @import "./fold.css";
 @import "./home.css";

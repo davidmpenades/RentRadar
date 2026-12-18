@@ -41,7 +41,7 @@ Cada tarea es un commit que deja vitest, build y eslint en verde; su [x] va en e
     - `tsc -b` pasa en modo estricto;
     - el build no incluye pinScene.
 
-- [ ] **T5. Portada con la foto del kayak, en estado recogido.** RF-1, RF-5, RF-8
+- [x] **T5. Portada con la foto del kayak, en estado recogido.** RF-1, RF-5, RF-8
   - HomeCover con `srcset` de 960w y 1600w (`?no-inline`), el velo, el titular, las dos fotos con rotación y el pin en imagen, más la hoja con el buscador.
   - Collage fuera de la portada (sigue en entrada y registro); borrar su bloque de HomePage.test.
   - Ampliar coverAssets.test con los dos kayaks (1600 × 1200 y 960 × 720, sin metadatos) y añadir topBarHeight.test.
