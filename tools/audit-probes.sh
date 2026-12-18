@@ -496,7 +496,10 @@ probe_owned() {
   # Antes de escribir nada: el bien y su foto son de B, no de una cuenta de demostración
   req B GET me/assets/
   control "el bien de prueba esta en los bienes de B" si "$(grep -qF "$ASSET_ID" "$work/out" && echo si || echo no)"
-  control "la foto esta en los bienes de B" si "$(grep -qF "$PHOTO_ID" "$work/out" && echo si || echo no)"
+  # La foto se liga al bien por su ficha publica: los bienes propios no listan fotos
+  req anon GET "public/assets/$ASSET_ID/"
+  control "la ficha publica del bien responde" 200 "$status"
+  control "la ficha publica del bien lista la foto" si "$(grep -qF "$PHOTO_ID" "$work/out" && echo si || echo no)"
   req A POST conversations/ -H "$json" -d "{\"asset_id\":\"$ASSET_ID\"}"
   control "A abre una conversacion sobre el bien de B (201: una segunda pasada con la misma cuenta da 200 y aborta)" 201 "$status"
   conv=$(id_of)
