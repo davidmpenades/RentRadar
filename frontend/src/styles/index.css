@@ -28,7 +28,7 @@
   --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Unbounded Variable", ui-sans-serif, system-ui, sans-serif;
   --shadow-glass: 0 10px 36px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(38 50 90 / 0.6);
-  --radius-surface: 1.5rem;
+  --radius-surface: 1.375rem;
   --radius-control: 0.875rem;
   --radius-chip: 0.75rem;
 }

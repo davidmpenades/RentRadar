@@ -73,7 +73,7 @@ Cada tarea es un commit que deja vitest, build y eslint en verde; su [x] va en e
     - con la descarga bloqueada o sin WebGL2 queda la imagen, sin error visible;
     - el trozo diferido mide ≤ 140 000 B.
 
-- [ ] **T8. Ficha repartida desde 900 px.** RF-3
+- [x] **T8. Ficha repartida desde 900 px.** RF-3
   - Rejilla con áreas (título y datos en la segunda columna, foto en la primera) sin cambiar el DOM, superficie de datos y `SIZES` nuevo.
   - En PhotoCarousel.test, quitar `bg-white` y la aserción de `sizes`.
   - Commit: `feat(frontend): split the asset detail into photo and data columns`

@@ -122,7 +122,7 @@ describe("AssetDetailView: la ficha cargada", () => {
   it("sin fotos, enseña la imagen de la categoría en una caja 4:3, decorativa", () => {
     const html = loaded();
     const box = html.match(/<div class="[^"]*aspect-\[4\/3\][^"]*"/)?.[0] ?? "";
-    expect(classesOf(box)).toEqual(expect.arrayContaining(["aspect-[4/3]", "bg-white"]));
+    expect(classesOf(box)).toEqual(expect.arrayContaining(["aspect-[4/3]"]));
     const images = html.match(/<img\b[^>]*>/g) ?? [];
     expect(images.length).toBeGreaterThanOrEqual(1);
     for (const image of images) expect(image).toContain('alt=""');

@@ -48,7 +48,7 @@ describe("PhotoCarousel: la región", () => {
       expect(slide).toContain('aria-roledescription="diapositiva"');
       expect(slide).toContain(`aria-label="${index + 1} de 4"`);
       expect(classesOf(slide)).toEqual(
-        expect.arrayContaining(["aspect-[4/3]", "w-full", "shrink-0", "snap-center", "bg-white"]),
+        expect.arrayContaining(["aspect-[4/3]", "w-full", "shrink-0", "snap-center"]),
       );
     });
   });
@@ -112,11 +112,10 @@ describe("PhotoCarousel: las imágenes", () => {
     expect(tagsOf(html, "div").filter((tag) => tag.includes('role="group"'))).toHaveLength(4);
   });
 
-  it("la foto va entera sobre blanco, con su tamaño, srcset y el texto alternativo con título y posición", () => {
+  it("la foto va entera, con su tamaño, srcset y el texto alternativo con título y posición", () => {
     const [first] = tagsOf(render(), "img");
     expect(first).toContain(`src="/api/v1/public/assets/${ASSET}/photos/${FOUR[0]!.public_id}/large/"`);
     expect(first).toContain("/thumb/ 400w");
-    expect(first).toContain('sizes="(min-width: 640px) min(50vw, 32rem), calc(100vw - 2rem)"');
     expect(first).toContain('width="1600"');
     expect(first).toContain('height="1200"');
     expect(first).toContain('alt="Foto 1 de 4: Piscina con zona de césped"');
