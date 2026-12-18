@@ -93,7 +93,7 @@ Cada tarea es un commit que deja vitest, build y eslint en verde; su [x] va en e
     - una categoría desconocida deja la superficie sin letra;
     - la lista del mapa se lee a 375 y 1280.
 
-- [ ] **T10. Documentación.** RF-7, RF-6
+- [x] **T10. Documentación.** RF-7, RF-6
   - security.md: directivas de CSP que implican las fuentes y el 3D (`font-src 'self'`, `script-src 'self'` sin `unsafe-eval`, `img-src` con `data:` y `blob:` por MapLibre).
   - architecture.md: `assets/fonts/`, `assets/cover/`, `landing/pin/` y `ui/CategoryInitial`; sin `assets/categories/`. Licencia MIT de three, si el trozo no la conserva.
   - Commit: `docs: record the 035 fonts, 3D chunk and CSP notes`

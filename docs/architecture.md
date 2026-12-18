@@ -276,7 +276,8 @@ frontend/
     ├── main.tsx        # Monta la aplicación (StrictMode, SessionProvider, MessagingProvider y AppShell) y normaliza las direcciones con replaceState
     ├── styles/         # index.css: Tailwind, tokens de @theme (también --color-danger), foco global y tipografía autoalojada
     ├── i18n/           # es.ts: catálogo de mensajes en castellano · format.ts: precios, radios y minutos de espera
-    ├── assets/categories/  # Imágenes WebP de las categorías
+    ├── assets/fonts/   # Licencia OFL de Unbounded y Manrope; los woff2 (solo el subconjunto latino) salen de los paquetes de @fontsource y los declara styles/fonts.css
+    ├── assets/cover/   # Fotos del kayak (960 y 1600 px) y la imagen del pin de la portada, con su procedencia en README.md
     ├── api/            # Clientes HTTP y validación de lo que llega
     │   ├── schema.gen.ts    # Tipos generados desde backend/openapi.json (no se edita a mano)
     │   ├── validate.ts      # Esquema Zod estricto de la lista pública, validateResponse y MAX_ASSETS (el tope de las dos listas)
@@ -332,8 +333,8 @@ frontend/
     ├── profile/        # Perfil de la cuenta
     │   ├── profileState.ts      # Lógica pura: acceso (esperar, salir o mostrar), vista de la lista (cargando, vacío, resultados, error) y el texto de su región de estado
     │   ├── ProfileView.tsx      # Solo marcado (probado con react-dom/server): el email, la región de estado con «Reintentar» y la lista
-    │   └── OwnAssetCard.tsx     # Tarjeta de un bien: imagen de la categoría, título, categoría, precio y estado en texto
-    ├── ui/             # Piezas compartidas: FoldButton, Indicator y useWideLayout; CategoryImage.tsx (la imagen de la categoría, que usan la ficha, el carrusel y OwnAssetCard) e imageVisibility.ts (hideOnError y showOnLoad, que usa también AssetCard)
+    │   └── OwnAssetCard.tsx     # Tarjeta de un bien: superficie con la inicial de la categoría, título, categoría, precio y estado en texto
+    ├── ui/             # Piezas compartidas: FoldButton, Indicator y useWideLayout; CategoryInitial.tsx y categoryInitial.ts (la superficie neutra con la inicial de la categoría, que sustituye a la foto ausente o rota en la ficha, el carrusel y las tarjetas) e imageVisibility.ts (hideOnError y showOnLoad, que usa también AssetCard)
     ├── register/       # Página de registro
     │   ├── registerForm.ts      # Lógica pura: errores por campo, foco, estado tras el resultado y guarda del doble envío
     │   ├── EyeIcons.tsx         # Iconos de «Mostrar contraseña», que usa también la entrada
@@ -341,7 +342,7 @@ frontend/
     ├── login/          # Página de entrada
     │   ├── loginFormState.ts    # Lógica pura: estado del formulario tras cada resultado de la entrada (la contraseña solo se borra con credenciales incorrectas o con la cuenta inactiva)
     │   └── LoginForm.tsx        # Solo marcado (probado con react-dom/server): email con autocomplete="email" y contraseña no controlada con "current-password"
-    ├── landing/        # PhotoCollage.tsx: la rejilla de 8 fotos (inicio y, desde 900 px, detrás de la entrada y el registro, que no la pintan por debajo para no pedir las fotos) · homeSearch.ts: lógica del buscador de inicio
+    ├── landing/        # HomeCover.tsx: la portada (foto del kayak que se recoge al desplazar, con CSS puro) · CoverPin.tsx: el pin en imagen y, solo en pantalla ancha con puntero fino, en 3D con botón de pausa · pin/: pinScene.ts (la única pieza que importa three, cargada con import() dinámico en un trozo aparte), pinDecision.ts y pinState.ts (lógica pura), usePin3d.ts (el hook) y render.html (página de desarrollo que exporta la imagen) · PhotoCollage.tsx: la rejilla de 8 fotos (desde 900 px, detrás de la entrada y el registro, que no la pintan por debajo para no pedir las fotos) · homeSearch.ts: lógica del buscador de inicio
     ├── legal/          # LegalSections.tsx (secciones de texto, nunca marcado) y PhotoCredits.tsx (créditos por grupos, cada uno con su presentación: los de assets/landing/credits.json y los de demoPhotoCredits.json, que llegan por parámetro)
     ├── pages/          # MapPage.tsx (mapa, barra de filtros, panel y ficha), RegisterPage.tsx y LoginPage.tsx (estado, sesión, guarda y foco del formulario), LegalPage.tsx (aviso legal y créditos de las fotos), PrivacyPage.tsx y ProfilePage.tsx (acceso, una petición por visita y por reintento, y sesión caducada), MessagesPage.tsx (acceso, disposición y carga de la bandeja y de la conversación).
     ├── map/            # Mapa MapLibre
@@ -356,7 +357,7 @@ frontend/
     │   ├── hitTest.ts       # assetsAtPoint: los bienes cuyo círculo contiene el punto pulsado, por distancia sobre los datos
     │   ├── singleClick.ts   # createSingleClick: el clic sencillo espera 350 ms y un segundo clic lo anula, para que el doble clic solo acerque
     │   └── geodesy.ts       # Distancias y puntos sobre la esfera
-    ├── panel/          # Panel de resultados: ResultsPanel.tsx (con «Ver todos» cuando hay selección), AssetCard.tsx (un enlace a la ficha, con la miniatura de la primera foto), header.ts (textos de cabecera y estado) y categoryImage.ts
+    ├── panel/          # Panel de resultados: ResultsPanel.tsx (con «Ver todos» cuando hay selección), AssetCard.tsx (un enlace a la ficha, con la miniatura de la primera foto), header.ts (textos de cabecera y estado)
     ├── search/         # Búsqueda por texto y categoría
     │   ├── filters.ts       # Lógica pura: estado de los filtros, los que se mandan al servidor y su consulta
     │   ├── categories.ts    # CATEGORY_CHIPS: los chips, en orden de presentación
@@ -374,3 +375,4 @@ frontend/
 - **Tiempos máximos y errores de red**: todos los clientes pasan por `runWithTimeout`. Con el backend parado, el proxy de Vite responde 502 `text/plain` sin cuerpo, así que el registro y la entrada dan el error de servidor (la entrada, después de preguntar «quién soy» y no encontrar sesión) y «quién soy» da sin sesión; el error de red solo aparece si cae el propio Vite o falla la conexión del navegador.
 - **Comandos** (desde `frontend/`): `npm run dev`, `npx vitest run`, `npm run build`, `npx eslint .`, `npm run api:gen` y `npm run api:check`.
 - **Puertas de CI**: el backend regenera la descripción en `/tmp` y la compara con `backend/openapi.json` con `diff`; el job `frontend-quality` ejecuta vitest, build, eslint, `api:check` (los tipos generados corresponden al `openapi.json`); la auditoría de npm tiene su propio job, `npm-audit`, que no depende de los tests; la fijación de imágenes y acciones, las auditorías y el análisis de secretos están descritos en `docs/supply-chain.md`.
+- **Pin 3D de la portada** (035): three (0.187.0, exacta) solo se descarga en pantalla ancha con puntero fino, sin movimiento reducido ni ahorro de datos y con el navegador capaz del efecto de recogida; el import dinámico de `landing/pin/pinScene.ts` genera un trozo aparte de unos 130 kB (gzip -9). Three no trae tipos: `landing/pin/three.d.ts` declara solo lo que se usa, porque `@types/three` no está aprobada. El trozo no conserva el comentario de licencia de three (Rolldown no mantiene `@license`); three es MIT, con copia de su aviso en el paquete de `node_modules`. Las fuentes (Unbounded y Manrope, OFL) van con su licencia en `assets/fonts/<familia>/OFL.txt`.
