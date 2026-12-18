@@ -16,6 +16,9 @@ export const es = {
       createAccount: "Crea una cuenta",
     },
   },
+  pin: {
+    pause: "Pausar la animación",
+  },
   footer: {
     credit: "Obra derivada de NGMEP CC-BY 4.0 ign.es",
     legal: "Aviso legal",

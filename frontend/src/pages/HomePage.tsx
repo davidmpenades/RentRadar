@@ -20,6 +20,8 @@ type HomePageProps = {
 
 export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters() }: HomePageProps) {
   const [filters, setFilters] = useState(initialFilters);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLInputElement>(null);
   const placeRef = useRef<HTMLInputElement>(null);
   // El lugar que elige el visitante queda recordado para «Buscar»
@@ -50,10 +52,10 @@ export function HomePage({ onNavigate, onSearch, initialFilters = clearFilters()
   };
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div ref={scrollRef} className="h-full overflow-y-auto">
       <main>
-        <HomeCover />
-        <div className="relative z-2 rounded-t-[1.75rem] bg-sky p-7 min-[900px]:p-10">
+        <HomeCover scrollRef={scrollRef} sheetRef={sheetRef} />
+        <div ref={sheetRef} className="relative z-2 rounded-t-[1.75rem] bg-sky p-7 min-[900px]:p-10">
           <div className="mx-auto flex max-w-[55rem] flex-col gap-6 rounded-[1.375rem] border border-line bg-surface p-5">
             <form role="search" onSubmit={handleSubmit} className="flex flex-col gap-3">
               <div className="flex flex-col gap-2">

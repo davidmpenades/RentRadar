@@ -106,8 +106,10 @@ export function mountPinScene(
   };
   window.addEventListener("pointermove", onPointerMove, { passive: true });
 
+  let contextLost = false;
   const onLost = (event: Event) => {
     event.preventDefault();
+    contextLost = true;
     onContextLost();
   };
   canvas.addEventListener("webglcontextlost", onLost);
@@ -157,7 +159,8 @@ export function mountPinScene(
       geometries.forEach((geometry) => geometry.dispose());
       materials.forEach((material) => material.dispose());
       renderer.dispose();
-      renderer.forceContextLoss();
+      // Con el contexto ya perdido la extensión no existe y three avisa en la consola
+      if (!contextLost) renderer.forceContextLoss();
     },
   };
 }

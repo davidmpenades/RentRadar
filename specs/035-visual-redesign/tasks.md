@@ -62,7 +62,7 @@ Cada tarea es un commit que deja vitest, build y eslint en verde; su [x] va en e
     - con movimiento reducido queda estática;
     - con la CPU a 4× no hay tareas de más de 50 ms atribuibles al efecto.
 
-- [ ] **T7. Pin 3D en pantalla ancha con pausa.** RF-10, RF-11, RF-5, RF-6
+- [x] **T7. Pin 3D en pantalla ancha con pausa.** RF-10, RF-11, RF-5, RF-6
   - pinDecision.ts y pinState.ts, con sus tests primero.
   - usePin3d (sondeo de WebGL2, `import()`, `vite:preloadError`, desplazamiento, `visibilitychange`, `webglcontextlost` y limpieza), CoverPin con el lienzo y el botón con `aria-pressed`, y el texto en es.ts.
   - Commit: `feat(frontend): load the 3D pin on wide screens`
