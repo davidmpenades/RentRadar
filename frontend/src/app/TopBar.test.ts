@@ -45,21 +45,19 @@ describe("TopBar", () => {
       expect(classesOf(brand())).toEqual(expect.arrayContaining(["min-h-11", "min-w-11"]));
     });
 
-    it("lleva el icono del sitio como imagen decorativa de 36 × 36 px", () => {
-      const image = brand().match(/<img\b[^>]*>/)?.[0] ?? "";
-      expect(attributesOf(image)).toEqual({ src: "/icon.svg", alt: "", width: "36", height: "36" });
-    });
-
     it("lleva el nombre en un span que el traductor no toca, dentro del enlace", () => {
       const name = brand().match(/<span\b[^>]*>RentRadar<\/span>/)?.[0] ?? "";
       expect(attributesOf(name).translate).toBe("no");
     });
 
-    it("oculta el nombre a la vista por debajo de 900 px sin quitarlo del nombre accesible", () => {
+    it("el nombre se ve a todos los anchos: ninguna clase lo reserva solo al lector de pantalla", () => {
       const name = brand().match(/<span\b[^>]*>RentRadar<\/span>/)?.[0] ?? "";
-      const classes = classesOf(name);
-      expect(classes).toEqual(expect.arrayContaining(["sr-only", "min-[900px]:not-sr-only"]));
-      expect(classes).not.toContain("hidden");
+      expect(name).not.toMatch(/sr-only|hidden/);
+    });
+
+    it("el logo es un dibujo decorativo que el lector de pantalla no anuncia", () => {
+      const logo = brand().match(/<svg\b[^>]*>/)?.[0] ?? "";
+      expect(attributesOf(logo)["aria-hidden"]).toBe("true");
     });
   });
 

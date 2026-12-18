@@ -24,7 +24,7 @@ Cada tarea es un commit que deja vitest, build y eslint en verde; su [x] va en e
     - a 375 y 1280, entrada, registro, mensajería, perfil, legales y error se leen sin texto claro sobre blanco, con el foco visible;
     - los controles de MapLibre siguen blancos.
 
-- [ ] **T3. Cabecera con nombre y jerarquía.** RF-2, RF-8
+- [x] **T3. Cabecera con nombre y jerarquía.** RF-2, RF-8
   - Logo ámbar en línea (BrandMark), «RentRadar» visible a todos los anchos, «Entrar» secundario y «Registrarse» principal.
   - En TopBar.test, borrar la prueba del nombre oculto y la del `img` de 36 px.
   - Commit: `feat(frontend): show the brand name and rank the header actions`
