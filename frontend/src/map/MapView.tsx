@@ -23,7 +23,7 @@ setWorkerUrl(workerUrl);
 
 const DEFAULT_STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 const CIRCLES_SOURCE = "circles";
-const ACCENT = "#1647b8";
+const ACCENT = "#9a4505";
 
 const configuredStyleUrl: unknown = import.meta.env.VITE_MAP_STYLE_URL;
 const styleUrl = validateStyleUrl(
@@ -70,13 +70,13 @@ function addCircleLayers(map: MapLibreMap): void {
     id: "circles-fill",
     type: "fill",
     source: CIRCLES_SOURCE,
-    paint: { "fill-color": ACCENT, "fill-opacity": 0.12 },
+    paint: { "fill-color": ACCENT, "fill-opacity": 0.2 },
   });
   map.addLayer({
     id: "circles-line",
     type: "line",
     source: CIRCLES_SOURCE,
-    paint: { "line-color": ACCENT, "line-width": 1.5 },
+    paint: { "line-color": ACCENT, "line-width": 2 },
   });
 }
 

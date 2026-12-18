@@ -3,7 +3,7 @@ import type { Ref } from "react";
 import type { AssetDetail } from "../api/assetDetail";
 import { es } from "../i18n/es";
 import { formatPrice, formatRadius } from "../i18n/format";
-import { CategoryImage } from "../ui/CategoryImage";
+import { CategoryInitial } from "../ui/CategoryInitial";
 import type { ContactPresentation } from "./contact";
 import { detailStatusText, type DetailView } from "./detailState";
 import { PhotoCarousel } from "./PhotoCarousel";
@@ -66,14 +66,12 @@ function Loaded({ assetId, detail, contact, onContact, onRetryContact, contactRe
               photos={detail.photos}
             />
           ) : (
-            <div className="flex aspect-[4/3] items-center justify-center rounded-surface bg-neutral">
-              <CategoryImage slug={detail.category_slug} className="size-full object-scale-down" />
-            </div>
+            <CategoryInitial slug={detail.category_slug} className="aspect-[4/3] w-full rounded-surface text-6xl" />
           )}
         </div>
         <div className="grid content-start gap-3 min-[900px]:col-start-2 min-[900px]:row-start-2 min-[900px]:self-start min-[900px]:rounded-surface min-[900px]:border min-[900px]:border-line min-[900px]:bg-surface min-[900px]:p-7">
           <p className="flex items-center gap-3">
-            <CategoryImage slug={detail.category_slug} className="size-12 shrink-0 rounded-2xl object-cover" />
+            <CategoryInitial slug={detail.category_slug} className="size-12 shrink-0 rounded-xl text-xl" />
             <span className="wrap-anywhere text-muted">{detail.category_name}</span>
           </p>
           <p className="text-lg tabular-nums">

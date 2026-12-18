@@ -119,23 +119,12 @@ describe("AssetDetailView: la ficha cargada", () => {
     expect(html).not.toContain("<script");
   });
 
-  it("sin fotos, enseña la imagen de la categoría en una caja 4:3, decorativa", () => {
-    const html = loaded();
-    const box = html.match(/<div class="[^"]*aspect-\[4\/3\][^"]*"/)?.[0] ?? "";
-    expect(classesOf(box)).toEqual(expect.arrayContaining(["aspect-[4/3]"]));
-    const images = html.match(/<img\b[^>]*>/g) ?? [];
-    expect(images.length).toBeGreaterThanOrEqual(1);
-    for (const image of images) expect(image).toContain('alt=""');
-    expect(images.some((image) => classesOf(image).includes("object-scale-down"))).toBe(true);
-  });
-
-  it("sin fotos no hay carrusel; con fotos sí, y la caja de la categoría no aparece", () => {
+  it("sin fotos no hay carrusel; con fotos sí", () => {
     expect(loaded()).not.toContain('aria-roledescription="carrusel"');
     const photos = [{ public_id: "4cd546e8-bde9-47e5-afc7-1d11b148c701", width: 1600, height: 1200 }];
     const html = loaded({ photos });
     expect(html).toContain('aria-roledescription="carrusel"');
     expect(html).toContain(`/api/v1/public/assets/${ASSET_ID}/photos/${photos[0]!.public_id}/large/`);
-    expect(html).not.toContain("object-scale-down");
   });
 
   it("no ofrece «Reintentar» ni «Volver al mapa» con la ficha cargada", () => {

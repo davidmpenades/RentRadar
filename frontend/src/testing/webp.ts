@@ -1,41 +1,11 @@
-export type WebpRejection =
-  | "empty"
-  | "too_large"
-  | "not_webp"
-  | "container_size"
-  | "chunk_overflow"
-  | "chunk_not_allowed"
-  | "chunk_order"
-  | "vp8x_size"
-  | "vp8x_flags"
-  | "image_header"
-  | "dimensions"
-  | "canvas"
-  | "no_alpha";
-
-export type WebpCheck = { ok: true } | { ok: false; code: WebpRejection };
-
 export type Chunk = { id: string; payload: number; size: number };
 type Size = { width: number; height: number };
 export type ImageHeader = Size & { alphaIndicator: boolean };
 
-const MAX_BYTES = 16_384;
-const IMAGE_SIZE = 144;
 const RIFF_HEADER_BYTES = 12;
 const CHUNK_HEADER_BYTES = 8;
-const VP8X_PAYLOAD_BYTES = 10;
 const VP8_HEADER_BYTES = 10;
 const VP8L_HEADER_BYTES = 5;
-// Una cabecera de ALPH y al menos un byte de datos
-const ALPH_MIN_BYTES = 2;
-const VP8X_ALPHA_FLAG = 0x10;
-// ICC, EXIF, XMP y animación: metadatos o fotogramas que una imagen de categoría no lleva
-const VP8X_FORBIDDEN_FLAGS = 0x20 | 0x08 | 0x04 | 0x02;
-
-const ALLOWED_CHUNKS = new Set(["VP8X", "ALPH", "VP8 ", "VP8L"]);
-const VALID_SEQUENCES = [["VP8L"], ["VP8 "], ["VP8X", "VP8L"], ["VP8X", "VP8 "], ["VP8X", "ALPH", "VP8 "]];
-
-const reject = (code: WebpRejection): WebpCheck => ({ ok: false, code });
 
 function fourCC(view: DataView, offset: number): string {
   let text = "";
@@ -56,18 +26,6 @@ export function readChunks(view: DataView): Chunk[] | null {
     position = end;
   }
   return chunks;
-}
-
-function hasValidSequence(chunks: Chunk[]): boolean {
-  return VALID_SEQUENCES.some(
-    (sequence) => sequence.length === chunks.length && sequence.every((id, index) => id === chunks[index]?.id),
-  );
-}
-
-function checkExtendedHeader(view: DataView, chunk: Chunk): WebpCheck | null {
-  if (chunk.size !== VP8X_PAYLOAD_BYTES) return reject("vp8x_size");
-  if (view.getUint8(chunk.payload) & VP8X_FORBIDDEN_FLAGS) return reject("vp8x_flags");
-  return null;
 }
 
 // Fotograma clave con la firma 9D 01 2A; ancho y alto en los 14 bits bajos
@@ -98,55 +56,3 @@ function readLosslessHeader(view: DataView, { payload, size }: Chunk): ImageHead
 
 export const readImageHeader = (view: DataView, image: Chunk) =>
   image.id === "VP8L" ? readLosslessHeader(view, image) : readLossyHeader(view, image);
-
-function readUint24(view: DataView, offset: number): number {
-  return view.getUint8(offset) | (view.getUint8(offset + 1) << 8) | (view.getUint8(offset + 2) << 16);
-}
-
-// Ancho y alto del lienzo se guardan menos uno, en 24 bits cada uno
-function readCanvas(view: DataView, extended: Chunk): Size {
-  return { width: readUint24(view, extended.payload + 4) + 1, height: readUint24(view, extended.payload + 7) + 1 };
-}
-
-function hasTransparency(view: DataView, chunks: Chunk[], image: Chunk, header: ImageHeader, extended: Chunk | null) {
-  if (extended === null) return header.alphaIndicator;
-  if ((view.getUint8(extended.payload) & VP8X_ALPHA_FLAG) === 0) return false;
-  if (image.id === "VP8L") return true;
-  const alpha = chunks.find((chunk) => chunk.id === "ALPH");
-  return alpha !== undefined && alpha.size >= ALPH_MIN_BYTES;
-}
-
-export function validateCategoryWebp(bytes: Uint8Array): WebpCheck {
-  // El peso va antes que la estructura: un WebP bien formado mide siempre un número par de bytes
-  if (bytes.length === 0) return reject("empty");
-  if (bytes.length > MAX_BYTES) return reject("too_large");
-
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (bytes.length < RIFF_HEADER_BYTES || fourCC(view, 0) !== "RIFF" || fourCC(view, 8) !== "WEBP") {
-    return reject("not_webp");
-  }
-  if (view.getUint32(4, true) + 8 !== bytes.length) return reject("container_size");
-
-  const chunks = readChunks(view);
-  if (chunks === null) return reject("chunk_overflow");
-  if (!chunks.every((chunk) => ALLOWED_CHUNKS.has(chunk.id))) return reject("chunk_not_allowed");
-  const image = chunks.find((chunk) => chunk.id === "VP8 " || chunk.id === "VP8L");
-  if (image === undefined || !hasValidSequence(chunks)) return reject("chunk_order");
-
-  const [first] = chunks;
-  const extended = first?.id === "VP8X" ? first : null;
-  if (extended !== null) {
-    const problem = checkExtendedHeader(view, extended);
-    if (problem !== null) return problem;
-  }
-
-  const header = readImageHeader(view, image);
-  if (header === null) return reject("image_header");
-  if (header.width !== IMAGE_SIZE || header.height !== IMAGE_SIZE) return reject("dimensions");
-
-  // La imagen ya mide IMAGE_SIZE: el lienzo tiene que medir lo mismo
-  const canvas = extended === null ? header : readCanvas(view, extended);
-  if (canvas.width !== header.width || canvas.height !== header.height) return reject("canvas");
-
-  return hasTransparency(view, chunks, image, header, extended) ? { ok: true } : reject("no_alpha");
-}

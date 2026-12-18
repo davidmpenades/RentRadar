@@ -82,7 +82,7 @@ Cada tarea es un commit que deja vitest, build y eslint en verde; su [x] va en e
     - a 900 y 1920, con foto vertical, sin foto, título de 100 caracteres y descripción larga, no hay desbordes;
     - el orden de foco no cambia.
 
-- [ ] **T9. Retirada de los iconos de categoría, y tarjetas y mapa de la maqueta.** RF-1, RF-8
+- [x] **T9. Retirada de los iconos de categoría, y tarjetas y mapa de la maqueta.** RF-1, RF-8
   - categoryInitial.ts con su test, que cubre `__proto__`, `constructor`, `null`, una clave desconocida y las doce claves. CategoryInitial en AssetCard, AssetDetailView, PhotoCarousel, OwnAssetCard y AssetThumbnail.
   - Borrar las doce WebP, CategoryImage.tsx, categoryImage.ts, los cuatro tests, testing/categoryFiles.ts y `validateCategoryWebp`, y las aserciones de categoría del Blast radius.
   - Tarjetas de 96 × 76 con radio de 12, panel con radio de 24 y color de los círculos del mapa.

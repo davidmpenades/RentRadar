@@ -128,14 +128,11 @@ describe("PhotoCarousel: las imágenes", () => {
     expect(html).toContain("&quot;&gt;&lt;img src=x onerror=alert(1)&gt;");
   });
 
-  it("una foto fallida pinta la imagen de la categoría y dice que no está disponible; las demás siguen", () => {
+  it("una foto fallida deja de pintar su imagen y dice que no está disponible; las demás siguen", () => {
     const html = render({ failed: new Set([0]) });
     const images = tagsOf(html, "img");
-    expect(images).toHaveLength(2);
-    expect(images[0]).toContain('alt=""');
-    expect(images[0]).toContain("pool");
-    expect(images[0]).not.toContain("/photos/");
-    expect(images[1]).toContain("/photos/");
+    expect(images).toHaveLength(1);
+    expect(images[0]).toContain("/photos/");
     expect(html).toContain("Foto 1 de 4 no disponible</span>");
     expect(html).not.toContain("Foto 2 de 4 no disponible");
   });

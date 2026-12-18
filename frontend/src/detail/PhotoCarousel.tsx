@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from "react";
 
 import { es } from "../i18n/es";
-import { CategoryImage } from "../ui/CategoryImage";
+import { CategoryInitial } from "../ui/CategoryInitial";
 import {
   photoAlt,
   positionText,
@@ -99,7 +99,7 @@ export function PhotoCarouselView({
             {toLoad.has(index) &&
               (failed.has(index) ? (
                 <>
-                  <CategoryImage slug={categorySlug} className="size-full object-scale-down" />
+                  <CategoryInitial slug={categorySlug} className="size-full text-6xl" />
                   <span className="sr-only">{unavailablePhotoText(index + 1, count)}</span>
                 </>
               ) : (
