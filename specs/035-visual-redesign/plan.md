@@ -77,7 +77,7 @@ Valores de la dirección elegida. Lo que no figura aquí no se porta.
 - Anillo de foco global de 2 px, no de 3: lo fija la prueba de los círculos de plegado.
 - Barra de 56 px, no de 60/64: la fija su prueba.
 - Panel del mapa de 400 px, no de 420: lo fijan sus pruebas.
-- La segunda foto de la portada es una de las del repositorio con su crédito, no la de la bicicleta de la maqueta, que no está en el repositorio.
+- Las dos fotos con rotación de la portada son la barbacoa y el puerto deportivo, del repositorio y con su crédito, y no la bicicleta eléctrica ni la piscina con jardín de la maqueta, que no constan con autor y licencia; la segunda es un fondo CSS para que no se descargue por debajo de 900 px.
 - No se portan:
   - el mapa pequeño ni «Más bienes cerca» de la ficha: son funciones nuevas;
   - la animación de entrada de los anillos de la maqueta (las ondas de RF-10 la sustituyen).
@@ -202,7 +202,7 @@ Sin cambios. Las fotos de los bienes siguen llegando por las rutas públicas de 
 | Visibilidad del 3D | a) `pinOnScreen` pura sobre rectángulos tras desplazar, más `visibilitychange` · b) IntersectionObserver con `rootMargin` negativo · c) centinela en CSS | a | b no ve la hoja ni el desvanecido; c duplica el rango del desvanecido | Una lectura de dos rectángulos y un estilo por fotograma, solo en pantalla ancha y con el 3D activo |
 | Ficha ancha | a) rejilla con áreas y el DOM igual (título, foto, datos) · b) título dentro de la columna de datos con tarjeta pegajosa (maqueta) · c) título encima de las dos columnas | a | b cambia el orden de lectura; c deja la columna de datos más corta y peor reparto | Sin tarjeta pegajosa |
 | Logo de la cabecera | a) SVG ámbar en línea en TopBar, e `icon.svg` intacto como favicon · b) mantener el `icon.svg` azul · c) recolorear `icon.svg` | a | b deja dos acentos; c rompe `icon.test` (silueta 3:1 sobre blanco en la pestaña) | Se borra la aserción del `img` de 36 × 36 en TopBar.test |
-| Fotos con rotación de la portada | a) las dos de la maqueta · b) dos fotos de `assets/landing`, que ya tienen crédito (la piscina y otra) · c) ninguna | b | a trae una foto de la bicicleta que no está en el repositorio y sería una imagen nueva sin crédito; c quita parte de la identidad aprobada | La segunda foto no es la de la maqueta; se importan con `?no-inline` y no entran en el JavaScript |
+| Fotos con rotación de la portada | a) las dos de la maqueta · b) dos fotos de `assets/landing`, que ya tienen crédito (la barbacoa y el puerto) · c) ninguna | b | a trae una foto de la bicicleta que no está en el repositorio y sería una imagen nueva sin crédito; c quita parte de la identidad aprobada | Las fotos no son las de la maqueta; se importan con `?no-inline` y no entran en el JavaScript |
 | Foco sobre el mapa y en los círculos de plegado | a) anillo global ámbar de 2 px; dentro de `.maplibregl-map`, `--color-night`; `.fold-button` redefine `--color-accent` a `--color-focus-mixed` (naranja medio, ≥ 3:1 sobre el halo blanco y sobre el panel oscuro) · b) anillo de dos tonos de 3 px | a | b rompe fold.test (alcance de 18 px y regla global literal) | Un valor de token por contexto |
 | Superficie con inicial | a) la superficie siempre debajo y la foto encima con `hideOnError` (sin cambiar de `src`) · b) estado de error en React | a | b añade estado | `imageVisibility.ts` se queda |
 
