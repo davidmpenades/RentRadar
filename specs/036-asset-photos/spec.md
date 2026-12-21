@@ -1,21 +1,21 @@
 # Spec 036 — Crear bienes con fotos, editor y WebP
 Estado: aprobada
 Depende de: spec 005 (el bien, su servicio de escritura y la privacidad de la ubicación), spec 006 (mapa), spec 009 (sesión y CSRF), spec 010 (fotos: subida, borrado, límites y conversión), spec 012 y 026 (búsqueda de municipio), spec 023 (servir las fotos y ficha del bien), spec 027 (cuentas aprobadas), spec 028 (perfil con «Mis bienes»), spec 035 (aspecto visual).
-Relacionada con: spec 021 (editor de recorte y subida: reservada y sin carpeta; esta spec la absorbe y la 021 deja de existir; las specs 010 y 028 siguen citándola y se actualizan con la implementación), spec 029 (editar textos y pausar: fuera de esta spec), spec 011 (despliegue), spec 014 (cuenta, moderación y legal).
+Relacionada con: spec 021 (editor de recorte y subida: reservada y sin carpeta; esta spec la absorbe y la 021 deja de existir; las specs 010, 023, 028 y 030 siguen citándola y no se modifican; la equivalencia se anota en MEMORY.md), spec 029 (editar textos y pausar: fuera de esta spec), spec 011 (despliegue), spec 014 (cuenta, moderación y legal).
 
 ## Contexto y objetivo
 Hoy un bien solo se crea desde la consola del servidor (el servicio de la 005 y los comandos de demostración) y las fotos solo entran por la consola o por una subida sin pantalla (010) que exige un rectángulo de recorte calculado a mano. En producción hay 2 fotos para 30 anuncios. Petición del responsable, literal: «poder subir bienes e imágenes, con un pequeño editor de imágenes para ver cómo quedarán, y que se pasen a WebP». Tras esta spec el responsable sube fotos al catálogo de demostración y cualquier cuenta autorizada publica un bien con sus fotos sin tocar la consola.
 
 La spec entrega, de la base de datos a la pantalla: un formulario para crear un bien, un editor de fotos (encuadre, giro y vista previa en la tarjeta y en la ficha), la conversión a WebP y la posibilidad de añadir o quitar fotos de un bien que ya existe. Absorbe lo que la 021 reservaba y deja fuera la edición de textos y la pausa (029).
 
-Hechos que condicionan la spec (el origen de cada medida está en «Clarificación»):
+Hechos que condicionan la spec (el origen de cada medida está en «Decisiones»):
 - El servidor descodifica la foto entera para recortarla: una foto de 40 megapíxeles ocupa unos 402 MiB de memoria y tres a la vez, 1133 MiB, en un servidor de 3,8 GB con 3 procesos síncronos de un hilo.
 - Safari y iOS no codifican WebP desde un lienzo (caniuse, noviembre de 2026; WebKit cerró la petición como «no se hará»): el navegador no puede garantizar WebP por sí solo.
 - Lo que hoy da error interno (500) no son los formatos admitidos o rechazados, sino cualquier fallo no clasificado de la ruta de imagen (modos de color raros, errores de las bibliotecas). Un AVIF ya se rechaza con 400; los ficheros concretos que fallan no se han reproducido.
 - Una cuenta puede subir 30 fotos por hora; la vista previa de la 010 también cuenta.
 - No existe ninguna ruta para crear un bien ni para que su propietario vea las fotos de un bien pausado.
 
-**Privacidad:** el contenido de una foto es público (fachadas, números de portal, rótulos) y puede revelar la dirección que la 005 protege. Las fotos guardadas no llevan metadatos (EXIF, GPS, perfil de color ni comentarios) y no se conserva el original. El formulario pide un punto exacto: solo lo ve quien lo escribe; el resto ve la zona pública de la 005.
+**Privacidad:** el contenido de una foto es público (fachadas, números de portal, rótulos) y puede revelar la dirección que la 005 protege. Las fotos guardadas no llevan metadatos (EXIF, GPS, perfil de color ni comentarios) y no se conserva el original. El formulario pide un punto exacto, que empieza en el centro del municipio elegido: solo lo ve quien lo escribe; el resto ve la zona pública de la 005.
 
 ## Usuarios
 - Propietario: persona con sesión y cuenta aprobada que crea sus bienes y gestiona sus fotos.
@@ -39,11 +39,11 @@ Hechos que condicionan la spec (el origen de cada medida está en «Clarificaci�
 
 ## Requisitos funcionales
 - RF-1: CUANDO una persona con sesión envía el formulario de alta con categoría, título, descripción, precio con su unidad, ubicación y radio de privacidad válidos, EL SISTEMA crea un bien suyo en estado pausado y la lleva a añadirle fotos.
-  - Criterio: el propietario es siempre la persona de la sesión (una petición con otro propietario, estado o ubicación pública se ignora o se rechaza); el bien aparece en «Mis bienes» y no en la lista pública; un doble envío no crea dos bienes.
+  - Criterio: el propietario es siempre la persona de la sesión (una petición con otro propietario, estado o ubicación pública se ignora o se rechaza); el bien aparece en «Mis bienes» y no en la lista pública; mientras el alta se envía, el botón queda desactivado; si una respuesta se pierde y la persona vuelve a enviar, puede quedar un duplicado (riesgo aceptado).
 - RF-2: SI algún campo del alta no es válido, ENTONCES EL SISTEMA no crea nada y muestra junto a cada campo erróneo un mensaje en castellano con la regla incumplida.
   - Criterio: título, descripción, precio, unidad, categoría, radio y ubicación (fuera del rango o de la zona admitida) tienen cada uno su mensaje; los errores simultáneos se ven todos; lo escrito no se pierde; los mensajes salen de códigos fijos y nunca reflejan el valor recibido.
-- RF-3: CUANDO la persona elige la ubicación, EL SISTEMA le deja buscar un municipio y fijar en el mapa el punto exacto, con una indicación de la zona aproximada del radio elegido.
-  - Criterio: el punto se puede fijar solo con el teclado; sin resultados del buscador o sin mapa hay un mensaje y una salida; el punto exacto no sale de la petición de alta ni se registra.
+- RF-3: CUANDO la persona elige un municipio, EL SISTEMA toma su centro como punto exacto y le deja afinarlo en el mapa, con una indicación de la zona aproximada del radio elegido.
+  - Criterio: el punto empieza en el centro del municipio y el mapa solo sirve para afinarlo; si el mapa no carga o la persona no usa el ratón, vale el centro y el alta se completa igual con el teclado; sin municipio elegido no se envía el alta y el campo muestra su mensaje; sin resultados del buscador hay un mensaje; el punto exacto no sale de la petición de alta ni se registra.
 - RF-4: CUANDO la persona elige un fichero de imagen, EL SISTEMA abre un editor con encuadre 4:3 de tamaño variable, giro de 90° y una vista previa del resultado en la tarjeta de la lista y en la ficha.
   - Criterio: la vista previa muestra el mismo recorte y giro que se enviará; el encuadre no baja del mínimo de la 010 (400 × 300); se puede cancelar o sustituir la foto antes de subirla; la orientación del fichero se respeta; «Usar esta foto» se ve sin desplazar la página a 1280 × 800; a 667 × 375 el editor va en dos columnas y no desplaza la página; el botón de elegir fichero mide 44 px o más.
 - RF-5: ANTES de enviar una foto, EL SISTEMA la recorta, la gira, la reduce a un 4:3 de 1600 × 1200 como máximo y la codifica en JPEG de calidad 0,92, sin metadatos y nunca en WebP; SI el navegador no puede leerla, ENTONCES EL SISTEMA lo dice sin subirla.
@@ -59,7 +59,7 @@ Hechos que condicionan la spec (el origen de cada medida está en «Clarificaci�
 - RF-10: CUANDO el propietario abre un bien suyo, EL SISTEMA le enseña sus fotos y le deja añadir otras y borrar las suyas con confirmación, hasta el máximo por bien; la primera es la portada.
   - Criterio: se llega desde «Mis bienes»; funciona con el bien pausado; al borrar la portada la siguiente lo pasa a ser; el responsable lo hace con los anuncios de la demostración.
 - RF-11: CUANDO el propietario confirma «Publicar» en un bien pausado con al menos una foto, EL SISTEMA lo pasa a activo y se ve en el mapa; SI no tiene foto, ENTONCES no lo publica y lo explica.
-  - Criterio: la confirmación avisa de que, una vez publicado, la ubicación y el radio no se pueden cambiar; solo su propietario puede publicar.
+  - Criterio: la confirmación avisa de que, una vez publicado, la ubicación y el radio no se pueden cambiar y dice si el punto es el centro del municipio; solo su propietario puede publicar.
 
 Recuento: 11 RF (tope 15, objetivo ~8). Si hay que recortar, salen primero RF-11 (publicar, a la 029) y RF-3 (reducido a elegir solo el municipio).
 
@@ -83,6 +83,7 @@ Recuento: 11 RF (tope 15, objetivo ~8). Si hay que recortar, salen primero RF-11
 - El mismo fichero elegido dos veces son dos fotos (no se detectan duplicados).
 - Título solo de espacios o con caracteres de control; precio con más de dos decimales; punto fuera de la zona admitida: errores de la 005.
 - Un bien con cero fotos queda pausado y visible en «Mis bienes»; no se publica.
+- Alta enviada dos veces por una respuesta perdida: quedan dos bienes pausados, cada uno con su propia gestión.
 - Bienes de la demostración que ya están activos sin fotos o con pocas: se les pueden añadir fotos; borrar la última de un bien activo se permite.
 - Cuenta con 50 bienes: el alta número 51 se rechaza con su mensaje; «Mis bienes» (tope de 200 de la 028) los lista todos.
 
@@ -121,6 +122,8 @@ Revisada con dos revisores (calidad y seguridad) el 21-12-2026 y decidida por el
 | D-5 errores de imagen | Todo fallo de la ruta de imagen es un 400 con código y el registro anota solo el tipo de la excepción; la falta de memoria es un 503 | El 500 por excepciones no clasificadas |
 | D-6 quién crea | Cualquier cuenta activa, con tope de 50 bienes por cuenta; el límite de altas por hora queda para cuando se abra el registro | Una migración de permisos y cuentas que llenan «Mis bienes» |
 | D-7 ubicación | Buscar municipio y fijar el punto en el mapa, con la zona como círculo ilustrativo | Duplicar en el cliente la regla de la zona pública |
+| D-12 sin mapa | Al elegir el municipio el punto empieza en su centro y el mapa solo sirve para afinarlo; sin mapa o sin ratón vale el centro y el alta se completa con el teclado; la confirmación de publicar dice si el punto es el centro | Que un mapa caído impida crear bienes |
+| D-13 doble envío | El alta sigue respondiendo 201; el botón se desactiva mientras se envía; el duplicado por respuesta perdida es un riesgo aceptado | Una heurística de duplicados o una columna de idempotencia |
 | D-8 publicar | «Publicar» una vez, con al menos una foto y confirmación que avisa del bloqueo de ubicación y radio | Una creación que no sirve a nadie salvo al responsable |
 | D-9 cupo | Se mantienen 30 subidas por hora y cuenta | Más descodificación posible por cuenta |
 | D-10 concurrencia | La spec dice que la guarda por proceso no se agota y el proxy limita a 2 las subidas simultáneas por cliente | Prometer un rechazo inmediato que no existe |
@@ -129,7 +132,7 @@ Revisada con dos revisores (calidad y seguridad) el 21-12-2026 y decidida por el
 Medidas de la fase de prototipos (Chromium 159, 16 hilos; foto de 39,8 MP, 5152 × 7728, 8,1 MiB; mediana de 3 pasadas): recortar y reducir en el hilo principal tarda 305 ms (1000 ms con la CPU a 4×); codificar JPEG 69 ms (241) y WebP 452 ms (485); a 1600 × 1200 pesan 340 KiB en JPEG y 210 KiB en WebP; en un Worker no hay tareas largas en el hilo principal. Límites: solo Chromium; la emulación de CPU no es un móvil real; Safari no se ha probado.
 
 **Aceptado como riesgo:**
-- Un duplicado por respuesta perdida es posible (sin clave de idempotencia); el criterio de RF-7 avisa en vez de prometer evitarlo.
+- Un duplicado por respuesta perdida es posible, tanto en el alta como en una foto (sin clave de idempotencia): el criterio de RF-7 avisa en vez de prometer evitarlo y el botón del alta se desactiva solo mientras se envía.
 - Título y descripción con teléfonos o direcciones: sin moderación hasta la 014; solo el aviso.
 - Ficheros huérfanos si falla la confirmación o caduca la petición: la limpieza diaria existe en el despliegue.
 - Cachés públicas de 60 s (lista y ficha) y 300 s (fotos): una foto borrada puede verse unos minutos.
