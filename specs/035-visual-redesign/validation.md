@@ -170,7 +170,7 @@ No se han rehecho; se anota lo que cada una puede demostrar.
 - **Calidad, seguridad y documentación: sin bloqueos.** Se reprodujeron vitest (100 ficheros y 3 222 pruebas en aquel momento; tras las correcciones, 101 y 3 223), `tsc -b`, eslint y los pesos; el lock de npm (versiones exactas, integridad, sin scripts de instalación y `npm audit --omit=dev` con 0 vulnerabilidades); la ausencia de terceros, `eval`, almacenamiento y peticiones en el 3D; y el uso de la API de three, Vite, Tailwind y CSS según su documentación.
 - **Arreglado con commit** (redacción y cobertura): la explicación de la licencia de las dependencias, la lista de carpetas de `architecture.md`, el supuesto de Firefox del plan, un comentario de `HomePage.test`, un comentario del hook del pin y dos pruebas nuevas (`CategoryInitial` decorativa y `imageVisibility`), cada una con su mutación.
 - **Regresión hallada y corregida durante la validación:** con texto ampliado y sesión, la cabecera desbordaba desde el 150 % y `dev` no (`25d049e`).
-- **Para el responsable:** la línea de los círculos del mapa en el límite de 3:1.
+- **Para el responsable:** el contorno del botón de pausa (su relleno oscuro y opaco es lo que lo delimita contra la foto clara) y la línea de los círculos del mapa en el límite de 3:1.
 
 ## Veredicto
 La spec se cumple, con los límites descritos en RF-5, RF-8 y RF-10 y en «Hallazgos», y queda implementada. Sin defectos que bloqueen: la única regresión medida está corregida y los tres revisores no encuentran bloqueos.
