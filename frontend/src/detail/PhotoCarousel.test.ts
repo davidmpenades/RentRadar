@@ -116,6 +116,9 @@ describe("PhotoCarousel: las imágenes", () => {
     const [first] = tagsOf(render(), "img");
     expect(first).toContain(`src="/api/v1/public/assets/${ASSET}/photos/${FOUR[0]!.public_id}/large/"`);
     expect(first).toContain("/thumb/ 400w");
+    expect(first).toContain(
+      'sizes="(min-width: 900px) min(calc((100vw - 5rem) * 0.5745), 40.2rem), (min-width: 640px) min(50vw, 32rem), calc(100vw - 2rem)"',
+    );
     expect(first).toContain('width="1600"');
     expect(first).toContain('height="1200"');
     expect(first).toContain('alt="Foto 1 de 4: Piscina con zona de césped"');

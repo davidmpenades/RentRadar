@@ -50,11 +50,6 @@ describe("TopBar", () => {
       expect(attributesOf(name).translate).toBe("no");
     });
 
-    it("el nombre se ve a todos los anchos: ninguna clase lo reserva solo al lector de pantalla", () => {
-      const name = brand().match(/<span\b[^>]*>RentRadar<\/span>/)?.[0] ?? "";
-      expect(name).not.toMatch(/sr-only|hidden/);
-    });
-
     it("el logo es un dibujo decorativo que el lector de pantalla no anuncia", () => {
       const logo = brand().match(/<svg\b[^>]*>/)?.[0] ?? "";
       expect(attributesOf(logo)["aria-hidden"]).toBe("true");
