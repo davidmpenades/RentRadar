@@ -111,11 +111,13 @@ def preview_photo(*, user_id, asset_ref, size_values, read_form, now, decode_slo
 
     form = read_form()
     try:
-        identified = _guarded(identify, form.file.getvalue(), formats=PREVIEW_FORMATS)
+        identified = _image_guarded(
+            identify, form.file.getvalue(), formats=PREVIEW_FORMATS
+        )
         try:
             long_side = parse_preview_size(size_values)
             with decode_slots.reserve():
-                return _guarded(render_preview, identified, long_side)
+                return _image_guarded(render_preview, identified, long_side)
         finally:
             identified.image.close()
     finally:
@@ -141,11 +143,15 @@ def delete_photo(*, user_id, asset_ref, photo_ref, storage):
 
 def _delete_record(*, asset_id, public_id):
     # Guarda también la confirmación de la transacción, no solo lo de dentro
-    return _guarded(_delete_in_transaction, asset_id=asset_id, public_id=public_id)
+    return _storage_guarded(
+        _delete_in_transaction, asset_id=asset_id, public_id=public_id
+    )
 
 
 def _delete_in_transaction(*, asset_id, public_id):
     with transaction.atomic(durable=True):
+        # Primero el bien y luego la foto, como la subida: así no se cruzan
+        lock_asset_row(asset_id=asset_id)
         # Filtrar por el bien: una foto de otro bien no se borra con este identificador
         photo = (
             Photo.objects.select_for_update()
@@ -159,24 +165,24 @@ def _delete_in_transaction(*, asset_id, public_id):
 
 
 def _render_form(form, decode_slots):
-    identified = _guarded(identify, form.file.getvalue())
+    identified = _image_guarded(identify, form.file.getvalue())
     try:
         crop = parse_crop_fields(form.fields)
         shape = check_crop(crop, identified.oriented_size)
         # Solo la descodificación va dentro del hueco
         with decode_slots.reserve():
-            return _guarded(render_photo, identified, crop, shape)
+            return _image_guarded(render_photo, identified, crop, shape)
     finally:
         identified.image.close()
 
 
 def render_whole_photo(data):
     # Sin hueco de descodificación: es un proceso de consola, no una petición
-    identified = _guarded(identify, data)
+    identified = _image_guarded(identify, data)
     try:
         crop = whole_image_crop(identified.oriented_size)
-        shape = _guarded(check_crop, crop, identified.oriented_size)
-        return _guarded(render_photo, identified, crop, shape)
+        shape = _image_guarded(check_crop, crop, identified.oriented_size)
+        return _image_guarded(render_photo, identified, crop, shape)
     finally:
         identified.image.close()
 
@@ -219,7 +225,7 @@ def _save_photo(*, asset_id, rendered, storage, now):
     photo = None
     confirming = []
     try:
-        photo = _guarded(
+        photo = _storage_guarded(
             _write_and_insert,
             asset_id=asset_id,
             key=key,
@@ -290,7 +296,25 @@ def _discard(storage, names):
     return failed
 
 
-def _guarded(call, *args, **kwargs):
+def _image_guarded(call, *args, **kwargs):
+    # Lo que falle al descodificar o renderizar es culpa del fichero, no del servidor
+    failure = None
+    out_of_memory = False
+    try:
+        return call(*args, **kwargs)
+    except (PhotoInputError, ServiceBusy):
+        raise
+    except Exception as error:
+        failure = type(error).__name__
+        out_of_memory = isinstance(error, MemoryError)
+    # Solo el tipo y fuera del except: ni el mensaje ni el contexto del fallo
+    logger.warning("photo image processing failed: %s", failure)
+    if out_of_memory:
+        raise ServiceBusy
+    raise PhotoInputError("file", "file_unprocessable")
+
+
+def _storage_guarded(call, *args, **kwargs):
     # Todo fallo que no sea un error de entrada es interno; solo envuelve esta llamada
     failure = None
     try:

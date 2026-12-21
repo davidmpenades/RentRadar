@@ -8,7 +8,7 @@ from apps.assets.demo_catalog import DEMO_CATALOG, DEMO_OWNER_EMAIL
 from apps.assets.selectors import asset_ids_by_title
 from apps.assets.services import create_asset, update_asset
 from apps.categories.models import Category
-from apps.photos.errors import InternalPhotoError, PhotoInputError
+from apps.photos.errors import PhotoInputError, ServiceBusy
 from apps.photos.selectors import photo_count
 from apps.photos.services import add_photos_if_none, render_whole_photo
 from apps.photos.storage import photo_storage
@@ -100,8 +100,10 @@ def _render_one(folder, name):
         raise invalid
     try:
         return render_whole_photo(path.read_bytes())
-    except (PhotoInputError, InternalPhotoError):
+    except PhotoInputError:
         raise invalid from None
+    except ServiceBusy:
+        raise CommandError(f"Sin memoria para procesar la foto {name}.") from None
 
 
 def _add_to(asset_id, title, photos, *, now, storage):

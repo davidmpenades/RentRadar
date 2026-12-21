@@ -6,7 +6,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.assets.demo import DEMO_EMAIL, DEMO_PHOTOS
 from apps.assets.selectors import asset_ids_by_title
-from apps.photos.errors import InternalPhotoError, PhotoInputError
+from apps.photos.errors import PhotoInputError, ServiceBusy
 from apps.photos.selectors import photo_count
 from apps.photos.services import add_photos_if_none, render_whole_photo
 from apps.photos.storage import photo_storage
@@ -68,8 +68,10 @@ def _render_one(name, path):
         raise invalid
     try:
         return render_whole_photo(path.read_bytes())
-    except (PhotoInputError, InternalPhotoError):
+    except PhotoInputError:
         raise invalid from None
+    except ServiceBusy:
+        raise CommandError(f"Sin memoria para procesar la foto {name}.") from None
 
 
 def _add_to(asset_id, title, photos, *, now, storage):

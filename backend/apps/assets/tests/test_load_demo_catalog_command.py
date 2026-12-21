@@ -127,3 +127,20 @@ def test_a_folder_that_does_not_exist_is_refused(storage_root, tmp_path):
         run("--photos", str(tmp_path / "no-existe"))
 
     assert Asset.objects.count() == 0
+
+
+def test_without_memory_to_process_a_photo_stops_everything_before_writing(
+    storage_root, folder, monkeypatch
+):
+    def out_of_memory(*args, **kwargs):
+        raise MemoryError
+
+    monkeypatch.setattr("apps.photos.services.render_photo", out_of_memory)
+
+    first = next(name for entry in DEMO_CATALOG for name in entry.photos)
+    with pytest.raises(CommandError) as raised:
+        run("--photos", str(folder))
+
+    assert str(raised.value) == f"Sin memoria para procesar la foto {first}."
+    assert Asset.objects.count() == 0
+    assert stored_files(storage_root) == []

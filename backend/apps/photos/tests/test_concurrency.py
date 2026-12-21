@@ -123,3 +123,22 @@ def test_the_loser_of_the_race_gets_409_and_leaves_no_file(
     assert response.json() == {"code": "photo_limit_reached"}
     assert Photo.objects.filter(asset_id=asset.pk).count() == 10
     assert stored_names() == []
+
+
+def locks_the_photo(sql):
+    return '"photos_photo"' in sql and sql.endswith("FOR UPDATE")
+
+
+def test_a_delete_locks_the_asset_before_the_photo(
+    owner_client, delete_photo, asset, make_stored_photo
+):
+    # El mismo orden que la subida: bien y después foto, para que no se crucen
+    photo = make_stored_photo()
+
+    with CaptureQueriesContext(connection) as captured:
+        response = delete_photo(owner_client, ref(asset), str(photo.public_id))
+
+    assert response.status_code == 204
+    statements = [query["sql"].strip() for query in captured.captured_queries]
+    asset_lock = position(statements, locks_the_asset)
+    assert position(statements, locks_the_photo) > asset_lock
