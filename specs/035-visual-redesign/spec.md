@@ -1,5 +1,5 @@
 # Spec 035 — Rediseño visual
-Estado: en curso
+Estado: implementada
 
 ## Contexto y objetivo
 La interfaz funciona, pero hoy parece una plantilla y no un producto actual. Esta spec la rediseña para que quien la vea por primera vez, sobre todo en el móvil, la tome por un producto cuidado: una dirección visual propia, una cabecera con jerarquía, una ficha que use el ancho de la pantalla grande y un solo efecto con carácter, sin pesar más ni perder accesibilidad.
