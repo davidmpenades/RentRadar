@@ -1,6 +1,7 @@
 export const es = {
   home: {
     title: "Busca bienes en alquiler",
+    subtitle: "Mira qué se alquila a pocos kilómetros de ti.",
     whatTitle: "¿Qué buscas?",
     whereTitle: "¿Dónde?",
     search: "Buscar",
