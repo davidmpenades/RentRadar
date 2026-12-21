@@ -559,3 +559,50 @@ def test_photo_uploads_have_their_own_stricter_limit_per_address(http, servers):
     assert setting(upload, "limit_req")[0][0] == "zone=uploads"
     rates = zone_rates(http)
     assert rates["uploads"] < rates["api"]
+
+
+def test_photo_uploads_are_limited_to_two_simultaneous_per_address(http, servers):
+    upload = next(
+        loc
+        for loc in locations(main_server(servers))
+        if loc.args[-1].startswith("^/api/v1/assets/")
+    )
+    assert setting(upload, "limit_conn") == [["uploads_conn", "2"]]
+    limited = [
+        loc
+        for server in servers
+        for loc in locations(server)
+        if any(args[0] == "uploads_conn" for args in setting(loc, "limit_conn"))
+    ]
+    assert limited == [upload]
+    zones = [
+        args
+        for args in setting(http, "limit_conn_zone")
+        if "zone=uploads_conn:5m" in args
+    ]
+    assert zones == [["$client_bucket", "zone=uploads_conn:5m"]]
+    assert setting(http, "limit_conn_status") == [["429"]]
+
+
+def test_the_asset_routes_without_photos_stay_under_the_general_body_limit(
+    http, servers
+):
+    from django.urls import reverse
+
+    upload = next(
+        loc
+        for loc in locations(main_server(servers))
+        if loc.args[-1].startswith("^/api/v1/assets/")
+    )
+    pattern = re.compile(upload.args[-1])
+    nil = "00000000-0000-4000-8000-000000000000"
+    outside = [
+        reverse("asset-create"),
+        reverse("asset-publish", kwargs={"asset_id": nil}),
+        reverse(
+            "own-asset-photo",
+            kwargs={"asset_id": nil, "photo_id": nil, "size": "thumb"},
+        ),
+    ]
+    for path in outside:
+        assert not pattern.match(path), path

@@ -69,7 +69,7 @@ Reglas para todas las tareas:
     - frontend/src/api/ownAssets.ts y su test aceptan `photos` en el mismo commit y el perfil sigue cargando en el navegador;
     - contrato y tipos regenerados;
     - mutaciones M11 y M17 a M22 hechas.
-- [ ] **T5. Subidas simultáneas en el proxy, sondas y medición de memoria.** RF-7, RF-9
+- [x] **T5. Subidas simultáneas en el proxy, sondas y medición de memoria.** RF-7, RF-9
   - Toca seguridad: sí (límites del borde).
   - Commit: `feat(deploy): limit concurrent photo uploads per client and measure upload memory`
   - Primero los tests:

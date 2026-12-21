@@ -38,8 +38,20 @@ BLOCK = {
     "png_rgba": 4.0,
     "tiff_gray16": 4.5,
     "jpeg_cmyk": 48,
+    "jpeg_prepared": 3,
+    "jpeg_portrait": 10,
 }
-QUALITY = {"jpeg": 95, "webp": 80, "heic": 60, "jpeg_cmyk": 90}
+QUALITY = {
+    "jpeg": 95,
+    "webp": 80,
+    "heic": 60,
+    "jpeg_cmyk": 90,
+    "jpeg_prepared": 92,
+    "jpeg_portrait": 95,
+}
+# Ficheros de otro tamaño que el peor caso de 8000 × 5000: el JPEG que prepara el
+# navegador y una foto vertical de cámara de 39,8 MP
+SHAPES = {"jpeg_prepared": (1600, 1200), "jpeg_portrait": (5152, 7728)}
 
 UPLOAD_KINDS = [
     "jpeg",
@@ -139,8 +151,9 @@ def generate(kind, path):
     elif kind == "jpeg_cmyk":
         image = _blocks("CMYK", 4, block, Image.Resampling.BICUBIC)
         image.save(path, "JPEG", quality=QUALITY[kind], icc_profile=_cmyk_profile())
-    elif kind == "jpeg":
-        image = _texture((WIDTH, HEIGHT), block, Image.Resampling.BICUBIC)
+    elif kind in ("jpeg", "jpeg_prepared", "jpeg_portrait"):
+        size = SHAPES.get(kind, (WIDTH, HEIGHT))
+        image = _texture(size, block, Image.Resampling.BICUBIC)
         image.save(path, "JPEG", quality=QUALITY[kind])
     elif kind == "png":
         _texture((WIDTH, HEIGHT), block, Image.Resampling.NEAREST).save(path, "PNG")
@@ -184,7 +197,8 @@ def build_file(kind, tmp_path):
         dimensions = image.size
     print(f"FICHERO {kind}: {size} bytes, {dimensions}, generado en {seconds:.1f} s")
     assert size <= LIMIT_BYTES, f"{kind}: {size} bytes supera {LIMIT_BYTES}"
-    assert dimensions[0] * dimensions[1] == PIXELS, f"{kind}: {dimensions}"
+    expected = math.prod(SHAPES.get(kind, (WIDTH, HEIGHT)))
+    assert dimensions[0] * dimensions[1] == expected, f"{kind}: {dimensions}"
     return path
 
 
@@ -366,6 +380,48 @@ def test_upload_worst_case(kind, crop, tmp_path, worst_case_client):
     )
 
     assert worst <= THRESHOLD_SECONDS, f"{worst:.2f} s frente a {THRESHOLD_SECONDS} s"
+
+
+PREPARED_CROPS = {
+    "jpeg_prepared": {
+        "crop_left": 0,
+        "crop_top": 0,
+        "crop_width": 1600,
+        "crop_height": 1200,
+    },
+    "jpeg_portrait": {
+        "crop_left": 0,
+        "crop_top": 0,
+        "crop_width": 5152,
+        "crop_height": 3864,
+    },
+}
+
+
+@pytest.mark.parametrize("kind", list(PREPARED_CROPS))
+def test_upload_of_a_prepared_or_portrait_jpeg(kind, tmp_path, worst_case_client):
+    client, asset = worst_case_client
+    path = build_file(kind, tmp_path)
+    content = path.read_bytes()
+    body, content_type = _encoded(
+        PREPARED_CROPS[kind], path.name, content, CONTENT_TYPES["jpeg"]
+    )
+    url = f"/api/v1/assets/{asset.public_id}/photos/"
+    _environment()
+
+    def upload():
+        response = client.generic(
+            "POST", url, body, content_type, headers={"X-CSRFToken": TOKEN}
+        )
+        assert response.status_code == 201, response.content[:300]
+
+    samples = [_measure(upload) for _ in range(ROUNDS)]
+    _report(f"subida {kind}", len(content), samples, _status_kb("VmHWM") / 1024)
+    median_peak = statistics.median(sample["peak_mb"] for sample in samples)
+    print(
+        f"  pico mediano de {kind}: {median_peak:.0f} MB "
+        f"(regla de {SINGLE_PEAK_LIMIT_MB} MB por descodificación)"
+    )
 
 
 @pytest.mark.parametrize("kind", PREVIEW_KINDS)
