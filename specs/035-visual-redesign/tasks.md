@@ -108,3 +108,11 @@ Cada tarea es un commit que deja vitest, build y eslint en verde; su [x] va en e
     - a 1280 con ratón, la pausa con ratón y con teclado detiene el pin y las ondas; a 375 y con movimiento reducido no hay botón;
     - la mutación de pinDecision falla y se restaura;
     - tsc, eslint, vitest y la compilación desde cero en verde.
+- [ ] **C2. Botón de pausa de icono.** RF-11
+  - Pasar el botón a icono (pausa y reproducir) de 44 × 44, con el nombre que cambia entre «Pausar la animación» y «Reanudar la animación» y sin `aria-pressed`; el anillo de foco solo con teclado.
+  - Commit: `feat(frontend): turn the pin pause into an icon button`
+  - Hecho cuando:
+    - el test del nombre falla antes de implementar y pasa después;
+    - el contraste del icono contra su relleno es de 3:1 o más;
+    - con ratón no sale el anillo de foco y con Tab sí;
+    - tsc, eslint, vitest y la compilación desde cero en verde.

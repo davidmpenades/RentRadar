@@ -91,7 +91,7 @@ Valores de la dirección elegida. Lo que no figura aquí no se porta.
 | frontend/src/styles/buttons.css, fields.css, surfaces.css, fold.css | M | Botones planos de radio 14, chips y campos de 1 px, cristal oscuro, círculos de plegado sobre el mapa | RF-1, RF-8 |
 | AccountDisclosure, ConnectionNotice, NotificationBell, LoginForm, RegistrationForm, MessagesPage, ConversationView, MessageComposer, InboxItem y PlaceField (.tsx) | M | Solo clases de color: `bg-white` → `bg-surface`, `text-white` sobre ámbar → `text-accent-ink`, la cifra de la campana sobre el rojo nuevo → `text-night` | RF-1, RF-8 |
 | frontend/src/app/TopBar.tsx y app/BrandMark.tsx | M/C | Marca visible a todos los anchos con logo SVG ámbar en línea; «Entrar» secundario y «Registrarse» principal | RF-2 |
-| frontend/src/i18n/es.ts | M | Texto del botón de pausa | RF-11 |
+| frontend/src/i18n/es.ts | M | Nombres del botón de pausa: pausar y reanudar | RF-11 |
 | frontend/src/landing/pin/pinDecision.ts (+ .test.ts) | C | `shouldLoopPin`, pura: ¿el movimiento no termina y tiene botón? | RF-10, RF-5 |
 | frontend/src/landing/pin/pinState.ts (+ .test.ts) | C | Reductor del pin (sin fin, pausa, visibilidad) y `pinOnScreen`, puras | RF-11, RF-10 |
 | frontend/src/landing/pin/usePinMotion.ts | C | Lee las señales al montar, escucha el desplazamiento y `visibilitychange` mientras el movimiento no termina, y limpia | RF-10, RF-11 |
@@ -147,7 +147,7 @@ Sin cambios. Las fotos de los bienes siguen llegando por las rutas públicas de 
   - dos ciclos y reposo, al principio y siempre que no se cumplan las condiciones de RF-10;
   - sin fin, tras pintar la portada con las condiciones de RF-10: aparece el botón y el pin y las ondas siguen en marcha;
   - detenido, con la pausa, fuera de la pantalla, bajo la hoja o con la pestaña oculta.
-- Botón de pausa: nombre fijo «Pausar la animación» y `aria-pressed`. Solo existe con el movimiento sin fin.
+- Botón de pausa: botón de icono de 44 × 44 (pausa mientras se mueve, reproducir mientras está pausado, SVG decorativo), con el nombre en `aria-label` que cambia entre «Pausar la animación» y «Reanudar la animación», sin `aria-pressed`. Relleno opaco para que el contraste del icono se pueda medir. Es el mismo elemento en los dos estados, así que el foco no se pierde al pulsarlo. Solo existe con el movimiento sin fin.
 - Foto lenta o rota: se lee sobre la superficie neutra de fondo.
 - Lo desvanecido sale del orden de tabulación y del árbol de accesibilidad por `visibility: hidden`.
 
@@ -238,7 +238,7 @@ Sin cambios. Las fotos de los bienes siguen llegando por las rutas públicas de 
 | RF-8 | DevTools: contraste de cada pareja sobre lo que se ve (texto 4,5:1, grande y componentes 3:1, el peor píxel de la foto bajo cada línea); foco ≥ 3:1 sobre cada fondo (página, superficie, foto, mapa, panel, halo de los círculos); recorrido con teclado y medida de 44 px; pasada mínima de las pantallas heredadas a 375 y 1280; colores forzados y contraste alto |
 | RF-9 | vitest: coverAssets.test (pin de 480 × 453 con alfa y sin metadatos). DevTools: pin sin ojo y con los tres anillos en todas las condiciones; procedencia en el README |
 | RF-10 | vitest: pinDecision.test (tabla de las cuatro señales). DevTools: a 1280 × 800 con ratón, movimiento sin fin; a 375 × 667 y sin puntero fino, dos ciclos y reposo; con movimiento reducido, quieto; desplazamiento medido en píxeles y fases del pin y las ondas |
-| RF-11 | vitest: pinState.test (pausa y reanuda, fuera de pantalla, bajo la hoja o desvanecido, página oculta, la pausa se conserva) y `pinOnScreen`. DevTools con ratón real y con teclado: botón de 44 px, nombre y `aria-pressed`, foco visible; el pin y las ondas se detienen y reanudan |
+| RF-11 | vitest: PinPauseButton.render.test (el nombre cambia entre pausar y reanudar y no hay `aria-pressed`) y pinState.test (pausa y reanuda, fuera de pantalla, bajo la hoja o desvanecido, página oculta, la pausa se conserva) y `pinOnScreen`. DevTools con ratón real y con teclado: botón de 44 × 44, nombre que cambia entre pausar y reanudar, sin `aria-pressed`, anillo de foco solo con teclado; el pin y las ondas se detienen y reanudan |
 
 ## Afirmaciones no verificadas
 - Vite resuelve en fonts.css la ruta relativa a node_modules igual que en la maqueta.
