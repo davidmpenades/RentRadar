@@ -13,6 +13,7 @@ declare module "three" {
     x: number;
     y: number;
     z: number;
+    set(x: number, y: number, z: number): this;
   }
 
   export class Object3D {

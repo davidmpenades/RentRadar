@@ -1,14 +1,13 @@
 import { mountPinScene } from "./pinScene";
 
 // Página solo de desarrollo: exporta la imagen del pin desde la misma escena que el 3D
-const STILL_ANGLE = 0.6;
 const WEBP_QUALITY = 0.9;
 
 declare global {
   interface Window {
     pinRender: {
       toDataUrl: () => string;
-      showStill: (angle: number) => void;
+      showStill: () => void;
       pauseLive: () => void;
     };
   }
@@ -26,7 +25,7 @@ const still = mountPinScene(stillCanvas, {
   pixelRatio: 1,
   onContextLost: () => undefined,
 });
-still.renderStill(STILL_ANGLE);
+still.renderStill();
 
 const live = mountPinScene(canvasNamed("live"), {
   preserveDrawingBuffer: false,
@@ -37,6 +36,6 @@ live.setDrawing(true);
 
 window.pinRender = {
   toDataUrl: () => stillCanvas.toDataURL("image/webp", WEBP_QUALITY),
-  showStill: (angle) => still.renderStill(angle),
+  showStill: () => still.renderStill(),
   pauseLive: () => live.setDrawing(false),
 };

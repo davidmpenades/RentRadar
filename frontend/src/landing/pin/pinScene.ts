@@ -15,10 +15,12 @@ import {
   WebGLRenderer,
 } from "three";
 
+import { pinTilt } from "./pinTilt";
+
 const AMBER = 0xffb547;
 const MAX_PIXEL_RATIO = 1.5;
-const SPIN_RADIANS_PER_SECOND = 0.6;
-const POINTER_RANGE = 0.3;
+// Con qué rapidez alcanza la inclinación la posición del puntero (por segundo)
+const POINTER_FOLLOW_RATE = 6;
 const PULSE_AMPLITUDE = 0.05;
 const PULSE_RADIANS_PER_SECOND = 1.6;
 const PULSE_PHASE_STEP = 0.9;
@@ -37,8 +39,8 @@ type PinSceneOptions = {
 
 export type PinScene = {
   setDrawing: (drawing: boolean) => void;
-  // Un fotograma fijo, con los anillos sin latir: lo usa la página que exporta la imagen
-  renderStill: (angle: number) => void;
+  // Un fotograma en reposo, sin inclinar y con los anillos sin latir: lo usa la página que exporta la imagen
+  renderStill: () => void;
   dispose: () => void;
 };
 
@@ -77,6 +79,7 @@ export function mountPinScene(
   const tip = new Mesh(tipGeometry, amber);
   tip.rotation.x = Math.PI;
   tip.position.y = 0.72;
+  // El origen del grupo está en la punta: el pin se inclina apoyado en el suelo
   const pin = new Group();
   pin.add(head, tip);
   scene.add(pin);
@@ -100,9 +103,9 @@ export function mountPinScene(
     return ring;
   });
 
-  let pointerOffset = 0;
+  let pointerClient: { x: number; y: number } | null = null;
   const onPointerMove = (event: PointerEvent) => {
-    pointerOffset = (event.clientX / window.innerWidth - 0.5) * 2 * POINTER_RANGE;
+    pointerClient = { x: event.clientX, y: event.clientY };
   };
   window.addEventListener("pointermove", onPointerMove, { passive: true });
 
@@ -130,10 +133,24 @@ export function mountPinScene(
   // El reloj avanza solo mientras se dibuja: al reanudar el pin sigue donde estaba
   let elapsed = 0;
   let lastTime: number | null = null;
+  const followed = { x: 0, y: 0 };
   const animate = (time: number) => {
-    if (lastTime !== null) elapsed += (time - lastTime) / 1000;
+    const step = lastTime === null ? 0 : (time - lastTime) / 1000;
+    elapsed += step;
     lastTime = time;
-    pin.rotation.y = elapsed * SPIN_RADIANS_PER_SECOND + pointerOffset;
+    // El puntero se mide contra el lienzo, para que moverlo cerca del pin se note
+    const rect = canvas.getBoundingClientRect();
+    const target = pointerClient
+      ? {
+          x: (pointerClient.x - (rect.left + rect.width / 2)) / rect.width,
+          y: (pointerClient.y - (rect.top + rect.height / 2)) / rect.height,
+        }
+      : { x: 0, y: 0 };
+    const ease = 1 - Math.exp(-POINTER_FOLLOW_RATE * step);
+    followed.x += (target.x - followed.x) * ease;
+    followed.y += (target.y - followed.y) * ease;
+    const tilt = pinTilt(elapsed, followed);
+    pin.rotation.set(tilt.x, 0, tilt.z);
     rings.forEach((ring, index) => {
       const scale = 1 + PULSE_AMPLITUDE * Math.sin(elapsed * PULSE_RADIANS_PER_SECOND - index * PULSE_PHASE_STEP);
       ring.scale.set(scale, scale, scale);
@@ -146,8 +163,8 @@ export function mountPinScene(
       lastTime = null;
       renderer.setAnimationLoop(drawing ? animate : null);
     },
-    renderStill(angle) {
-      pin.rotation.y = angle;
+    renderStill() {
+      pin.rotation.set(0, 0, 0);
       rings.forEach((ring) => ring.scale.set(1, 1, 1));
       renderer.render(scene, camera);
     },

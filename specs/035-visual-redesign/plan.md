@@ -95,6 +95,7 @@ Valores de la dirección elegida. Lo que no figura aquí no se porta.
 | frontend/src/landing/pin/pinScene.ts | C | Único módulo que importa three (clases con nombre): monta la escena, dibuja con `setAnimationLoop`, avisa de `webglcontextlost` y libera todo al desmontar | RF-9, RF-10, RF-11 |
 | frontend/src/landing/pin/render.html y render.ts | C | Página solo de desarrollo, fuera de la entrada del build: monta la escena a 480 × 453, densidad 1, `preserveDrawingBuffer: true` y fondo transparente, para exportar la WebP | RF-9 |
 | frontend/src/landing/pin/pinDecision.ts (+ .test.ts) | C | `shouldLoadPin3d` y `saveDataOf`, puras | RF-10, RF-5 |
+| frontend/src/landing/pin/pinTilt.ts (+ .test.ts) | C | `pinTilt(tiempo, puntero)`: inclinación en X y Z del pin, balanceo lento más seguimiento del puntero, pura | RF-10 |
 | frontend/src/landing/pin/pinState.ts (+ .test.ts) | C | Reductor del pin (imagen, cargando, 3D, pausa, visibilidad) y `pinOnScreen`, puras | RF-11, RF-10 |
 | frontend/src/landing/pin/usePin3d.ts | C | Lee las señales al montar, sondea WebGL2, hace el `import()`, escucha el desplazamiento, `visibilitychange` y `vite:preloadError`, y limpia | RF-10, RF-11 |
 | frontend/src/landing/HomeCover.tsx y landing/CoverPin.tsx | C | Escenario con la foto, velo, fotos con rotación, titular, pin (imagen o lienzo) y botón de pausa | RF-4, RF-9, RF-11 |
