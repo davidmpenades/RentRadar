@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import icon from "../../public/icon.svg?raw";
+import styles from "../styles/index.css?raw";
 import {
   ATTRIBUTE,
   TAG,
@@ -66,29 +67,19 @@ describe("el icono de RentRadar", () => {
   });
 
   describe("capas", () => {
-    it("usa al menos tres rellenos distintos", () => {
-      const fills = fillsInDrawingOrder(icon).filter((fill) => fill !== undefined);
-      expect(new Set(fills).size).toBeGreaterThanOrEqual(3);
+    it("la silueta es el ámbar del acento de la interfaz", () => {
+      const accent = /--color-accent:\s*(#[0-9a-f]{6})/i.exec(styles)?.[1];
+      expect(accent).toBeDefined();
+      expect(layerFill(0)).toBe(accent!.toUpperCase());
+    });
+
+    it("la esfera y la aguja se distinguen de la silueta al menos 4,5:1", () => {
+      expect(contrast(layerFill(0), layerFill(1))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(layerFill(0), layerFill(3))).toBeGreaterThanOrEqual(4.5);
     });
 
     it("ninguna capa usa el limón de la marca", () => {
       for (const fill of fillsInDrawingOrder(icon)) expect(fill).not.toBe(LEMON);
-    });
-
-    it("la sombra es más oscura que la base y el brillo más claro", () => {
-      const [base, highlight, shadow] = [layerFill(0), layerFill(1), layerFill(2)];
-      expect(luminance(shadow)).toBeLessThan(luminance(base));
-      expect(luminance(base)).toBeLessThan(luminance(highlight));
-    });
-
-    it("la base se distingue de la sombra y del brillo al menos 1,5:1", () => {
-      const [base, highlight, shadow] = [layerFill(0), layerFill(1), layerFill(2)];
-      expect(contrast(base, shadow)).toBeGreaterThanOrEqual(1.5);
-      expect(contrast(base, highlight)).toBeGreaterThanOrEqual(1.5);
-    });
-
-    it("la silueta, que es la base, se distingue del blanco al menos 3:1", () => {
-      expect(contrast(layerFill(0), "#FFFFFF")).toBeGreaterThanOrEqual(3);
     });
   });
 
