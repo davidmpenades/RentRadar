@@ -11,7 +11,7 @@ Reglas para todas las tareas:
 - Sin migraciones, sin dependencias nuevas y sin reiniciar el stack (la regla de la etapa permite `docker compose up -d --force-recreate --no-deps backend` si hace falta).
 - Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
 
-- [ ] **T1. Guardas separadas en la ruta de imagen.** RF-6, RF-8
+- [x] **T1. Guardas separadas en la ruta de imagen.** RF-6, RF-8
   - Toca seguridad y privacidad: sí (registro, errores, propietario de las fotos y metadatos).
   - Commit: `fix(photos): turn image failures into input errors and memory errors into 503`
   - Primero los tests:
@@ -25,7 +25,7 @@ Reglas para todas las tareas:
     - test_failures.py:32-177 y 381-498, test_temp_files.py:336-352, test_window.py:220-230 y test_delete_api.py:227-256 siguen esperando 500 sin cambios;
     - test_contract.py no cambia y el desfase de openapi da 0;
     - mutaciones M1 a M5 hechas.
-- [ ] **T2. Alta de un bien propio con tope de 50.** RF-1, RF-2, RF-3
+- [x] **T2. Alta de un bien propio con tope de 50.** RF-1, RF-2, RF-3
   - Toca seguridad y privacidad: sí (propietario, punto exacto, tope).
   - Commit: `feat(assets): create an owned asset from the API with a per-account cap`
   - Primero los tests:

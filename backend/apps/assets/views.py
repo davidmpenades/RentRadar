@@ -1,7 +1,11 @@
+from django.core.exceptions import NON_FIELD_ERRORS
+from django.utils import timezone
 from django.utils.cache import patch_cache_control, patch_vary_headers
+from django.views.decorators.debug import sensitive_variables
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework.exceptions import NotFound
+from rest_framework import status
+from rest_framework.exceptions import NotAuthenticated, NotFound
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
@@ -14,17 +18,22 @@ from apps.assets.selectors import (
     visible_assets_in_zone,
 )
 from apps.assets.serializers import (
+    AssetCreateRequestSerializer,
+    CreatedAssetSerializer,
     OwnAssetListSerializer,
     OwnAssetSerializer,
     PublicAssetDetailSerializer,
     PublicAssetListSerializer,
     PublicAssetSerializer,
 )
+from apps.assets.services import create_owned_asset
 from apps.assets.zone import ZoneError
 from apps.core.api import ApiError
 from apps.core.csrf import CsrfEnforcedMixin, SessionAfterCsrfAuthentication
+from apps.core.errors import DomainValidationError
 from apps.core.middleware import mark_response_cookieless
-from apps.core.serializers import ApiErrorSerializer
+from apps.core.request_body import read_json_object
+from apps.core.serializers import ApiErrorSerializer, FieldErrorSerializer
 from apps.core.throttling import IpRateThrottle
 from apps.photos.rules import parse_public_id
 from apps.photos.selectors import photos_of_visible_asset
@@ -34,6 +43,8 @@ PUBLIC_LIST_MAX_AGE = 60
 PUBLIC_DETAIL_MAX_AGE = 60
 # El mismo tope que la lista pública: un solo número para las dos listas
 OWN_LIST_LIMIT = PUBLIC_LIST_LIMIT
+# Ocho campos con una descripción de 2000 caracteres escapados (24 KiB) caben de sobra
+CREATE_MAX_BYTES = 32768
 
 
 class PublicListThrottle(AnonRateThrottle):
@@ -52,6 +63,17 @@ class OwnAssetListThrottle(UserRateThrottle):
     # La tasa va en la clase: THROTTLE_RATES se lee al importar y no se puede cambiar
     rate = "60/min"
     scope = "own_assets"
+
+
+CSRF_HEADER = OpenApiParameter(
+    "X-CSRFToken",
+    OpenApiTypes.STR,
+    OpenApiParameter.HEADER,
+    required=True,
+    description="Igual al valor de la cookie csrftoken.",
+)
+# El error sin campo se publica con este nombre
+NON_FIELD_PARAM = "non_field"
 
 
 def _bound_parameter(name, description):
@@ -172,6 +194,68 @@ class OwnAssetListView(CsrfEnforcedMixin, APIView):
         )
         patch_cache_control(response, no_store=True)
         patch_vary_headers(response, ("Cookie",))
+        return response
+
+
+def create_error_of(error):
+    params = {
+        NON_FIELD_PARAM if field == NON_FIELD_ERRORS else field: codes
+        for field, codes in error.message_dict.items()
+    }
+    # La cuenta que desaparece entre autenticar y bloquear es una sesión que ya no vale
+    if "owner" in params:
+        return NotAuthenticated()
+    if params == {"non_field": ["asset_limit_reached"]}:
+        return ApiError("asset_limit_reached")
+    return ApiError("invalid_fields", params)
+
+
+class AssetCreateView(CsrfEnforcedMixin, APIView):
+    # El token se exige antes de autenticar y el cuerpo se lee con su propio lector
+    csrf_before_authentication = True
+    authentication_classes = [SessionAfterCsrfAuthentication]
+    permission_classes = [IsAuthenticated]
+    parser_classes = []
+    http_method_names = ["post"]
+
+    @extend_schema(
+        operation_id="createAsset",
+        tags=["assets"],
+        # La misma cookie de sesión que el resto; la clase propia no tiene esquema
+        auth=[{"cookieAuth": []}],
+        parameters=[CSRF_HEADER],
+        request={"application/json": AssetCreateRequestSerializer},
+        responses={
+            201: CreatedAssetSerializer,
+            400: FieldErrorSerializer,
+            401: ApiErrorSerializer,
+            403: ApiErrorSerializer,
+            405: ApiErrorSerializer,
+            409: ApiErrorSerializer,
+            413: ApiErrorSerializer,
+        },
+    )
+    # Todas las variables: el cuerpo trae el punto exacto
+    @sensitive_variables()
+    def post(self, request):
+        fields = read_json_object(request._request, max_bytes=CREATE_MAX_BYTES)
+        translated = None
+        try:
+            # El propietario sale siempre de la sesión, nunca de la petición
+            asset = create_owned_asset(
+                now=timezone.now(), owner_id=request.user.pk, fields=fields
+            )
+        except DomainValidationError as error:
+            translated = create_error_of(error)
+        # Se lanza fuera del except: el error de dominio no queda como contexto
+        if translated is not None:
+            raise translated
+
+        response = Response(
+            CreatedAssetSerializer({"public_id": asset.public_id}).data,
+            status=status.HTTP_201_CREATED,
+        )
+        patch_cache_control(response, no_store=True)
         return response
 
 

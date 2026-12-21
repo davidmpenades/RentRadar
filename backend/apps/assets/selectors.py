@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
+from django.contrib.auth import get_user_model
 from django.contrib.gis.db.models import GeometryField
 from django.db.models import FloatField, Func, Q
 from django.db.models.functions import Cast
@@ -150,6 +151,19 @@ def lock_asset_row(*, asset_id) -> bool:
     locked = (
         Asset.objects.select_for_update()
         .filter(pk=asset_id)
+        .values_list("pk", flat=True)
+        .first()
+    )
+    return locked is not None
+
+
+def lock_owner_row(*, owner_id) -> bool:
+    # Serializa las altas de una cuenta; solo vale dentro de atomic. NO KEY UPDATE
+    # no choca con las filas que referencian a la cuenta por clave foránea
+    locked = (
+        get_user_model()
+        .objects.select_for_update(no_key=True)
+        .filter(pk=owner_id)
         .values_list("pk", flat=True)
         .first()
     )

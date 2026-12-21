@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/v1/assets/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/{asset_id}/photo-preview/": {
         parameters: {
             query?: never;
@@ -353,6 +369,33 @@ export interface components {
             readonly results: components["schemas"]["ConversationListItem"][];
             readonly next_cursor: string | null;
         };
+        CreateAssetRequest: {
+            /** @description Identificador de la categoría. */
+            category: string;
+            title: string;
+            description: string;
+            /** @description Importe en euros como texto, por ejemplo 12.50. */
+            price: string;
+            /** @description hour, day, week o month. */
+            price_unit: string;
+            /** @description 500, 1000 o 2000 metros; por defecto 1000. */
+            privacy_radius?: number;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+        };
+        CreatedAsset: {
+            /** Format: uuid */
+            readonly public_id: string;
+        };
+        FieldError: {
+            readonly code: string;
+            params?: {
+                [key: string]: string[];
+            };
+            retry_after?: number;
+        };
         LastMessage: {
             readonly preview: string;
             /** Format: date-time */
@@ -545,6 +588,80 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    createAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Igual al valor de la cookie csrftoken. */
+                "X-CSRFToken": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAssetRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedAsset"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     previewAssetPhoto: {
         parameters: {
             query?: {

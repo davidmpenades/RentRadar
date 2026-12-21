@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from apps.photos.rules import MAX_PHOTOS_PER_ASSET
@@ -66,3 +67,24 @@ class PublicAssetDetailSerializer(serializers.Serializer):
         read_only=True,
         max_length=MAX_PHOTOS_PER_ASSET,
     )
+
+
+# Solo describe la petición: el servicio valida el cuerpo que lee la vista
+@extend_schema_serializer(component_name="CreateAsset")
+class AssetCreateRequestSerializer(serializers.Serializer):
+    category = serializers.CharField(help_text="Identificador de la categoría.")
+    title = serializers.CharField()
+    description = serializers.CharField()
+    price = serializers.CharField(
+        help_text="Importe en euros como texto, por ejemplo 12.50."
+    )
+    price_unit = serializers.CharField(help_text="hour, day, week o month.")
+    privacy_radius = serializers.IntegerField(
+        required=False, help_text="500, 1000 o 2000 metros; por defecto 1000."
+    )
+    latitude = serializers.FloatField()
+    longitude = serializers.FloatField()
+
+
+class CreatedAssetSerializer(serializers.Serializer):
+    public_id = serializers.UUIDField(read_only=True)

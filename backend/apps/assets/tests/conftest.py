@@ -165,3 +165,18 @@ def stored_asset(creation_arguments):
 @pytest.fixture
 def ski_asset(creation_arguments, ski_category):
     return create_asset(**{**creation_arguments, "category_id": ski_category.pk})
+
+
+@pytest.fixture
+def body():
+    # Un cuerpo válido del alta propia; cada test sobrescribe lo que quiere romper
+    return {
+        "category": "pool",
+        "title": "Taladro",
+        "description": "Taladro de percusion en buen estado",
+        "price": "12.50",
+        "price_unit": "day",
+        "privacy_radius": 1000,
+        "latitude": 40.4168,
+        "longitude": -3.7038,
+    }

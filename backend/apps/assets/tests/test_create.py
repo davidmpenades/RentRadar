@@ -54,6 +54,8 @@ EXPECTED_ERROR_CODES = {
     "asset_not_found",
     "location_locked",
     "privacy_radius_locked",
+    "field_unknown",
+    "asset_limit_reached",
 }
 REQUIRED_ARGUMENTS = [
     ("owner_id", "owner"),
@@ -330,9 +332,7 @@ def test_both_missing_references_are_reported_together(creation_arguments):
 def test_a_foreign_key_violation_is_translated_by_the_forced_check(
     monkeypatch, creation_arguments, argument, field, code
 ):
-    monkeypatch.setattr(
-        "apps.assets.services._missing_references", lambda owner_id, category_id: {}
-    )
+    monkeypatch.setattr("apps.assets.services._missing_references", lambda **_: {})
     creation_arguments[argument] = 999_999_999
 
     with pytest.raises(DomainValidationError) as caught:
