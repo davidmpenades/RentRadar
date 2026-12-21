@@ -28,7 +28,7 @@ describe("HomePage", () => {
   });
 
   it("se desplaza dentro de su contenedor, que ocupa toda la zona de contenido", () => {
-    // React 19 antepone al marcado un <link rel="preload"> por cada imagen: el contenedor es el primer div
+    // React 19 antepone al marcado un <link rel="preload"> por cada imagen no diferida: el contenedor es el primer div
     const root = page().match(/<div\b[^>]*>/)?.[0] ?? "";
     expect(classesOf(root)).toEqual(expect.arrayContaining(["h-full", "overflow-y-auto"]));
   });

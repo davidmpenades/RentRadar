@@ -66,6 +66,7 @@ export function usePin3d({ scrollRef, sheetRef }: Pin3dRefs) {
         });
         dispatch({ type: "firstFrame" });
       })
+      // Con preventDefault el import resuelve vacío y el desestructurado lanza: el fallo ya está tratado
       .catch(() => {
         if (active) fail();
       })

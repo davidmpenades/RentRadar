@@ -256,13 +256,13 @@ Sin cambios. Las fotos de los bienes siguen llegando por las rutas públicas de 
 ## Afirmaciones no verificadas
 - three 0.187.0 puede no traer tipos propios. Se comprueba al instalarlo (T1) y decide la fila «Tipos de three».
 - Vite resuelve en fonts.css la ruta relativa a node_modules igual que en la maqueta.
-- Rolldown conserva el comentario `@license` de three en el trozo. Si no, la licencia MIT queda anotada en docs.
+- El empaquetador conserva el comentario `@license` de three en el trozo. No lo conserva (Vite descarta por defecto los comentarios legales al minimizar) y la licencia MIT queda anotada en docs.
 - La WebP de `toDataURL` de Chrome lleva un bloque ICCP (perfil sRGB); se quita a nivel de contenedor, sin recodificar, y coverAssets.test comprueba que no quede ninguno.
 - Los ficheros apaisados de 1600 × 1200 y 960 × 720 son la misma foto que `assets/landing/kayak.webp`: la comparación de la miniatura da una diferencia media de 0,56 sobre 255 con el recorte cuadrado, pero no es una comparación píxel a píxel.
 - Chrome mueve el foco fuera de un elemento que pasa a `visibility: hidden`.
 - three 0.187 no usa `eval` ni `new Function`, así que `script-src 'self'` basta.
 - El contenedor de la portada es el único que se desplaza; AppShell no cambia.
-- Firefox estable no admite `animation-timeline`. Si lo admite, el estado estático solo se verá con movimiento reducido.
+- Según la compatibilidad publicada, Firefox admite `animation-timeline` desde la 159 y no se ha probado en él. Si lo admite, el estado estático solo se verá con movimiento reducido.
 
 ## Skills que aplican
 sdd, frontend-design, web-design-guidelines.
