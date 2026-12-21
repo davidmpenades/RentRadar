@@ -1,6 +1,7 @@
 export const es = {
   home: {
     title: "Busca bienes en alquiler",
+    subtitle: "Mira qué se alquila a pocos kilómetros de ti.",
     whatTitle: "¿Qué buscas?",
     whereTitle: "¿Dónde?",
     search: "Buscar",
@@ -15,6 +16,10 @@ export const es = {
       question: "¿Quieres entrar con una cuenta? Crea la tuya: podrás entrar cuando se apruebe.",
       createAccount: "Crea una cuenta",
     },
+  },
+  pin: {
+    pause: "Pausar la animación",
+    resume: "Reanudar la animación",
   },
   footer: {
     credit: "Obra derivada de NGMEP CC-BY 4.0 ign.es",

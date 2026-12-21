@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import type { ConversationListItem } from "../api/messaging";
 import { photoPath } from "../api/photoPath";
 import { es } from "../i18n/es";
-import { categoryImage } from "../panel/categoryImage";
 import { INITIAL_INBOX, type InboxState } from "./inboxState";
 import { InboxView } from "./InboxView";
 
@@ -131,11 +130,10 @@ describe("InboxView: la lista", () => {
     expect(html).not.toContain("Bien 1");
   });
 
-  it("el bien eliminado se dice como «Bien eliminado», con la imagen de «Otros» y sin etiqueta", () => {
+  it("el bien eliminado se dice como «Bien eliminado» y sin etiqueta", () => {
     const html = render(ready([item(1, { other_party_deleted: true, asset: null })]));
 
     expect(html).toContain(`<bdi>${es.messaging.assetDeleted}</bdi>`);
-    expect(tagOf(html, "img")).toContain(`src="${categoryImage("other")}"`);
     expect(html).not.toContain(es.messaging.assetStatus.unavailable);
   });
 
@@ -210,13 +208,13 @@ describe("InboxView: la lista", () => {
     expect(render(ready([item(1)]))).not.toContain("aria-current");
   });
 
-  it("la miniatura es la foto pública si hay y la imagen de la categoría si no", () => {
+  it("la miniatura es la foto pública si hay y, si no, no hay imagen", () => {
     const withPhoto = render(ready([item(1, { asset: { ...baseAsset(1), photo_id: uuid(77) } })]));
     const without = render(ready([item(2)]));
 
     expect(withPhoto).toContain(`src="${photoPath(uuid(901), uuid(77), "thumb")}"`);
-    expect(without).toContain(`src="${categoryImage("kayak")}"`);
-    expect(tagOf(without, "img")).toContain('alt=""');
+    expect(tagOf(withPhoto, "img")).toContain('alt=""');
+    expect(without).not.toContain("<img");
   });
 });
 

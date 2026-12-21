@@ -8,24 +8,26 @@
     border: 0;
     border-radius: 9999px;
     background: transparent;
-    color: var(--color-accent-deep);
+    /* Sobre el círculo blanco y el mapa claro, el ámbar de la página no se lee: el anillo y el punto toman un naranja medio y el trazo, el azul noche */
+    --color-accent: var(--color-focus-mixed);
+    color: var(--color-night);
     cursor: pointer;
     touch-action: manipulation;
   }
 
-  /* El halo blanco separa el borde azul de los círculos de datos del mapa, que son del mismo azul */
+  /* El halo blanco separa el borde del círculo de los círculos de datos del mapa */
   .fold-circle {
     position: relative;
     display: grid;
     place-items: center;
     width: var(--fold-visible);
     height: var(--fold-visible);
-    border: 1px solid var(--color-accent-deep);
+    border: 1px solid var(--color-night);
     border-radius: 9999px;
     background-color: #fff;
     box-shadow:
       0 0 0 2px #fff,
-      var(--shadow-btn-secondary);
+      0 2px 8px rgb(0 0 0 / 0.35);
   }
 
   /* El punto se distingue por su forma y su borde blanco, no solo por el color */

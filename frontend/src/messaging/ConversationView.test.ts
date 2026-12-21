@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import type { Conversation, Message } from "../api/messaging";
 import { es } from "../i18n/es";
-import { categoryImage } from "../panel/categoryImage";
 import type { SendResult } from "./composer";
 import { INITIAL_CONVERSATION, type ConversationState } from "./conversationState";
 import { ConversationView } from "./ConversationView";
@@ -84,14 +83,12 @@ describe("ConversationView: la otra parte eliminada", () => {
     expect(html).toContain("mensaje 2");
   });
 
-  it("el bien eliminado se dice en texto, sin etiqueta de estado y con la imagen de «Otros»", () => {
+  it("el bien eliminado se dice en texto, sin etiqueta de estado", () => {
     const html = render(ready({}, goneOwner()));
 
     expect(html).toContain(`<bdi>${es.messaging.assetDeleted}</bdi>`);
     expect(html).not.toContain(es.messaging.assetStatus.unavailable);
     expect(html).not.toContain("<a ");
-    expect(tagOf(html, "img")).toContain(`src="${categoryImage("other")}"`);
-    expect(tagOf(html, "img")).toContain('alt=""');
   });
 
   it("si la superviviente es la propietaria, el bien se ve como hoy y el papel no aparece", () => {

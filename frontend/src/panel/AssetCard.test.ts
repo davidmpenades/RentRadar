@@ -1,4 +1,5 @@
-import { isValidElement, type ImgHTMLAttributes, type ReactElement, type ReactNode, type SyntheticEvent } from "react";
+import { createElement, isValidElement, type ImgHTMLAttributes, type ReactElement, type ReactNode, type SyntheticEvent } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { components } from "../api/schema.gen";
@@ -35,8 +36,12 @@ function imageElements(node: ReactNode): ReactElement<ImageProps>[] {
   return [...own, ...childrenOf(node).flatMap(imageElements)];
 }
 
+function cardImages(asset: PublicAsset = ASSET): ReactElement<ImageProps>[] {
+  return imageElements(AssetCard({ asset, onOpen: () => {} }));
+}
+
 function cardImage(asset: PublicAsset = ASSET): ReactElement<ImageProps> {
-  const images = imageElements(AssetCard({ asset, onOpen: () => {} }));
+  const images = cardImages(asset);
   expect(images).toHaveLength(1);
   return images[0]!;
 }
@@ -46,29 +51,15 @@ const eventOn = (image: FakeImage) => ({ currentTarget: image }) as unknown as S
 
 // renderToStaticMarkup no pinta los manejadores: se llama al componente y se disparan sobre una imagen falsa
 describe("AssetCard: imagen que no llega", () => {
-  it("si la imagen falla, se oculta y conserva su hueco de 72 px", () => {
-    const image = cardImage();
+  it("si la foto falla, se oculta y deja a la vista la superficie con la inicial", () => {
+    const image = cardImage(WITH_PHOTO);
     const fake: FakeImage = { src: String(image.props.src), style: { visibility: "" } };
 
     expect(image.props.onError).toBeTypeOf("function");
     image.props.onError?.(eventOn(fake));
 
     expect(fake.style.visibility).toBe("hidden");
-    expect(image.props.width).toBe(72);
-    expect(image.props.height).toBe(72);
-  });
-
-  it("si después cambia el src y la imagen carga, vuelve a verse", () => {
-    const image = cardImage();
-    const fake: FakeImage = { src: String(image.props.src), style: { visibility: "" } };
-
-    expect(image.props.onError).toBeTypeOf("function");
-    expect(image.props.onLoad).toBeTypeOf("function");
-    image.props.onError?.(eventOn(fake));
-    fake.src = "/src/assets/categories/other.webp?no-inline";
-    image.props.onLoad?.(eventOn(fake));
-
-    expect(fake.style.visibility).toBe("visible");
+    expect(renderToStaticMarkup(createElement(AssetCard, { asset: WITH_PHOTO, onOpen: () => {} }))).toContain(">K</span>");
   });
 });
 
@@ -93,40 +84,17 @@ describe("AssetCard: abre su ficha", () => {
 });
 
 describe("AssetCard: miniatura de la primera foto", () => {
-  const thumbnail = `/api/v1/public/assets/${ASSET.public_id}/photos/${PHOTO_ID}/thumb/`;
-
-  it("con foto, enseña la miniatura de esa foto y no la imagen de la categoría", () => {
-    expect(cardImage(WITH_PHOTO).props.src).toBe(thumbnail);
-    expect(cardImage(ASSET).props.src).not.toBe(thumbnail);
-    expect(cardImage(ASSET).props.src).toContain("kayak");
+  it("con foto, enseña la miniatura de esa foto, decorativa y de carga diferida", () => {
+    const { src, alt, loading } = cardImage(WITH_PHOTO).props;
+    expect({ src, alt, loading }).toEqual({
+      src: `/api/v1/public/assets/${ASSET.public_id}/photos/${PHOTO_ID}/thumb/`,
+      alt: "",
+      loading: "lazy",
+    });
   });
 
-  it("es decorativa, de tamaño fijo y de carga diferida, con foto o sin ella", () => {
-    for (const asset of [ASSET, WITH_PHOTO]) {
-      const { alt, width, height, loading } = cardImage(asset).props;
-      expect({ alt, width, height, loading }).toEqual({ alt: "", width: 72, height: 72, loading: "lazy" });
-    }
-  });
-
-  it("si la miniatura falla, pasa a la imagen de la categoría sin ocultarse", () => {
-    const image = cardImage(WITH_PHOTO);
-    const fake: FakeImage = { src: thumbnail, style: { visibility: "" } };
-
-    image.props.onError?.(eventOn(fake));
-
-    expect(fake.src).toContain("kayak");
-    expect(fake.style.visibility).not.toBe("hidden");
-  });
-
-  it("si falla también la imagen de la categoría, se oculta y no entra en bucle", () => {
-    const image = cardImage(WITH_PHOTO);
-    const fake: FakeImage = { src: thumbnail, style: { visibility: "" } };
-
-    image.props.onError?.(eventOn(fake));
-    const categorySrc = fake.src;
-    image.props.onError?.(eventOn(fake));
-
-    expect(fake.src).toBe(categorySrc);
-    expect(fake.style.visibility).toBe("hidden");
+  it("sin foto no hay imagen: solo la inicial de la categoría", () => {
+    expect(cardImages(ASSET)).toHaveLength(0);
+    expect(renderToStaticMarkup(createElement(AssetCard, { asset: ASSET, onOpen: () => {} }))).toContain(">K</span>");
   });
 });

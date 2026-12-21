@@ -48,7 +48,7 @@ describe("PhotoCarousel: la región", () => {
       expect(slide).toContain('aria-roledescription="diapositiva"');
       expect(slide).toContain(`aria-label="${index + 1} de 4"`);
       expect(classesOf(slide)).toEqual(
-        expect.arrayContaining(["aspect-[4/3]", "w-full", "shrink-0", "snap-center", "bg-white"]),
+        expect.arrayContaining(["aspect-[4/3]", "w-full", "shrink-0", "snap-center"]),
       );
     });
   });
@@ -112,11 +112,13 @@ describe("PhotoCarousel: las imágenes", () => {
     expect(tagsOf(html, "div").filter((tag) => tag.includes('role="group"'))).toHaveLength(4);
   });
 
-  it("la foto va entera sobre blanco, con su tamaño, srcset y el texto alternativo con título y posición", () => {
+  it("la foto va entera, con su tamaño, srcset y el texto alternativo con título y posición", () => {
     const [first] = tagsOf(render(), "img");
     expect(first).toContain(`src="/api/v1/public/assets/${ASSET}/photos/${FOUR[0]!.public_id}/large/"`);
     expect(first).toContain("/thumb/ 400w");
-    expect(first).toContain('sizes="(min-width: 640px) min(50vw, 32rem), calc(100vw - 2rem)"');
+    expect(first).toContain(
+      'sizes="(min-width: 900px) min(calc((100vw - 5rem) * 0.5745), 40.2rem), (min-width: 640px) min(50vw, 32rem), calc(100vw - 2rem)"',
+    );
     expect(first).toContain('width="1600"');
     expect(first).toContain('height="1200"');
     expect(first).toContain('alt="Foto 1 de 4: Piscina con zona de césped"');
@@ -129,14 +131,11 @@ describe("PhotoCarousel: las imágenes", () => {
     expect(html).toContain("&quot;&gt;&lt;img src=x onerror=alert(1)&gt;");
   });
 
-  it("una foto fallida pinta la imagen de la categoría y dice que no está disponible; las demás siguen", () => {
+  it("una foto fallida deja de pintar su imagen y dice que no está disponible; las demás siguen", () => {
     const html = render({ failed: new Set([0]) });
     const images = tagsOf(html, "img");
-    expect(images).toHaveLength(2);
-    expect(images[0]).toContain('alt=""');
-    expect(images[0]).toContain("pool");
-    expect(images[0]).not.toContain("/photos/");
-    expect(images[1]).toContain("/photos/");
+    expect(images).toHaveLength(1);
+    expect(images[0]).toContain("/photos/");
     expect(html).toContain("Foto 1 de 4 no disponible</span>");
     expect(html).not.toContain("Foto 2 de 4 no disponible");
   });

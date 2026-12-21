@@ -1,6 +1,7 @@
 @import "tailwindcss";
-@import "@fontsource-variable/bricolage-grotesque";
+@import "./fonts.css";
 @import "./buttons.css";
+@import "./cover.css";
 @import "./fields.css";
 @import "./fold.css";
 @import "./home.css";
@@ -8,32 +9,28 @@
 @import "./surfaces.css";
 
 @theme {
-  --color-accent: #1647b8;
-  --color-accent-light: #3468db;
-  --color-accent-light-hover: #2c5fd2;
-  --color-accent-deep: #123f9f;
-  --color-sky: #e8eeff;
-  --color-sky-button: #dfe8ff;
-  --color-sky-button-hover: #d3e0ff;
-  --color-ink: #14181f;
-  --color-muted: #424b5a;
-  --color-lemon: #f5d547;
-  --color-danger: #b3261e;
-  --font-sans: "Bricolage Grotesque Variable", sans-serif;
-  --shadow-btn-primary:
-    0 2px 4px rgb(15 39 99 / 0.22), 0 12px 24px -6px rgb(22 71 184 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.25);
-  --shadow-btn-primary-pressed:
-    0 1px 2px rgb(15 39 99 / 0.22), 0 3px 8px -3px rgb(22 71 184 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.12);
-  --shadow-btn-form-hover:
-    0 2px 4px rgb(15 39 99 / 0.26), 0 16px 30px -6px rgb(22 71 184 / 0.68), inset 0 1px 0 rgb(255 255 255 / 0.25);
-  --shadow-btn-secondary:
-    0 1px 2px rgb(30 45 80 / 0.08), 0 6px 16px -6px rgb(30 45 80 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.9);
-  --shadow-btn-secondary-pressed: 0 0 1px rgb(30 45 80 / 0.1), 0 2px 6px -3px rgb(30 45 80 / 0.14);
-  --shadow-field: inset 0 2px 0 rgb(24 44 96 / 0.08);
-  --shadow-glass:
-    0 10px 36px rgb(24 44 96 / 0.26), 0 0 0 1px rgb(24 44 96 / 0.08), inset 0 0 0 2px rgb(255 255 255 / 0.7),
-    inset 0 3px 0 #fff;
-  --radius-surface: 1.5rem;
+  --color-accent: #ffb547;
+  --color-accent-hover: #ffc56b;
+  --color-accent-ink: #1a1203;
+  --color-sky: #0a1020;
+  --color-sky-button: #1a2440;
+  --color-surface: #121a2e;
+  --color-field: #0d1426;
+  --color-line: #26325a;
+  --color-line-strong: #7083b8;
+  --color-neutral: #1d2850;
+  --color-neutral-ink: #c7d2f5;
+  --color-night: #0a1020;
+  --color-focus-mixed: #d2650f;
+  --color-ink: #eef2ff;
+  --color-muted: #a9b4d0;
+  --color-danger: #ff8f8f;
+  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Unbounded Variable", ui-sans-serif, system-ui, sans-serif;
+  --shadow-glass: 0 10px 36px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(38 50 90 / 0.6);
+  --radius-surface: 1.375rem;
+  --radius-control: 0.875rem;
+  --radius-chip: 0.75rem;
 }
 
 /* Altura del panel: la comparten el panel y el aviso anclado a él */
@@ -42,12 +39,15 @@
   /* Los círculos de plegado: zona pulsable y círculo que se ve */
   --fold-hit: 44px;
   --fold-visible: 28px;
-  color-scheme: light;
+  /* Misma altura que h-14 de la barra: la portada la resta de la altura visible */
+  --top-bar-height: 3.5rem;
+  color-scheme: dark;
 }
 
 body {
   background-color: var(--color-sky);
   color: var(--color-ink);
+  font-weight: 500;
 }
 
 :focus-visible {
@@ -55,9 +55,13 @@ body {
   outline-offset: 2px;
 }
 
-/* Dentro del mapa el azul se confundiría con la línea de los círculos: se conserva el anillo de tinta */
+/* El mapa es claro: el ámbar del anillo global no se lee sobre él y el texto heredado sería claro sobre blanco */
+.maplibregl-map {
+  color: var(--color-night);
+}
+
 .maplibregl-map :focus-visible {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--color-night);
   outline-offset: 2px;
 }
 

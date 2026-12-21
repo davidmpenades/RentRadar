@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import type { OwnAsset } from "../api/ownAssets";
 import { formatPrice } from "../i18n/format";
 import { es } from "../i18n/es";
-import { categoryImage } from "../panel/categoryImage";
 import { classesOf } from "../testing/classesOf";
 import { INITIAL_DISPLAY_NAME } from "./displayNameState";
 import { ProfileView } from "./ProfileView";
@@ -97,14 +96,12 @@ describe("ProfileView: los bienes", () => {
     expect(html).toMatch(/role="status"[^>]*>2 bienes<\/div>/);
   });
 
-  it("cada tarjeta lleva imagen decorativa de su categoría, título, categoría, precio y estado en texto", () => {
+  it("cada tarjeta lleva título, categoría, precio y estado en texto", () => {
     const asset1 = asset({ title: "Primero", price: "8.00", price_unit: "hour", status: "paused", category_slug: "piragua", category_name: "Piragua" });
     const html = view("ana@example.com", { kind: "results", assets: [asset1], incomplete: false });
     const item = html.match(/<li\b.*<\/li>/s)?.[0] ?? "";
     const price = formatPrice("8.00", "hour");
 
-    expect(tagOf(item, "img")).toContain(`src="${categoryImage("piragua")}"`);
-    expect(tagOf(item, "img")).toContain('alt=""');
     expect(item).toMatch(/<bdi>Primero<\/bdi>/);
     expect(item).toContain("Piragua");
     expect(item).toContain(price.amount);

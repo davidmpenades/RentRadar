@@ -1,0 +1,351 @@
+/* Portada recogida: la foto es una tarjeta redondeada bajo la barra y la hoja del buscador queda debajo */
+.cover {
+  --cover-ink: #f1f4ff;
+  --cover-veil: rgb(8 13 28 / 0.84);
+  --cover-stage-height: calc(100dvh - var(--top-bar-height) - 72px);
+  position: relative;
+}
+
+/* El fondo neutro es lo que se ve si la foto tarda o falla: el titular se lee igual */
+.cover-stage {
+  position: relative;
+  display: grid;
+  align-items: end;
+  height: var(--cover-stage-height);
+  margin-inline: 12px;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 28px;
+  background-color: var(--color-neutral);
+}
+
+@media (min-height: 500px) {
+  .cover {
+    --cover-stage-height: max(calc(100dvh - var(--top-bar-height) - 72px), 470px);
+  }
+}
+
+.cover-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+}
+
+.cover-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 60%;
+}
+
+.cover-front {
+  position: relative;
+  grid-area: 1 / 1;
+  display: grid;
+  align-items: end;
+  height: 100%;
+}
+
+.cover-inner {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: 24px 16px 32px;
+}
+
+.cover-pin {
+  position: relative;
+  width: 220px;
+  aspect-ratio: 480 / 453;
+}
+
+.cover-pin img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Elipses del suelo con la perspectiva de la cámara de la escena, dimensionadas en el estado mayor para que solo se reduzcan */
+.cover-ripples {
+  position: absolute;
+  top: 47.95%;
+  left: -24.9%;
+  width: 149.8%;
+  height: 55.1%;
+  pointer-events: none;
+}
+
+/* Cada elipse va de su estado --from al --to: opacidad 0, 0,8, 0,6, 0,4 y 0; al acabar un ciclo el conjunto es el mismo del reposo (tres anillos) */
+.cover-ripple {
+  position: absolute;
+  inset: 0;
+  border: 4px solid var(--color-accent);
+  border-radius: 50%;
+  opacity: var(--from-opacity);
+  transform: var(--from);
+}
+
+.cover-ripple-0 {
+  --from: translateY(-21.9%) scale(0.147, 0.1186);
+  --from-opacity: 0;
+  --to: translateY(-19.6%) scale(0.382, 0.3157);
+  --to-opacity: 0.8;
+}
+
+.cover-ripple-1 {
+  --from: translateY(-19.6%) scale(0.382, 0.3157);
+  --from-opacity: 0.8;
+  --to: translateY(-15.6%) scale(0.588, 0.506);
+  --to-opacity: 0.6;
+}
+
+.cover-ripple-2 {
+  --from: translateY(-15.6%) scale(0.588, 0.506);
+  --from-opacity: 0.6;
+  --to: translateY(-9.4%) scale(0.794, 0.7276);
+  --to-opacity: 0.4;
+}
+
+.cover-ripple-3 {
+  --from: translateY(-9.4%) scale(0.794, 0.7276);
+  --from-opacity: 0.4;
+  --to: translateY(0) scale(1, 1);
+  --to-opacity: 0;
+}
+
+.cover-pause {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 12px;
+  background: var(--color-night);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.cover-pause:hover {
+  background: var(--color-sky-button);
+}
+
+/* Va sobre la foto: el ámbar del anillo global no se distingue, así que anillo blanco con halo oscuro */
+.cover-pause:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-night);
+}
+
+.cover-text {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+
+/* Velo detrás del titular: degradado hacia la derecha con los bordes de arriba y abajo fundidos */
+.cover-text::before {
+  content: "";
+  position: absolute;
+  inset: -56px -120px -60px -140px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--cover-veil) 0 82%, rgb(8 13 28 / 0));
+  mask-image: linear-gradient(180deg, transparent, #000 18%, #000 84%, transparent);
+}
+
+.cover-title {
+  max-width: 13ch;
+  color: var(--cover-ink);
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.2rem + 4.2vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.cover-subtitle {
+  max-width: 28ch;
+  margin-top: 12px;
+  color: var(--cover-ink);
+  font-size: clamp(1rem, 0.9rem + 0.5vw, 1.25rem);
+  line-height: 1.4;
+}
+
+.cover-photo {
+  position: absolute;
+  z-index: -1;
+  top: 8%;
+  right: 6%;
+  width: 38%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 18px;
+  background-color: var(--color-neutral);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.45);
+  transform: rotate(4deg);
+}
+
+.cover-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cover-photo-2 {
+  display: none;
+  background-image: url("../assets/landing/boat.webp?no-inline");
+  background-position: center;
+  background-size: cover;
+}
+
+@media (min-width: 900px) {
+  .cover-inner {
+    padding: 40px 32px 72px;
+  }
+
+  .cover-pin {
+    position: absolute;
+    right: 8%;
+    bottom: 6%;
+    width: 360px;
+  }
+
+  .cover-photo {
+    top: 10%;
+    right: 8%;
+    width: 24%;
+  }
+
+  .cover-photo-2 {
+    display: block;
+    top: 14%;
+    right: 36%;
+    width: 22%;
+    transform: rotate(-5deg);
+  }
+}
+
+@media (max-height: 499px) {
+  .cover-inner {
+    padding-block: 12px 16px;
+  }
+
+  .cover-pin {
+    width: 120px;
+  }
+
+  .cover-title {
+    font-size: clamp(1.5rem, 9vh, 2.25rem);
+  }
+
+  .cover-subtitle {
+    max-width: none;
+    margin-top: 6px;
+  }
+
+  .cover-photo-1 {
+    width: 19%;
+  }
+}
+
+/* La hoja sube sobre la portada: el bloque mide la holgura de desplazamiento más que el escenario y la hoja lo recubre con margen negativo */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .cover {
+      height: calc(var(--cover-stage-height) + 18dvh + 72px);
+      margin-bottom: calc(-18dvh - 72px);
+    }
+
+    /* clip en vez de hidden: así el escenario no es un contenedor de desplazamiento y su contenido usa la línea de tiempo del contenedor de la página */
+    .cover-stage {
+      position: sticky;
+      top: 0;
+      margin-inline: 0;
+      overflow: clip;
+      border-radius: 0;
+      animation: cover-gather linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll();
+      animation-range: 0 55dvh;
+    }
+
+    .cover-front {
+      animation: cover-fade-out linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll();
+      animation-range: 0 18dvh;
+    }
+  }
+}
+
+/* Dos ciclos (4,8 s) y reposo; con pantalla ancha y puntero fino corren sin fin y se paran con la pausa, fuera de pantalla o con la pestaña oculta */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .cover-pin img {
+      animation: cover-pin-float 2.4s cubic-bezier(0.37, 0, 0.63, 1) 2;
+    }
+
+    .cover-ripple {
+      animation: cover-ripple 2.4s linear 2;
+    }
+
+    .cover-pin.is-endless img,
+    .cover-pin.is-endless .cover-ripple {
+      animation-iteration-count: infinite;
+    }
+
+    .cover-pin.is-frozen img,
+    .cover-pin.is-frozen .cover-ripple {
+      animation-play-state: paused;
+    }
+  }
+}
+
+@keyframes cover-pin-float {
+  50% {
+    transform: translateY(-3%);
+  }
+}
+
+@keyframes cover-ripple {
+  from {
+    opacity: var(--from-opacity);
+    transform: var(--from);
+  }
+
+  to {
+    opacity: var(--to-opacity);
+    transform: var(--to);
+  }
+}
+
+@keyframes cover-gather {
+  from {
+    clip-path: inset(0 round 0);
+  }
+
+  to {
+    clip-path: inset(0 12px round 28px);
+  }
+}
+
+/* visibility discreta: al final el contenido sale del orden de tabulación y del árbol de accesibilidad */
+@keyframes cover-fade-out {
+  from {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

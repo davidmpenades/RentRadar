@@ -20,13 +20,13 @@ export function InboxItem({ item, now, current, onNavigate }: InboxItemProps) {
   const pill = unreadPill(item.unread_count);
   const statusLabel = item.asset && assetStatusLabel(item.asset.availability);
   return (
-    <li className="border-b border-ink/10">
+    <li className="border-b border-line">
       {/* El anillo de foco va hacia dentro (el ! porque la regla global :focus-visible no va en una capa): la lista recorta por los lados */}
       <AppLink
         to={conversationPath(item.id)}
         onNavigate={onNavigate}
         ariaCurrent={current ? "page" : undefined}
-        className={`flex min-h-11 items-start gap-3 px-4 py-3 focus-visible:outline-offset-[-2px]! hover:bg-ink/4 ${current ? "bg-sky" : ""}`}
+        className={`flex min-h-11 items-start gap-3 px-4 py-3 focus-visible:outline-offset-[-2px]! hover:bg-ink/4 ${current ? "bg-neutral" : ""}`}
       >
         <AssetThumbnail asset={item.asset} />
         <div className="grid min-w-0 flex-1 grid-cols-1 gap-0.5">
@@ -51,7 +51,7 @@ export function InboxItem({ item, now, current, onNavigate }: InboxItemProps) {
               {previewText(item.last_message)}
             </p>
             {pill && (
-              <span className="inline-flex min-h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-xs leading-none font-bold text-white">
+              <span className="inline-flex min-h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-xs leading-none font-bold text-accent-ink">
                 <span aria-hidden="true">{pill}</span>
                 <span className="sr-only">{es.messaging.inbox.unread.replace("{count}", String(item.unread_count))}</span>
               </span>

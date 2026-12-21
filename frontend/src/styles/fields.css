@@ -3,10 +3,9 @@
     width: 100%;
     min-height: 3rem;
     padding-inline: 0.75rem;
-    border: 2px solid var(--color-muted);
-    border-radius: 0.75rem;
-    background-color: #fff;
-    box-shadow: var(--shadow-field);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-control);
+    background-color: var(--color-field);
     font-size: 1rem;
   }
 
@@ -45,19 +44,19 @@
     padding-inline-end: 3.25rem;
   }
 
-  /* El campo mide 48 px y su borde 2 px: el interior de 44 px aloja el ojo sin taparlo */
+  /* El campo mide 48 px y su borde 1 px: el interior de 46 px aloja el ojo de 44 px sin taparlo */
   .eye {
     position: absolute;
-    top: 2px;
-    right: 2px;
+    top: 1px;
+    right: 1px;
     display: grid;
     place-items: center;
     width: 2.75rem;
-    height: calc(100% - 4px);
+    height: calc(100% - 2px);
     min-height: 2.75rem;
     padding: 0;
     border: 0;
-    border-radius: 0.625rem;
+    border-radius: 0.8125rem;
     background-color: transparent;
     color: var(--color-ink);
     cursor: pointer;
@@ -66,7 +65,7 @@
 
   @media (hover: hover) {
     .eye:hover {
-      background-color: rgb(20 24 31 / 0.06);
+      background-color: rgb(238 242 255 / 0.08);
     }
   }
 

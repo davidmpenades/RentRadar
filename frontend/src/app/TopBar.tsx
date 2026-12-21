@@ -4,6 +4,7 @@ import { es } from "../i18n/es";
 import type { TopBarAction } from "../session/sessionState";
 import { AccountDisclosure } from "./AccountDisclosure";
 import { AppLink } from "./AppLink";
+import { BrandMark } from "./BrandMark";
 import { NotificationBell } from "./NotificationBell";
 
 type TopBarProps = {
@@ -30,23 +31,14 @@ export function TopBar({
   accountButtonRef,
 }: TopBarProps) {
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-ink/10 bg-white px-4">
-      <AppLink
-        to="/"
-        onNavigate={onNavigate}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-1 text-xl font-bold hover:bg-ink/6"
-      >
-        <img src="/icon.svg" alt="" width="36" height="36" />
-        <span translate="no" className="sr-only min-[900px]:not-sr-only">
-          {es.topBar.brand}
-        </span>
-      </AppLink>
+    <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line bg-sky px-3">
+      <BrandMark onNavigate={onNavigate} />
       {action === "anonymous" && (
         <div className="flex items-center gap-2">
-          <AppLink ref={loginRef} to="/login" onNavigate={onNavigate} className="btn btn-secondary">
+          <AppLink ref={loginRef} to="/login" onNavigate={onNavigate} className="btn btn-secondary px-3">
             {es.topBar.login}
           </AppLink>
-          <AppLink to="/register" onNavigate={onNavigate} className="btn btn-primary">
+          <AppLink to="/register" onNavigate={onNavigate} className="btn btn-primary px-3">
             {es.topBar.register}
           </AppLink>
         </div>

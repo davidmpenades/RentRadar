@@ -278,7 +278,7 @@ export function PlaceField({
         <div
           ref={listRef}
           onMouseDown={(event) => event.preventDefault()}
-          className="fixed z-[15] flex flex-col overflow-hidden rounded-xl border-2 border-muted bg-white shadow-lg"
+          className="fixed z-[15] flex flex-col overflow-hidden rounded-xl border border-line-strong bg-surface shadow-lg"
         >
           {visibleStatus !== "" && (
             <div data-place-chrome className="flex min-h-11 items-center justify-between gap-2 px-3 py-1 text-sm text-ink">
@@ -316,7 +316,7 @@ export function PlaceField({
             </ul>
           )}
           {showCitation && (
-            <p data-place-chrome className="border-t border-muted/30 px-3 py-1 text-xs text-muted">
+            <p data-place-chrome className="border-t border-line px-3 py-1 text-xs text-muted">
               {state.attribution}
             </p>
           )}

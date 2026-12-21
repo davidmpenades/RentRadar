@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from "react";
 
 import { es } from "../i18n/es";
-import { CategoryImage } from "../ui/CategoryImage";
+import { CategoryInitial } from "../ui/CategoryInitial";
 import {
   photoAlt,
   positionText,
@@ -33,8 +33,9 @@ type PhotoCarouselViewProps = {
   onPhotoError?: (index: number) => void;
 };
 
-// Mismo ancho que la columna de la ficha: la mitad desde 640 px (hasta 32 rem) y el ancho menos los márgenes en móvil
-const SIZES = "(min-width: 640px) min(50vw, 32rem), calc(100vw - 2rem)";
+// Mismo ancho que la columna de la foto: 1,35/2,35 del ancho útil (sin márgenes ni hueco, hasta 1200 px) desde 900 px, la mitad desde 640 px y el ancho menos los márgenes en móvil
+const SIZES =
+  "(min-width: 900px) min(calc((100vw - 5rem) * 0.5745), 40.2rem), (min-width: 640px) min(50vw, 32rem), calc(100vw - 2rem)";
 
 function Chevron({ direction }: { direction: "left" | "right" }) {
   return (
@@ -93,12 +94,12 @@ export function PhotoCarouselView({
             role="group"
             aria-roledescription={carousel.slideRoleDescription}
             aria-label={slideLabel(index + 1, count)}
-            className="aspect-[4/3] w-full shrink-0 snap-center bg-white"
+            className="aspect-[4/3] w-full shrink-0 snap-center bg-neutral"
           >
             {toLoad.has(index) &&
               (failed.has(index) ? (
                 <>
-                  <CategoryImage slug={categorySlug} className="size-full object-scale-down" />
+                  <CategoryInitial slug={categorySlug} className="size-full text-6xl" />
                   <span className="sr-only">{unavailablePhotoText(index + 1, count)}</span>
                 </>
               ) : (

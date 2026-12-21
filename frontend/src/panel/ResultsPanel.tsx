@@ -20,7 +20,7 @@ const BUTTON = "btn btn-primary mt-3";
 // Plegado queda solo para lectores: la región de estado sigue anunciando y no se pinta nada
 const FOLDED_CLASSES = "sr-only";
 const OPEN_CLASSES =
-  "glass absolute inset-x-0 bottom-0 z-10 flex h-(--panel-height) flex-col rounded-t-surface min-[900px]:inset-y-0 min-[900px]:right-auto min-[900px]:h-auto min-[900px]:w-[400px] min-[900px]:rounded-t-none min-[900px]:rounded-r-surface";
+  "glass absolute inset-x-0 bottom-0 z-10 flex h-(--panel-height) flex-col rounded-t-3xl min-[900px]:inset-y-0 min-[900px]:right-auto min-[900px]:h-auto min-[900px]:w-[400px] min-[900px]:rounded-t-none min-[900px]:rounded-r-3xl";
 
 type PanelActionProps = Omit<ResultsPanelProps, "folded" | "onOpenAsset"> & { afterAction: () => void };
 
@@ -102,7 +102,7 @@ export function ResultsPanel({
         </div>
       </div>
       {!folded && (view.kind === "results" || view.kind === "selection") && (
-        <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-ink/10 px-4">
+        <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-line px-4">
           {view.cards.map((asset) => (
             <AssetCard key={asset.public_id} asset={asset} onOpen={onOpenAsset} />
           ))}

@@ -78,7 +78,7 @@ export function RegistrationForm({
     <main className="h-full overflow-y-auto">
       <div className="relative min-h-full px-4 py-8 sm:py-16">
         {showPhotos && <PhotoCollage />}
-        <div className="relative mx-auto w-full max-w-sm rounded-xl border border-ink/10 bg-white p-6">
+        <div className="relative mx-auto w-full max-w-sm rounded-xl border border-line bg-surface p-6">
           <h1 className="text-3xl font-bold text-balance">{es.register.title}</h1>
           {pending ? (
             <div ref={statusRef} role="status" tabIndex={-1} className="mt-6 font-semibold">

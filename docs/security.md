@@ -42,6 +42,8 @@ Hecho en la 011 (procedimientos en `docs/deployment.md`, evidencia en `specs/011
 Queda, para después de la 011:
 - Cookies con el prefijo `__Host-`. Obliga a cambiar el nombre de la cookie CSRF que lee `session.ts`.
 - CSP. (Las cabeceras de seguridad básicas las trae la 034.) `img-src` necesita `data:` por los 39 iconos SVG del CSS de maplibre-gl y por un png de 1 × 1 de maplibre-gl; comprobar si también hace falta `blob:`, o sustituirlos por ficheros propios.
+  - La 035 añade: `font-src 'self'` (las fuentes Unbounded y Manrope son ficheros propios, sin recursos de terceros), `script-src 'self'` sin `unsafe-eval` (el JavaScript sale del mismo origen y no hay trozos de terceros) y `img-src` con `data:` por MapLibre (si hace falta `blob:` se decide al fijar la política; esta spec no lo ha medido); las fotos de la portada se importan siempre con `?no-inline`, así que salen como ficheros y no en `data:`.
+  - Las señales del movimiento del pin (anchura, puntero, movimiento reducido y soporte del efecto) solo se leen en el navegador: no se envían, guardan ni registran, y la pausa vive en memoria.
 - Contenedores con el sistema de ficheros de solo lectura. Hoy corren con las capacidades reducidas y `no-new-privileges`; la API y el canal, sin root.
 - Copias cifradas y fuera del servidor. Las propias viven en el mismo disco que la base; el proveedor guarda hasta 7 días más, y por eso `/privacy` habla de hasta 35 días en el peor caso. No hay copia en el portátil, a propósito.
 - PostgreSQL con mínimos privilegios: la aplicación usa la cuenta propietaria de la base. Registro de consultas sin valores, por comprobar.

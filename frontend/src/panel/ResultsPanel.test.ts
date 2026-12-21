@@ -28,6 +28,8 @@ function asset(n: number, overrides: Partial<PublicAsset> = {}): PublicAsset {
   };
 }
 
+const PHOTO_ID = "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d";
+
 const escape = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const HOSTILE = ["<img src=x onerror=alert(1)>", "<script>alert(1)</script>", '"><svg onload=alert(1)>', "&lt;b&gt;"];
@@ -85,13 +87,9 @@ describe("AssetCard: el texto del anuncio es texto", () => {
   });
 
   it("lleva una sola imagen decorativa, con alt vacío", () => {
-    const tags = imgTags(card(asset(1)));
+    const tags = imgTags(card(asset(1, { photo_id: PHOTO_ID })));
     expect(tags).toHaveLength(1);
     expect(tags[0]).toContain('alt=""');
-  });
-
-  it("la miniatura tiene las esquinas de 16 px de la tarjeta", () => {
-    expect(classesOf(imgTags(card(asset(1)))[0] ?? "")).toContain("rounded-2xl");
   });
 
   it("enseña el nombre de la categoría, la zona y el precio", () => {
@@ -109,16 +107,16 @@ describe("AssetCard: el texto del anuncio es texto", () => {
     expect(html).not.toContain(`/ día`);
   });
 
-  it("usa la imagen de other si el slug es hostil", () => {
-    const hostile = imgTags(card(asset(1, { category_slug: "__proto__" })))[0];
-    const other = imgTags(card(asset(1, { category_slug: "other" })))[0];
-    expect(hostile).toBe(other);
+  it("sin foto no pinta imagen: la miniatura es la superficie con la inicial", () => {
+    const html = card(asset(1));
+    expect(imgTags(html)).toHaveLength(0);
+    expect(html).toContain(">K</span>");
   });
 });
 
 describe("ResultsPanel", () => {
-  it("pinta una tarjeta y una imagen por bien, todas con alt vacío", () => {
-    const cards = [1, 2, 3, 4, 5].map((n) => asset(n, { title: HOSTILE[n % HOSTILE.length]! }));
+  it("pinta una tarjeta y una imagen por bien con foto, todas con alt vacío", () => {
+    const cards = [1, 2, 3, 4, 5].map((n) => asset(n, { title: HOSTILE[n % HOSTILE.length]!, photo_id: PHOTO_ID }));
     const html = panel({ kind: "results", cards, incomplete: false, filtered: false });
     expect(html.match(/<li\b/g)).toHaveLength(cards.length);
     const images = imgTags(html);
@@ -256,11 +254,6 @@ describe("ResultsPanel", () => {
     for (const old of ["h-[40dvh]", "min-h-60", "bg-sky", "shadow-lg"]) expect(classes).not.toContain(old);
   });
 
-  it("desplegado, redondea las esquinas superiores por debajo de 900 px y las derechas desde 900 px", () => {
-    const classes = classesOf(asideTag(panel({ kind: "loading" }, false)));
-    expect(classes).toEqual(expect.arrayContaining(["rounded-t-surface", "min-[900px]:rounded-t-none", "min-[900px]:rounded-r-surface"]));
-  });
-
   it("ni la lista ni las tarjetas llevan una superficie propia", () => {
     const html = panel({ kind: "results", cards: [asset(1), asset(2)], incomplete: false, filtered: false });
     const tags = [...(html.match(/<ul\b[^>]*>/g) ?? []), ...(html.match(/<li\b[^>]*>/g) ?? [])];
@@ -378,7 +371,7 @@ describe("ResultsPanel plegado", () => {
       const aside = asideTag(panel(view, true));
       const classes = classesOf(aside);
       expect(classes).toContain("sr-only");
-      for (const painted of ["glass", "h-(--panel-height)", "rounded-t-surface", "min-[900px]:w-[400px]"]) expect(classes).not.toContain(painted);
+      for (const painted of ["glass", "h-(--panel-height)", "min-[900px]:w-[400px]"]) expect(classes).not.toContain(painted);
       for (const hiding of ["hidden", "invisible", "collapse", "opacity-0"]) expect(classes).not.toContain(hiding);
       expect(aside).not.toMatch(/\s(hidden|inert|aria-hidden)\b/);
       expect(aside).not.toMatch(/style="[^"]*(display|visibility)/);

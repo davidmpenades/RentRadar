@@ -159,7 +159,7 @@ describe("RegistrationForm: las fotos de la página de inicio", () => {
       expect.arrayContaining(["relative", "min-h-full", "px-4", "py-8", "sm:py-16"]),
     );
     expect(classesOf(tag(html, /<div\b[^>]*\bmax-w-sm\b[^>]*>/))).toEqual(
-      expect.arrayContaining(["relative", "mx-auto", "max-w-sm", "bg-white", "p-6"]),
+      expect.arrayContaining(["relative", "mx-auto", "max-w-sm", "p-6"]),
     );
   });
 });
