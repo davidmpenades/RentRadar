@@ -100,7 +100,7 @@ Cada tarea es un commit que deja vitest, build y eslint en verde; su [x] va en e
   - Hecho cuando: ningún documento nombra `CategoryImage`, `categoryImage` ni `assets/categories`, y las tres directivas constan con su motivo.
 
 ## Cambios después de la validación
-- [ ] **C1. Sin three: el pin es la WebP con CSS.** RF-5, RF-6, RF-9, RF-10, RF-11
+- [x] **C1. Sin three: el pin es la WebP con CSS.** RF-5, RF-6, RF-9, RF-10, RF-11
   - Quitar three (package.json y lock), la escena, `three.d.ts`, la página de render y el `import()`; adaptar pinDecision, pinState y el hook al movimiento sin fin con pausa frente a dos ciclos y reposo; borrar los tests que solo probaban el 3D; conservar `build.license`.
   - Commit: `refactor(frontend): drop three and keep the pin as a CSS-animated image`
   - Hecho cuando:
