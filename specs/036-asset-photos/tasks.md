@@ -80,7 +80,7 @@ Reglas para todas las tareas:
     - tools/audit-probes.sh añade las sondas de `POST assets/`, `POST assets/$nil/publish/` (403 sin CSRF y 401 con CSRF y sin sesión) y `GET me/assets/$nil/photos/$nil/thumb/` (401);
     - los dos casos de `test_measurement.py` existen y corren con `--run-measurement`;
     - mutación M23 hecha.
-- [ ] **T6. Preparación y envío de la foto en el navegador.** RF-4, RF-5, RF-7, RF-8, RF-9
+- [x] **T6. Preparación y envío de la foto en el navegador.** RF-4, RF-5, RF-7, RF-8, RF-9
   - Toca privacidad: sí (metadatos y nombre del fichero).
   - Commit: `feat(photos): prepare a 4:3 JPEG in a worker and upload it`
   - Primero los tests (vitest, con dobles):
