@@ -1,7 +1,5 @@
 // Declaración mínima de lo que usa la escena del pin; se quita cuando three traiga sus tipos
 declare module "three" {
-  export const DoubleSide: 2;
-
   export class Vector3 {
     x: number;
     y: number;
@@ -13,13 +11,11 @@ declare module "three" {
     x: number;
     y: number;
     z: number;
-    set(x: number, y: number, z: number): this;
   }
 
   export class Object3D {
     position: Vector3;
     rotation: Euler;
-    scale: Vector3;
     add(...objects: Object3D[]): this;
   }
 
@@ -53,10 +49,6 @@ declare module "three" {
     constructor(radius: number, height: number, radialSegments: number);
   }
 
-  export class RingGeometry extends BufferGeometry {
-    constructor(innerRadius: number, outerRadius: number, thetaSegments: number);
-  }
-
   export class Material {
     dispose(): void;
   }
@@ -66,11 +58,6 @@ declare module "three" {
       color: number;
       metalness?: number;
       roughness?: number;
-      emissive?: number;
-      emissiveIntensity?: number;
-      side?: typeof DoubleSide;
-      transparent?: boolean;
-      opacity?: number;
     });
   }
 

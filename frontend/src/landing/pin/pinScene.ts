@@ -2,34 +2,27 @@ import {
   AmbientLight,
   ConeGeometry,
   DirectionalLight,
-  DoubleSide,
   Group,
   type BufferGeometry,
   type Material,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
-  RingGeometry,
   Scene,
   SphereGeometry,
   WebGLRenderer,
 } from "three";
 
-import { pinTilt } from "./pinTilt";
+import { FLOAT_RISE_PERCENT, pinRise } from "./pinFloat";
 
 const AMBER = 0xffb547;
 const MAX_PIXEL_RATIO = 1.5;
-// Con qué rapidez alcanza la inclinación la posición del puntero (por segundo)
-const POINTER_FOLLOW_RATE = 6;
-const PULSE_AMPLITUDE = 0.05;
-const PULSE_RADIANS_PER_SECOND = 1.6;
-const PULSE_PHASE_STEP = 0.9;
-const RING_WIDTH = 0.035;
-const RINGS = [
-  { radius: 1.3, opacity: 0.8 },
-  { radius: 2.0, opacity: 0.6 },
-  { radius: 2.7, opacity: 0.4 },
-];
+const CAMERA_FOV = 32;
+// Alto visible de la escena a la profundidad de la cabeza del pin (a 7 de distancia de la cámara) y su proyección con la cámara inclinada
+const VISIBLE_HEIGHT = 4.04;
+const PITCH_COS = 0.979;
+// El mismo recorrido que la imagen: un porcentaje de la altura del lienzo
+const RISE_UNITS = ((FLOAT_RISE_PERCENT / 100) * VISIBLE_HEIGHT) / PITCH_COS;
 
 type PinSceneOptions = {
   preserveDrawingBuffer: boolean;
@@ -39,7 +32,7 @@ type PinSceneOptions = {
 
 export type PinScene = {
   setDrawing: (drawing: boolean) => void;
-  // Un fotograma en reposo, sin inclinar y con los anillos sin latir: lo usa la página que exporta la imagen
+  // Un fotograma en reposo, con el pin abajo: lo usa la página que exporta la imagen
   renderStill: () => void;
   dispose: () => void;
 };
@@ -58,7 +51,7 @@ export function mountPinScene(
   renderer.setPixelRatio(Math.min(pixelRatio, MAX_PIXEL_RATIO));
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(32, 1, 0.1, 50);
+  const camera = new PerspectiveCamera(CAMERA_FOV, 1, 0.1, 50);
   camera.position.set(0, 2.1, 7.2);
   camera.lookAt(0, 0.6, 0);
   scene.add(new AmbientLight(0xffffff, 1.1));
@@ -79,35 +72,9 @@ export function mountPinScene(
   const tip = new Mesh(tipGeometry, amber);
   tip.rotation.x = Math.PI;
   tip.position.y = 0.72;
-  // El origen del grupo está en la punta: el pin se inclina apoyado en el suelo
   const pin = new Group();
   pin.add(head, tip);
   scene.add(pin);
-
-  const rings = RINGS.map(({ radius, opacity }) => {
-    const geometry = new RingGeometry(radius - RING_WIDTH, radius, 96);
-    const material = new MeshStandardMaterial({
-      color: AMBER,
-      emissive: AMBER,
-      emissiveIntensity: 0.6,
-      side: DoubleSide,
-      transparent: true,
-      opacity,
-    });
-    geometries.push(geometry);
-    materials.push(material);
-    const ring = new Mesh(geometry, material);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.02;
-    scene.add(ring);
-    return ring;
-  });
-
-  let pointerClient: { x: number; y: number } | null = null;
-  const onPointerMove = (event: PointerEvent) => {
-    pointerClient = { x: event.clientX, y: event.clientY };
-  };
-  window.addEventListener("pointermove", onPointerMove, { passive: true });
 
   let contextLost = false;
   const onLost = (event: Event) => {
@@ -133,28 +100,10 @@ export function mountPinScene(
   // El reloj avanza solo mientras se dibuja: al reanudar el pin sigue donde estaba
   let elapsed = 0;
   let lastTime: number | null = null;
-  const followed = { x: 0, y: 0 };
   const animate = (time: number) => {
-    const step = lastTime === null ? 0 : (time - lastTime) / 1000;
-    elapsed += step;
+    if (lastTime !== null) elapsed += (time - lastTime) / 1000;
     lastTime = time;
-    // El puntero se mide contra el lienzo, para que moverlo cerca del pin se note
-    const rect = canvas.getBoundingClientRect();
-    const target = pointerClient
-      ? {
-          x: (pointerClient.x - (rect.left + rect.width / 2)) / rect.width,
-          y: (pointerClient.y - (rect.top + rect.height / 2)) / rect.height,
-        }
-      : { x: 0, y: 0 };
-    const ease = 1 - Math.exp(-POINTER_FOLLOW_RATE * step);
-    followed.x += (target.x - followed.x) * ease;
-    followed.y += (target.y - followed.y) * ease;
-    const tilt = pinTilt(elapsed, followed);
-    pin.rotation.set(tilt.x, 0, tilt.z);
-    rings.forEach((ring, index) => {
-      const scale = 1 + PULSE_AMPLITUDE * Math.sin(elapsed * PULSE_RADIANS_PER_SECOND - index * PULSE_PHASE_STEP);
-      ring.scale.set(scale, scale, scale);
-    });
+    pin.position.y = pinRise(elapsed) * RISE_UNITS;
     renderer.render(scene, camera);
   };
 
@@ -164,13 +113,11 @@ export function mountPinScene(
       renderer.setAnimationLoop(drawing ? animate : null);
     },
     renderStill() {
-      pin.rotation.set(0, 0, 0);
-      rings.forEach((ring) => ring.scale.set(1, 1, 1));
+      pin.position.y = 0;
       renderer.render(scene, camera);
     },
     dispose() {
       renderer.setAnimationLoop(null);
-      window.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("webglcontextlost", onLost);
       resizeObserver.disconnect();
       geometries.forEach((geometry) => geometry.dispose());

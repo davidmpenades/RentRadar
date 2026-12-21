@@ -132,6 +132,8 @@ export function usePin3d({ scrollRef, sheetRef }: Pin3dRefs) {
     boxRef,
     canvasRef,
     is3d,
+    // Con el 3D parado (pausa, fuera de pantalla o pestaña oculta) las ondas se paran con él
+    frozen: is3d && !drawing,
     paused: state.paused,
     showsToggle: showsToggle(state),
     toggle: () => dispatch({ type: "toggle" }),

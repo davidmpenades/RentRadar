@@ -39,7 +39,7 @@ export function HomeCover({ scrollRef, sheetRef }: HomeCoverProps) {
             <img src={boat} alt="" width={640} height={640} loading="lazy" />
           </div>
           <div className="cover-inner">
-            <CoverPin boxRef={pin3d.boxRef} canvasRef={pin3d.canvasRef} is3d={pin3d.is3d} />
+            <CoverPin boxRef={pin3d.boxRef} canvasRef={pin3d.canvasRef} is3d={pin3d.is3d} frozen={pin3d.frozen} />
             <div className="cover-text">
               <h1 className="cover-title">{es.home.title}</h1>
               <p className="cover-subtitle">{es.home.subtitle}</p>
