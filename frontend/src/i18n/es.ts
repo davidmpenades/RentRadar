@@ -19,6 +19,7 @@ export const es = {
   },
   pin: {
     pause: "Pausar la animación",
+    resume: "Reanudar la animación",
   },
   footer: {
     credit: "Obra derivada de NGMEP CC-BY 4.0 ign.es",

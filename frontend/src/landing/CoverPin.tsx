@@ -32,10 +32,13 @@ type PinPauseButtonProps = {
   onToggle: () => void;
 };
 
+// El icono muestra la acción que hará el botón, no el estado en que está
 export function PinPauseButton({ paused, onToggle }: PinPauseButtonProps) {
   return (
-    <button type="button" aria-pressed={paused} onClick={onToggle} className="cover-pause">
-      {es.pin.pause}
+    <button type="button" aria-label={paused ? es.pin.resume : es.pin.pause} onClick={onToggle} className="cover-pause">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+        {paused ? <path d="M8 5v14l11-7z" /> : <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />}
+      </svg>
     </button>
   );
 }

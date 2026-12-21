@@ -120,14 +120,15 @@
   position: absolute;
   right: 16px;
   bottom: 16px;
-  min-height: 44px;
-  padding-inline: 16px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 1px solid var(--color-line-strong);
   border-radius: 12px;
-  background: rgb(10 16 32 / 0.8);
+  background: var(--color-night);
   color: var(--color-ink);
-  font: inherit;
-  font-weight: 600;
   cursor: pointer;
 }
 
