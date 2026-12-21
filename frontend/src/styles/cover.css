@@ -214,6 +214,9 @@
 
 .cover-photo-2 {
   display: none;
+  background-image: url("../assets/landing/boat.webp?no-inline");
+  background-position: center;
+  background-size: cover;
 }
 
 @media (min-width: 900px) {

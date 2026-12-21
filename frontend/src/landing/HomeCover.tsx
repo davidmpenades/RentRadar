@@ -3,7 +3,6 @@ import type { RefObject } from "react";
 import kayak960 from "../assets/cover/kayak-960.webp?no-inline";
 import kayak1600 from "../assets/cover/kayak-1600.webp?no-inline";
 import barbecue from "../assets/landing/barbecue.webp?no-inline";
-import boat from "../assets/landing/boat.webp?no-inline";
 import { es } from "../i18n/es";
 import { CoverPin, PinPauseButton } from "./CoverPin";
 import { usePin3d } from "./pin/usePin3d";
@@ -34,10 +33,8 @@ export function HomeCover({ scrollRef, sheetRef }: HomeCoverProps) {
           <div aria-hidden="true" className="cover-photo cover-photo-1">
             <img src={barbecue} alt="" width={640} height={640} />
           </div>
-          {/* Con lazy y oculta por debajo de 900 px, ahí no se pide */}
-          <div aria-hidden="true" className="cover-photo cover-photo-2">
-            <img src={boat} alt="" width={640} height={640} loading="lazy" />
-          </div>
+          {/* Fondo de CSS y oculta por debajo de 900 px: ahí no se descarga */}
+          <div aria-hidden="true" className="cover-photo cover-photo-2" />
           <div className="cover-inner">
             <CoverPin boxRef={pin3d.boxRef} canvasRef={pin3d.canvasRef} is3d={pin3d.is3d} frozen={pin3d.frozen} />
             <div className="cover-text">
