@@ -51,6 +51,7 @@ Valores de la dirección elegida. Lo que no figura aquí no se porta.
 - Primera: 38 % del ancho del escenario (24 % desde 900 px), proporción 4:3, radio 18 px, sombra `0 20px 50px rgb(0 0 0 / 0.45)`, giro de 4°, arriba 8 % (10 % desde 900 px) y a la derecha 6 % (8 %).
 - Segunda, solo desde 900 px: 22 % del ancho, giro de −5°, arriba 14 % y a la derecha 36 %.
 - Giros fijos, sin paralaje; se desvanecen con el resto del contenido.
+- Subtítulo bajo el titular: «Mira qué se alquila a pocos kilómetros de ti.», en la fuente de texto, sobre el mismo velo, y se desvanece con el resto del contenido.
 
 **Pin**
 - Escena:
@@ -63,7 +64,8 @@ Valores de la dirección elegida. Lo que no figura aquí no se porta.
   - **Sin el cilindro oscuro (el «ojo»)**, en la imagen y en el 3D.
 - Imagen: 480 × 453 px, fondo transparente y los anillos incluidos. Se ve a 220 px de ancho por debajo de 900 px y a 360 px desde ahí (a la derecha 8 % y abajo 6 % del escenario).
 - 3D:
-  - Gira a 0,6 rad/s, más hasta ±0,3 rad según la posición horizontal del puntero.
+  - Se inclina en X y en Z (no gira sobre Y: el pin es un sólido de revolución y ese giro no se ve): balanceo lento de ±0,2 rad aproximadamente y seguimiento del puntero de hasta ±0,3 rad, con el eje en la base. La imagen en reposo es la pose sin inclinar.
+  - Con movimiento reducido no se descarga: queda la imagen, quieta.
   - Los anillos laten con escala 1 ± 0,05, desfasados 0,9 rad entre sí.
   - Densidad de píxeles máxima de 1,5 y `powerPreference: "low-power"`.
 - Botón de pausa: 44 px de alto, relleno de 16 px, borde de 1 px `#7083b8`, radio de 12 px y fondo `rgb(10 16 32 / 0.8)`, a 16 px de la esquina inferior derecha del escenario. Su foco es un anillo blanco de 3 px con halo `#0a1020` de 2 px, porque va sobre la foto.
@@ -74,7 +76,6 @@ Valores de la dirección elegida. Lo que no figura aquí no se porta.
 - Panel del mapa de 400 px, no de 420: lo fijan sus pruebas.
 - La segunda foto de la portada es una de las del repositorio con su crédito, no la de la bicicleta de la maqueta, que no está en el repositorio.
 - No se portan:
-  - el párrafo bajo el titular: es texto nuevo y queda fuera de alcance;
   - el mapa pequeño ni «Más bienes cerca» de la ficha: son funciones nuevas;
   - los anillos en CSS ni su animación de entrada, porque los anillos van dentro de la imagen.
 
