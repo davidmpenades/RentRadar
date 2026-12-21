@@ -6,7 +6,7 @@ La dirección «Nocturno con recogida» se lleva al React, Tailwind v4 y CSS rea
 - **Tokens:** se cambian los valores de los tokens de `@theme` sin cambiar sus nombres. Los pocos usos que dejarían de leerse (`bg-white` con tinta clara, `text-white` sobre ámbar) pasan a tokens nuevos.
 - **Fuentes:** Unbounded y Manrope se autoalojan y solo se emite el subconjunto latin.
 - **Portada:** la foto del kayak a sangre se recoge en una tarjeta con una línea de tiempo de desplazamiento, la del contenedor que desplaza la portada (no el documento).
-- **Pin:** sale de una sola escena de three. La WebP se renderiza desde esa escena, sin el «ojo» y con los anillos. En pantalla ancha se sustituye por la versión 3D con `import()` dinámico, tras una decisión pura y un sondeo de WebGL2.
+- **Pin:** sale de una sola escena de three. La WebP se renderiza desde esa escena, sin el «ojo» y sin anillos: los anillos son ondas CSS, las mismas en las dos versiones. En pantalla ancha se sustituye por la versión 3D con `import()` dinámico, tras una decisión pura y un sondeo de WebGL2.
 - **Ficha y tarjetas:** la ficha reparte foto y datos desde 900 px. Los iconos 3D de categoría se retiran de toda la interfaz y, sin foto, queda una superficie neutra con la inicial.
 
 No cambian el backend, la API, las rutas, los textos (salvo los de RF-2 y RF-11) ni el orden de foco.
@@ -58,16 +58,19 @@ Valores de la dirección elegida. Lo que no figura aquí no se porta.
   - Cabeza esférica de radio 0,62 a la altura 1,55.
   - Punta en cono de radio 0,5 y altura 1,15, invertida, a la altura 0,72.
   - Material ámbar `#ffb547` con metalicidad 0,25 y rugosidad 0,35.
-  - Tres anillos en el suelo, de radios 1,3, 2,0 y 2,7, grosor 0,035, emisivo ámbar al 0,6 y opacidades 0,8, 0,6 y 0,4.
   - Cámara de 32° en (0; 2,1; 7,2) mirando a (0; 0,6; 0).
   - Luz ambiente blanca de 1,1 y direccional `#ffe2b0` de 3,2 en (3; 5; 4).
   - **Sin el cilindro oscuro (el «ojo»)**, en la imagen y en el 3D.
-- Imagen: 480 × 453 px, fondo transparente y los anillos incluidos. Se ve a 220 px de ancho por debajo de 900 px y a 360 px desde ahí (a la derecha 8 % y abajo 6 % del escenario).
+- Imagen: 480 × 453 px, fondo transparente y sin anillos. Se ve a 220 px de ancho por debajo de 900 px y a 360 px desde ahí (a la derecha 8 % y abajo 6 % del escenario).
 - 3D:
-  - Se inclina en X y en Z (no gira sobre Y: el pin es un sólido de revolución y ese giro no se ve): balanceo lento de ±0,2 rad aproximadamente y seguimiento del puntero de hasta ±0,3 rad, con el eje en la base. La imagen en reposo es la pose sin inclinar.
+  - Flota: sube y baja en vertical con la curva senoidal de la imagen, ciclo de 2,4 s y 3 % de la altura del lienzo (unos 10 px a 1280). No gira, no se inclina y no sigue el puntero. El reposo es abajo, la misma pose que la imagen.
   - Con movimiento reducido no se descarga: queda la imagen, quieta.
-  - Los anillos laten con escala 1 ± 0,05, desfasados 0,9 rad entre sí.
   - Densidad de píxeles máxima de 1,5 y `powerPreference: "low-power"`.
+- Ondas (CSS, las mismas con la imagen y con el 3D):
+  - Cuatro elipses concéntricas dentro del bloque del pin, con la perspectiva de la cámara de la escena: radios del suelo 0,5; 1,3; 2,0; 2,7 y 3,4 como estados de una onda (opacidad 0; 0,8; 0,6; 0,4 y 0). Cada elipse recorre un tramo entre dos estados consecutivos en cada ciclo, así que al terminar un ciclo el conjunto es idéntico al del reposo (tres anillos visibles) y la onda de entrada nace en el centro cuando el pin llega abajo.
+  - Solo `transform` y `opacity`; el borde es fijo y las elipses se dimensionan en el estado mayor y solo se reducen.
+  - Con la imagen: el pin flota en CSS y todo corre 2 ciclos (4,8 s) y se detiene en reposo. Con el 3D: las ondas corren sin fin, nacen a la vez que el 3D empieza a dibujar, y se detienen en pausa y cuando el 3D no se dibuja (fuera de la pantalla, bajo la hoja o con la pestaña oculta).
+  - Con movimiento reducido o sin el efecto de recogida, sin animación: los tres anillos del reposo.
 - Botón de pausa: 44 px de alto, relleno de 16 px, borde de 1 px `#7083b8`, radio de 12 px y fondo `rgb(10 16 32 / 0.8)`, a 16 px de la esquina inferior derecha del escenario. Su foco es un anillo blanco de 3 px con halo `#0a1020` de 2 px, porque va sobre la foto.
 
 **Desviaciones deliberadas de la maqueta (no son huecos)**
@@ -77,7 +80,7 @@ Valores de la dirección elegida. Lo que no figura aquí no se porta.
 - La segunda foto de la portada es una de las del repositorio con su crédito, no la de la bicicleta de la maqueta, que no está en el repositorio.
 - No se portan:
   - el mapa pequeño ni «Más bienes cerca» de la ficha: son funciones nuevas;
-  - los anillos en CSS ni su animación de entrada, porque los anillos van dentro de la imagen.
+  - la animación de entrada de los anillos de la maqueta (las ondas de RF-10 la sustituyen).
 
 ## Archivos y responsabilidades
 | Archivo | Crea/Modifica | Responsabilidad | RF |
@@ -95,7 +98,7 @@ Valores de la dirección elegida. Lo que no figura aquí no se porta.
 | frontend/src/landing/pin/pinScene.ts | C | Único módulo que importa three (clases con nombre): monta la escena, dibuja con `setAnimationLoop`, avisa de `webglcontextlost` y libera todo al desmontar | RF-9, RF-10, RF-11 |
 | frontend/src/landing/pin/render.html y render.ts | C | Página solo de desarrollo, fuera de la entrada del build: monta la escena a 480 × 453, densidad 1, `preserveDrawingBuffer: true` y fondo transparente, para exportar la WebP | RF-9 |
 | frontend/src/landing/pin/pinDecision.ts (+ .test.ts) | C | `shouldLoadPin3d` y `saveDataOf`, puras | RF-10, RF-5 |
-| frontend/src/landing/pin/pinTilt.ts (+ .test.ts) | C | `pinTilt(tiempo, puntero)`: inclinación en X y Z del pin, balanceo lento más seguimiento del puntero, pura | RF-10 |
+| frontend/src/landing/pin/pinFloat.ts (+ .test.ts) | C | `pinRise(tiempo)`: altura del pin entre 0 y 1 con la curva senoidal del ciclo, pura; fija el ciclo y el recorrido que copia cover.css | RF-10 |
 | frontend/src/landing/pin/pinState.ts (+ .test.ts) | C | Reductor del pin (imagen, cargando, 3D, pausa, visibilidad) y `pinOnScreen`, puras | RF-11, RF-10 |
 | frontend/src/landing/pin/usePin3d.ts | C | Lee las señales al montar, sondea WebGL2, hace el `import()`, escucha el desplazamiento, `visibilitychange` y `vite:preloadError`, y limpia | RF-10, RF-11 |
 | frontend/src/landing/HomeCover.tsx y landing/CoverPin.tsx | C | Escenario con la foto, velo, fotos con rotación, titular, pin (imagen o lienzo) y botón de pausa | RF-4, RF-9, RF-11 |
@@ -195,7 +198,7 @@ Sin cambios. Las fotos de los bienes siguen llegando por las rutas públicas de 
 | Organización del pin | a) dentro de la feature de portada: `landing/pin/` (escena, decisión, estado, hook, render) y `landing/HomeCover.tsx` · b) carpeta `hero/` nueva · c) `ui/three/` compartido | a | b parte una sola feature en dos carpetas; c es una abstracción especulativa con un solo uso | Ninguno |
 | Tipos de three | a) `@types/three` exacto como dependencia de desarrollo (pide aprobación) · b) declaración local mínima de las clases usadas · c) `any` o `@ts-expect-error` | b, salvo que three 0.187.0 traiga sus tipos (se comprueba en T1) | a es una dependencia que el responsable no ha aprobado; c rompe el modo estricto | Unas 40 líneas que mantener y pueden desviarse de la API real |
 | WebP del pin y procedencia | a) página de desarrollo en `landing/pin/render.html` con la misma escena; `toDataURL("image/webp")` leído desde DevTools, decodificado a `assets/cover/pin.webp`, y procedencia en `assets/cover/README.md` · b) render sin cabeza en Node · c) retocar la WebP de la maqueta | a | b necesita dependencias de GL nuevas; c no sale de la misma escena (incumple RF-9) | La página se versiona y no entra en dist |
-| Anillos del pin | a) renderizados dentro de la WebP desde la escena · b) anillos CSS ajustados a la cámara (maqueta) | a | b es un segundo movimiento (la animación de entrada) y un ajuste frágil a una cámara | La imagen no late; el 3D sí |
+| Anillos del pin | a) renderizados dentro de la WebP desde la escena · b) elipses CSS ajustadas a la cámara | b (decisión del responsable: ondas de agua en las dos versiones) | a no se puede animar con la imagen y obligaba a dos movimientos distintos | Un ajuste a la cámara que, si cambia, hay que recalcular; el pin.webp se regenera sin anillos |
 | Visibilidad del 3D | a) `pinOnScreen` pura sobre rectángulos tras desplazar, más `visibilitychange` · b) IntersectionObserver con `rootMargin` negativo · c) centinela en CSS | a | b no ve la hoja ni el desvanecido; c duplica el rango del desvanecido | Una lectura de dos rectángulos y un estilo por fotograma, solo en pantalla ancha y con el 3D activo |
 | Ficha ancha | a) rejilla con áreas y el DOM igual (título, foto, datos) · b) título dentro de la columna de datos con tarjeta pegajosa (maqueta) · c) título encima de las dos columnas | a | b cambia el orden de lectura; c deja la columna de datos más corta y peor reparto | Sin tarjeta pegajosa |
 | Logo de la cabecera | a) SVG ámbar en línea en TopBar, e `icon.svg` intacto como favicon · b) mantener el `icon.svg` azul · c) recolorear `icon.svg` | a | b deja dos acentos; c rompe `icon.test` (silueta 3:1 sobre blanco en la pestaña) | Se borra la aserción del `img` de 36 × 36 en TopBar.test |
