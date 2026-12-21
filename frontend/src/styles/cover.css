@@ -61,25 +61,11 @@
   aspect-ratio: 480 / 453;
 }
 
-.cover-pin img,
-.cover-pin canvas {
+.cover-pin img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-}
-
-/* inherit y no visible: así lienzo e imagen siguen la visibilidad del bloque que se desvanece */
-.cover-pin canvas {
-  visibility: hidden;
-}
-
-.cover-pin.is-3d canvas {
-  visibility: inherit;
-}
-
-.cover-pin.is-3d img {
-  visibility: hidden;
 }
 
 /* Elipses del suelo con la perspectiva de la cámara de la escena, dimensionadas en el estado mayor para que solo se reduzcan */
@@ -299,7 +285,7 @@
   }
 }
 
-/* Con la imagen, dos ciclos (4,8 s) y queda en reposo; con el 3D corren sin fin y se paran con él */
+/* Dos ciclos (4,8 s) y reposo; con pantalla ancha y puntero fino corren sin fin y se paran con la pausa, fuera de pantalla o con la pestaña oculta */
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
     .cover-pin img {
@@ -310,10 +296,12 @@
       animation: cover-ripple 2.4s linear 2;
     }
 
-    .cover-pin.is-3d .cover-ripple {
+    .cover-pin.is-endless img,
+    .cover-pin.is-endless .cover-ripple {
       animation-iteration-count: infinite;
     }
 
+    .cover-pin.is-frozen img,
     .cover-pin.is-frozen .cover-ripple {
       animation-play-state: paused;
     }

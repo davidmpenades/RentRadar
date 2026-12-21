@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  // Avisos de las dependencias empaquetadas (three es MIT y exige conservar el suyo), en la raíz y sin carpeta con punto
+  // Avisos de licencia de las dependencias empaquetadas (MIT y BSD exigen conservarlos), en la raíz y sin carpeta con punto
   build: { license: { fileName: "third-party-licenses.md" } },
   server: {
     host: "localhost",

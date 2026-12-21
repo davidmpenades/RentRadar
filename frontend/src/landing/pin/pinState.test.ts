@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   INITIAL_PIN_STATE,
-  isDrawing,
+  isMoving,
   pinOnScreen,
   pinReducer,
   showsToggle,
@@ -11,58 +11,51 @@ import {
 } from "./pinState";
 
 const run = (events: PinEvent[], from: PinState = INITIAL_PIN_STATE) => events.reduce(pinReducer, from);
-const running = run([{ type: "start" }, { type: "firstFrame" }, { type: "seen", onScreen: true }]);
+const running = run([{ type: "start" }, { type: "seen", onScreen: true }]);
 
 describe("pinReducer", () => {
-  it("empieza en imagen, sin dibujar y sin botón", () => {
-    expect(INITIAL_PIN_STATE.mode).toBe("image");
-    expect(isDrawing(INITIAL_PIN_STATE)).toBe(false);
+  it("empieza con el movimiento acotado, sin botón y sin nada en marcha", () => {
+    expect(INITIAL_PIN_STATE.endless).toBe(false);
+    expect(isMoving(INITIAL_PIN_STATE)).toBe(false);
     expect(showsToggle(INITIAL_PIN_STATE)).toBe(false);
   });
 
-  it("al empezar a descargar sigue con la imagen y sin botón", () => {
-    const loading = run([{ type: "start" }]);
-    expect(loading.mode).toBe("loading");
-    expect(showsToggle(loading)).toBe(false);
-    expect(isDrawing(run([{ type: "seen", onScreen: true }], loading))).toBe(false);
+  it("al empezar el movimiento sin fin enseña el botón, pero no corre hasta medir que se ve", () => {
+    const started = run([{ type: "start" }]);
+    expect(showsToggle(started)).toBe(true);
+    expect(isMoving(started)).toBe(false);
   });
 
-  it("pasa a 3D solo después del primer fotograma de una descarga en curso", () => {
-    expect(run([{ type: "firstFrame" }]).mode).toBe("image");
-    expect(run([{ type: "start" }, { type: "firstFrame" }]).mode).toBe("3d");
-  });
-
-  it("dibuja y enseña el botón en 3D, en pantalla y con la página visible", () => {
-    expect(isDrawing(running)).toBe(true);
+  it("corre y enseña el botón sin fin, en pantalla y con la página visible", () => {
+    expect(isMoving(running)).toBe(true);
     expect(showsToggle(running)).toBe(true);
   });
 
   it("pausa y reanuda", () => {
     const paused = pinReducer(running, { type: "toggle" });
     expect(paused.paused).toBe(true);
-    expect(isDrawing(paused)).toBe(false);
+    expect(isMoving(paused)).toBe(false);
     expect(showsToggle(paused)).toBe(true);
     const resumed = pinReducer(paused, { type: "toggle" });
     expect(resumed.paused).toBe(false);
-    expect(isDrawing(resumed)).toBe(true);
+    expect(isMoving(resumed)).toBe(true);
   });
 
-  it("no pausa nada mientras no hay 3D", () => {
+  it("no pausa nada mientras el movimiento no es sin fin", () => {
     expect(run([{ type: "toggle" }]).paused).toBe(false);
-    expect(run([{ type: "start" }, { type: "toggle" }]).paused).toBe(false);
   });
 
-  it("deja de dibujar fuera de pantalla o bajo la hoja y vuelve al volver", () => {
+  it("se detiene fuera de pantalla o bajo la hoja y vuelve al volver", () => {
     const hidden = pinReducer(running, { type: "seen", onScreen: false });
-    expect(isDrawing(hidden)).toBe(false);
+    expect(isMoving(hidden)).toBe(false);
     expect(showsToggle(hidden)).toBe(true);
-    expect(isDrawing(pinReducer(hidden, { type: "seen", onScreen: true }))).toBe(true);
+    expect(isMoving(pinReducer(hidden, { type: "seen", onScreen: true }))).toBe(true);
   });
 
-  it("deja de dibujar con la página oculta y vuelve al mostrarse", () => {
+  it("se detiene con la página oculta y vuelve al mostrarse", () => {
     const hidden = pinReducer(running, { type: "pageVisibility", hidden: true });
-    expect(isDrawing(hidden)).toBe(false);
-    expect(isDrawing(pinReducer(hidden, { type: "pageVisibility", hidden: false }))).toBe(true);
+    expect(isMoving(hidden)).toBe(false);
+    expect(isMoving(pinReducer(hidden, { type: "pageVisibility", hidden: false }))).toBe(true);
   });
 
   it("una pausa se conserva aunque el pin salga y vuelva a verse", () => {
@@ -71,25 +64,10 @@ describe("pinReducer", () => {
       running,
     );
     expect(state.paused).toBe(true);
-    expect(isDrawing(state)).toBe(false);
+    expect(isMoving(state)).toBe(false);
   });
 
-  it("vuelve a la imagen y quita el botón si falla la descarga", () => {
-    const failed = run([{ type: "start" }, { type: "failed" }]);
-    expect(failed.mode).toBe("image");
-    expect(showsToggle(failed)).toBe(false);
-    expect(isDrawing(failed)).toBe(false);
-  });
-
-  it("vuelve a la imagen y quita el botón si se pierde el contexto en 3D", () => {
-    const lost = pinReducer(pinReducer(running, { type: "toggle" }), { type: "failed" });
-    expect(lost.mode).toBe("image");
-    expect(lost.paused).toBe(false);
-    expect(showsToggle(lost)).toBe(false);
-    expect(isDrawing(lost)).toBe(false);
-  });
-
-  it("un segundo start no saca al pin del 3D", () => {
+  it("un segundo start no cambia el estado", () => {
     expect(pinReducer(running, { type: "start" })).toBe(running);
   });
 

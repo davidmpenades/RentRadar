@@ -9,13 +9,8 @@
 - Se importan siempre con `?no-inline`, para que salgan como ficheros y nunca en base64 dentro del JavaScript ni del CSS.
 
 ## pin.webp
-- Qué es: el pin de la marca, de 480 × 453 px, con fondo transparente y sin anillos: las ondas del suelo son elipses CSS (`cover.css`), las mismas con esta imagen y con el 3D.
-- Procedencia: render de la escena propia de `src/landing/pin/pinScene.ts`, la misma que dibuja la versión tridimensional. No lleva ningún recurso de terceros.
-- Calidad y tamaño: WebP con alfa, calidad 0,9 (`toDataURL("image/webp", 0.9)`), unos 3,5 kB. Sin EXIF, XMP ni perfil de color.
-
-### Cómo regenerarla
-1. Arranca el servidor de desarrollo del frontend (`npm run dev`) y abre `/src/landing/pin/render.html`. El lienzo de la izquierda es el fotograma en reposo (pin abajo), con la densidad de píxeles en 1.
-2. En la consola del navegador, `window.pinRender.toDataUrl()` devuelve la imagen como `data:image/webp;base64,…`.
-3. Decodifica el base64 y guárdalo como `pin.webp`.
-4. Chrome añade un bloque `ICCP` (perfil sRGB): se quita del contenedor RIFF, se borra el bit de perfil (0x20) de las banderas del bloque `VP8X` y se actualiza el tamaño del RIFF, sin recodificar los píxeles.
-5. Comprueba con `npx vitest run src/landing/coverAssets.test.ts`.
+- Qué es: el pin de la marca, de 480 × 453 px, con fondo transparente y sin anillos: el CSS (`cover.css`) lo hace flotar y dibuja las ondas del suelo como elipses.
+- Procedencia: render de una escena propia (esfera y cono ámbar, cámara de 32°), hecho una vez con three.js 0.187.0, que ya no es dependencia. La escena está en la historia de git, en el commit `f208875`. No lleva ningún recurso de terceros.
+- Calidad y tamaño: WebP con alfa, calidad 0,9, unos 3,5 kB. Sin EXIF, XMP ni perfil de color (se quitó el bloque `ICCP` del contenedor sin recodificar los píxeles).
+- Huella (sha256): `b6f39967e2e8aaca3569943db5662e23e602b680fe8d097b8bc2f47c8afd7964`
+- Si hay que cambiarlo, se rehace la imagen con esa escena o con otra herramienta y se comprueba con `npx vitest run src/landing/coverAssets.test.ts`.

@@ -5,7 +5,7 @@ import kayak1600 from "../assets/cover/kayak-1600.webp?no-inline";
 import barbecue from "../assets/landing/barbecue.webp?no-inline";
 import { es } from "../i18n/es";
 import { CoverPin, PinPauseButton } from "./CoverPin";
-import { usePin3d } from "./pin/usePin3d";
+import { usePinMotion } from "./pin/usePinMotion";
 
 type HomeCoverProps = {
   scrollRef: RefObject<HTMLElement | null>;
@@ -14,7 +14,7 @@ type HomeCoverProps = {
 
 // Portada recogida: la foto a sangre con el titular, el pin y dos fotos con giro, todo decorativo menos el titular
 export function HomeCover({ scrollRef, sheetRef }: HomeCoverProps) {
-  const pin3d = usePin3d({ scrollRef, sheetRef });
+  const motion = usePinMotion({ scrollRef, sheetRef });
   return (
     <div className="cover">
       <div className="cover-stage">
@@ -36,13 +36,13 @@ export function HomeCover({ scrollRef, sheetRef }: HomeCoverProps) {
           {/* Fondo de CSS y oculta por debajo de 900 px: ahí no se descarga */}
           <div aria-hidden="true" className="cover-photo cover-photo-2" />
           <div className="cover-inner">
-            <CoverPin boxRef={pin3d.boxRef} canvasRef={pin3d.canvasRef} is3d={pin3d.is3d} frozen={pin3d.frozen} />
+            <CoverPin boxRef={motion.boxRef} endless={motion.endless} frozen={motion.frozen} />
             <div className="cover-text">
               <h1 className="cover-title">{es.home.title}</h1>
               <p className="cover-subtitle">{es.home.subtitle}</p>
             </div>
           </div>
-          {pin3d.showsToggle && <PinPauseButton paused={pin3d.paused} onToggle={pin3d.toggle} />}
+          {motion.showsToggle && <PinPauseButton paused={motion.paused} onToggle={motion.toggle} />}
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 export type PinState = {
-  mode: "image" | "loading" | "3d";
+  endless: boolean;
   paused: boolean;
   onScreen: boolean;
   pageHidden: boolean;
@@ -7,25 +7,19 @@ export type PinState = {
 
 export type PinEvent =
   | { type: "start" }
-  | { type: "firstFrame" }
-  | { type: "failed" }
   | { type: "toggle" }
   | { type: "seen"; onScreen: boolean }
   | { type: "pageVisibility"; hidden: boolean };
 
-// No se dibuja hasta que se mide que el pin se ve
-export const INITIAL_PIN_STATE: PinState = { mode: "image", paused: false, onScreen: false, pageHidden: false };
+// No corre hasta que se mide que el pin se ve
+export const INITIAL_PIN_STATE: PinState = { endless: false, paused: false, onScreen: false, pageHidden: false };
 
 export function pinReducer(state: PinState, event: PinEvent): PinState {
   switch (event.type) {
     case "start":
-      return state.mode === "image" ? { ...state, mode: "loading" } : state;
-    case "firstFrame":
-      return state.mode === "loading" ? { ...state, mode: "3d" } : state;
-    case "failed":
-      return { ...state, mode: "image", paused: false };
+      return state.endless ? state : { ...state, endless: true };
     case "toggle":
-      return state.mode === "3d" ? { ...state, paused: !state.paused } : state;
+      return state.endless ? { ...state, paused: !state.paused } : state;
     case "seen":
       return state.onScreen === event.onScreen ? state : { ...state, onScreen: event.onScreen };
     case "pageVisibility":
@@ -33,10 +27,10 @@ export function pinReducer(state: PinState, event: PinEvent): PinState {
   }
 }
 
-export const isDrawing = ({ mode, paused, onScreen, pageHidden }: PinState): boolean =>
-  mode === "3d" && !paused && onScreen && !pageHidden;
+export const isMoving = ({ endless, paused, onScreen, pageHidden }: PinState): boolean =>
+  endless && !paused && onScreen && !pageHidden;
 
-export const showsToggle = ({ mode }: PinState): boolean => mode === "3d";
+export const showsToggle = ({ endless }: PinState): boolean => endless;
 
 type PinView = {
   pinTop: number;
