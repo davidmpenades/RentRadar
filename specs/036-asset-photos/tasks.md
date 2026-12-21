@@ -54,7 +54,7 @@ Reglas para todas las tareas:
     - `POST /api/v1/assets/<id>/publish/` cumple el contrato;
     - contrato y tipos regenerados;
     - mutaciones M12 a M16 hechas.
-- [ ] **T4. Fotos de la lista propia, marca del centro y lectura privada de imágenes.** RF-10, RF-11
+- [x] **T4. Fotos de la lista propia, marca del centro y lectura privada de imágenes.** RF-10, RF-11
   - Toca seguridad y privacidad: sí.
   - Commit: `feat(photos): let the owner list and read the photos of their assets`
   - Primero los tests:

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MAX_PHOTOS, photoSchema } from "./assetDetail";
 import { hasJsonContentType } from "./http";
 import type { FailureKind } from "./publicAssets";
 import type { components } from "./schema.gen";
@@ -32,7 +33,8 @@ const REQUEST_TIMEOUT_MS = 10_000;
 
 const { public_id, title, category_slug, category_name, price, currency, price_unit } = publicAssetSchema.shape;
 
-// Los siete campos comunes se validan igual que en la lista pública; el estado solo admite los dos valores del bien
+// Los siete campos comunes se validan igual que en la lista pública; el estado solo admite los dos valores del bien.
+// Las fotos van en orden de subida y la marca solo es cierta en un bien en pausa cuyo punto es el centro del municipio
 export const ownAssetSchema = z.strictObject({
   public_id,
   title,
@@ -42,6 +44,11 @@ export const ownAssetSchema = z.strictObject({
   currency,
   price_unit,
   status: z.enum(["active", "paused"]),
+  photos: z
+    .array(photoSchema)
+    .max(MAX_PHOTOS)
+    .refine((photos) => new Set(photos.map((photo) => photo.public_id)).size === photos.length),
+  location_is_municipality_center: z.boolean(),
 });
 
 export const ownAssetListSchema = z.strictObject({

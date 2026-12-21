@@ -1,14 +1,16 @@
 from django.http import HttpResponse
 from django.utils import timezone
-from django.utils.cache import patch_cache_control
+from django.utils.cache import patch_cache_control, patch_vary_headers
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, Throttled
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
+from apps.assets.selectors import AccessLevel, asset_access
 from apps.core.api import ApiError
 from apps.core.csrf import CsrfEnforcedMixin, SessionAfterCsrfAuthentication
 from apps.core.middleware import mark_response_cookieless
@@ -26,7 +28,7 @@ from apps.photos.errors import (
     UploadWindowExceeded,
 )
 from apps.photos.rules import PHOTO_SIZES, parse_photo_size, parse_public_id
-from apps.photos.selectors import visible_photo_key
+from apps.photos.selectors import owned_photo_key, visible_photo_key
 from apps.photos.serializers import (
     PhotoErrorSerializer,
     PhotoPreviewSerializer,
@@ -328,3 +330,83 @@ class PublicAssetPhotoView(APIView):
         # También los errores: Session y CSRF les añadirían cookies que nadie necesita
         response = super().finalize_response(request, response, *args, **kwargs)
         return mark_response_cookieless(response)
+
+
+class OwnPhotoThrottle(UserRateThrottle):
+    # La tasa va en la clase: THROTTLE_RATES se lee al importar y no se puede cambiar
+    rate = "300/min"
+    scope = "own_photos"
+
+
+class OwnAssetPhotoView(CsrfEnforcedMixin, APIView):
+    # Un GET no exige token, pero la guarda del URLconf pide esta autenticación
+    csrf_before_authentication = True
+    # Un GET con cuerpo excesivo o troceado se rechaza, como en el resto de fotos
+    limits_request_body = True
+    authentication_classes = [SessionAfterCsrfAuthentication]
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [OwnPhotoThrottle]
+    http_method_names = ["get", "head"]
+
+    @extend_schema(
+        operation_id="getOwnAssetPhoto",
+        tags=["photos"],
+        # La misma cookie de sesión que el resto; la clase propia no tiene esquema
+        auth=[{"cookieAuth": []}],
+        parameters=[
+            ASSET_ID,
+            PHOTO_ID,
+            OpenApiParameter(
+                "size",
+                OpenApiTypes.STR,
+                OpenApiParameter.PATH,
+                enum=list(PHOTO_SIZES),
+                description="Versión de la foto: grande o miniatura.",
+            ),
+        ],
+        responses={
+            (200, "image/webp"): OpenApiTypes.BINARY,
+            400: ApiErrorSerializer,
+            401: ApiErrorSerializer,
+            403: ApiErrorSerializer,
+            404: ApiErrorSerializer,
+            405: ApiErrorSerializer,
+            429: ApiErrorSerializer,
+            503: ApiErrorSerializer,
+        },
+    )
+    def get(self, request, asset_id, photo_id, size):
+        asset_public_id = parse_public_id(asset_id)
+        if asset_public_id is None:
+            raise ApiError("invalid_parameters", {"asset_id": "asset_id_invalid"})
+        photo_public_id = parse_public_id(photo_id)
+        if photo_public_id is None:
+            raise ApiError("invalid_parameters", {"photo_id": "photo_id_invalid"})
+        version = parse_photo_size(size)
+        if version is None:
+            raise ApiError("invalid_parameters", {"size": "size_invalid"})
+        # Ajeno y pausado e inexistente dan el mismo 404; ajeno y visible, 403
+        access = asset_access(public_id=asset_public_id, user_id=request.user.pk)
+        if access.level is AccessLevel.NOT_VISIBLE:
+            raise NotFound()
+        if access.level is not AccessLevel.OWNER:
+            raise PermissionDenied()
+        key = owned_photo_key(
+            owner_id=request.user.pk,
+            asset_public_id=asset_public_id,
+            photo_public_id=photo_public_id,
+        )
+        if key is None:
+            raise NotFound()
+        try:
+            data = read_photo(photo_storage(), key, version)
+        except PhotoStorageUnavailable:
+            raise ApiError("service_busy") from None
+        if data is None:
+            raise NotFound()
+        # Bytes y no FileResponse: este pondría el nombre del fichero (la clave)
+        response = HttpResponse(data, content_type="image/webp")
+        # Privada: la cookie decide quién la lee y ninguna caché compartida la guarda
+        patch_cache_control(response, no_store=True)
+        patch_vary_headers(response, ("Cookie",))
+        return response

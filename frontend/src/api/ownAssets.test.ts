@@ -8,6 +8,7 @@ import {
   ownAssetSchema,
   type OwnAssetsFetchInit,
 } from "./ownAssets";
+import { MAX_PHOTOS } from "./assetDetail";
 import { MAX_ASSETS } from "./validate";
 
 const TIMEOUT_MS = 10_000;
@@ -56,8 +57,14 @@ function ownAsset(overrides: Record<string, unknown> = {}) {
     currency: "EUR",
     price_unit: "day",
     status: "active",
+    photos: [],
+    location_is_municipality_center: false,
     ...overrides,
   };
+}
+
+function photo(overrides: Record<string, unknown> = {}) {
+  return { public_id: crypto.randomUUID(), width: 1600, height: 1200, ...overrides };
 }
 
 function list(results: unknown[] = [ownAsset()], incomplete = false) {
@@ -168,6 +175,24 @@ describe("una respuesta válida", () => {
   });
 });
 
+describe("las fotos y la marca del centro", () => {
+  it("acepta entre 0 y 10 fotos en el orden recibido y la marca", async () => {
+    const photos = Array.from({ length: MAX_PHOTOS }, () => photo());
+    const body = list([ownAsset({ photos, location_is_municipality_center: true, status: "paused" }), ownAsset()]);
+    const { fetchList } = setup(answer(jsonResponse(body)));
+
+    const outcome = await fetchList();
+
+    expect(outcome).toEqual({ kind: "loaded", list: body });
+    if (outcome.kind === "loaded") expect(outcome.list.results[0]?.photos.map((p) => p.public_id)).toEqual(photos.map((p) => p.public_id));
+  });
+
+  it("el esquema no deja pasar ninguna coordenada", () => {
+    expect(ownAssetSchema.safeParse(ownAsset({ latitude: 40.4 })).success).toBe(false);
+    expect(ownAssetSchema.safeParse(ownAsset({ exact_location: { latitude: 40.4, longitude: -3.7 } })).success).toBe(false);
+  });
+});
+
 describe("una respuesta inválida", () => {
   const invalid = [
     ["un bien con latitude de más", list([ownAsset({ latitude: 39.4 })])],
@@ -178,6 +203,15 @@ describe("una respuesta inválida", () => {
     ["un bien sin título", list([ownAsset({ title: undefined })])],
     ["un status desconocido", list([ownAsset({ status: "archived" })])],
     ["un status que no es texto", list([ownAsset({ status: 1 })])],
+    ["un bien sin photos", list([ownAsset({ photos: undefined })])],
+    ["photos que no es una lista", list([ownAsset({ photos: {} })])],
+    ["más de 10 fotos", list([ownAsset({ photos: Array.from({ length: MAX_PHOTOS + 1 }, () => photo()) })])],
+    ["fotos con el mismo id", list([ownAsset({ photos: [photo({ public_id: "5b1c5d50-2f9f-4a0a-8a43-0e2f3d7c9c11" }), photo({ public_id: "5b1c5d50-2f9f-4a0a-8a43-0e2f3d7c9c11" })] })])],
+    ["una foto con storage_key de más", list([ownAsset({ photos: [photo({ storage_key: "a".repeat(32) })] })])],
+    ["una foto sin width", list([ownAsset({ photos: [photo({ width: undefined })] })])],
+    ["una foto con un id que no es un UUID", list([ownAsset({ photos: [photo({ public_id: "uno" })] })])],
+    ["un bien sin la marca del centro", list([ownAsset({ location_is_municipality_center: undefined })])],
+    ["una marca del centro que no es booleana", list([ownAsset({ location_is_municipality_center: "yes" })])],
     ["un precio con un solo decimal", list([ownAsset({ price: "12.3" })])],
     ["un precio NaN", list([ownAsset({ price: "NaN" })])],
     ["un precio numérico", list([ownAsset({ price: 12.5 })])],
@@ -350,5 +384,9 @@ describe("esquema Zod frente a openapi.json", () => {
     const component = schemas.OwnAsset;
     expect(keysOf(ownAssetSchema.shape)).toEqual(keysOf(component.properties));
     expect(keysOf(ownAssetSchema.shape)).toEqual([...component.required].sort());
+  });
+
+  it("el máximo de fotos es el del contrato", () => {
+    expect(schemas.OwnAsset.properties.photos.maxItems).toBe(MAX_PHOTOS);
   });
 });

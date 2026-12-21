@@ -38,7 +38,7 @@ from apps.core.request_body import read_json_object
 from apps.core.serializers import ApiErrorSerializer, FieldErrorSerializer
 from apps.core.throttling import IpRateThrottle
 from apps.photos.rules import parse_public_id
-from apps.photos.selectors import photos_of_visible_asset
+from apps.photos.selectors import photos_of_owned_assets, photos_of_visible_asset
 
 PUBLIC_LIST_LIMIT = 200
 PUBLIC_LIST_MAX_AGE = 60
@@ -194,9 +194,14 @@ class OwnAssetListView(CsrfEnforcedMixin, APIView):
         rows, incomplete = assets_owned_by(
             owner_id=request.user.pk, limit=OWN_LIST_LIMIT
         )
+        photos = photos_of_owned_assets(
+            owner_id=request.user.pk,
+            asset_public_ids=[row["public_id"] for row in rows],
+        )
+        results = [{**row, "photos": photos.get(row["public_id"], [])} for row in rows]
         response = Response(
             {
-                "results": OwnAssetSerializer(rows, many=True).data,
+                "results": OwnAssetSerializer(results, many=True).data,
                 "incomplete": incomplete,
             }
         )

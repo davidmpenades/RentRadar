@@ -1,5 +1,16 @@
 from django.contrib.gis.db.models import GeometryField
-from django.db.models import Case, FloatField, Func, IntegerField, Q, Value, When
+from django.db.models import (
+    BooleanField,
+    Case,
+    Exists,
+    FloatField,
+    Func,
+    IntegerField,
+    OuterRef,
+    Q,
+    Value,
+    When,
+)
 from django.db.models.functions import Cast, Collate
 
 from apps.places.models import Municipality
@@ -13,6 +24,23 @@ SUGGESTION_FIELDS = (
     "longitude",
     "area_hectares",
 )
+
+# Grados: la geography de PostGIS devuelve las coordenadas con un error menor
+CENTER_TOLERANCE_DEGREES = 1e-6
+
+
+def municipality_center_at(outer: str) -> Exists:
+    # Para anotar cada bien con si su punto es el centro de algún municipio, en la
+    # misma consulta; «outer» es la columna geography del punto en la consulta de fuera
+    in_degrees = Cast(OuterRef(outer), GeometryField())
+    at_the_point = Func(
+        Cast("location", GeometryField()),
+        in_degrees,
+        Value(CENTER_TOLERANCE_DEGREES),
+        function="ST_DWithin",
+        output_field=BooleanField(),
+    )
+    return Exists(Municipality.objects.filter(at_the_point))
 
 
 def suggest_municipalities(*, text: str, limit: int) -> list[dict]:

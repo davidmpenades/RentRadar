@@ -16,6 +16,7 @@ STORE_OF = {
     "PublicAssetDetailThrottle": "default",
     "OwnAssetListThrottle": "default",
     "PublicPhotoThrottle": "default",
+    "OwnPhotoThrottle": "default",
     "MunicipalitySuggestionThrottle": "default",
     "RegistrationThrottle": "default",
     "LoginIpThrottle": "login",

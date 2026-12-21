@@ -1,7 +1,10 @@
+from collections import defaultdict
+
 from django.db.models import OuterRef, Subquery
 
 from apps.assets.visibility import visible_asset_condition
 from apps.photos.models import Photo
+from apps.photos.rules import MAX_PHOTOS_PER_ASSET
 
 _VISIBLE = visible_asset_condition("asset__")
 
@@ -31,6 +34,37 @@ def visible_photo_key(*, asset_public_id, photo_public_id) -> str | None:
             _VISIBLE,
             public_id=photo_public_id,
             asset__public_id=asset_public_id,
+        )
+        .values_list("storage_key", flat=True)
+        .first()
+    )
+
+
+def photos_of_owned_assets(*, owner_id, asset_public_ids) -> dict:
+    # El propietario se filtra aquí y no en quien llama: un id ajeno no devuelve nada
+    rows = (
+        Photo.objects.filter(
+            asset__owner_id=owner_id, asset__public_id__in=asset_public_ids
+        )
+        .order_by("created_at", "id")
+        .values("asset__public_id", "public_id", "width", "height")
+    )
+    grouped = defaultdict(list)
+    for row in rows:
+        photos = grouped[row["asset__public_id"]]
+        if len(photos) < MAX_PHOTOS_PER_ASSET:
+            photos.append({key: row[key] for key in ("public_id", "width", "height")})
+    return dict(grouped)
+
+
+def owned_photo_key(*, owner_id, asset_public_id, photo_public_id) -> str | None:
+    # Sin filtro de estado: el propietario lee también las fotos de un bien en pausa;
+    # la foto debe ser de ese bien y no de otro de la misma cuenta
+    return (
+        Photo.objects.filter(
+            asset__owner_id=owner_id,
+            asset__public_id=asset_public_id,
+            public_id=photo_public_id,
         )
         .values_list("storage_key", flat=True)
         .first()

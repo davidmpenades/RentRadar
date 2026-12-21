@@ -19,6 +19,8 @@ const asset = (overrides: Partial<OwnAsset> = {}): OwnAsset => ({
   currency: "EUR",
   price_unit: "day",
   status: "active",
+  photos: [],
+  location_is_municipality_center: false,
   ...overrides,
 });
 

@@ -26,6 +26,12 @@ class PublicAssetListSerializer(serializers.Serializer):
     incomplete = serializers.BooleanField(read_only=True)
 
 
+class PublicAssetPhotoSerializer(serializers.Serializer):
+    public_id = serializers.UUIDField(read_only=True)
+    width = serializers.IntegerField(read_only=True)
+    height = serializers.IntegerField(read_only=True)
+
+
 class OwnAssetSerializer(serializers.Serializer):
     # Lista blanca explícita: sin ubicación, radio, propietario ni id interno
     public_id = serializers.UUIDField(read_only=True)
@@ -37,18 +43,20 @@ class OwnAssetSerializer(serializers.Serializer):
     price_unit = serializers.CharField(read_only=True)
     # Texto y no opciones: un enum aquí chocaría con el del registro en el contrato
     status = serializers.CharField(read_only=True)
+    # Orden de subida; ListField y no many=True para que el máximo llegue al contrato
+    photos = serializers.ListField(
+        child=PublicAssetPhotoSerializer(),
+        read_only=True,
+        max_length=MAX_PHOTOS_PER_ASSET,
+    )
+    # Solo en bienes en pausa: el punto exacto no sale, solo si coincide con el centro
+    location_is_municipality_center = serializers.BooleanField(read_only=True)
 
 
 # Solo describe la respuesta en la documentación de la API
 class OwnAssetListSerializer(serializers.Serializer):
     results = OwnAssetSerializer(many=True, read_only=True)
     incomplete = serializers.BooleanField(read_only=True)
-
-
-class PublicAssetPhotoSerializer(serializers.Serializer):
-    public_id = serializers.UUIDField(read_only=True)
-    width = serializers.IntegerField(read_only=True)
-    height = serializers.IntegerField(read_only=True)
 
 
 class PublicAssetDetailSerializer(serializers.Serializer):

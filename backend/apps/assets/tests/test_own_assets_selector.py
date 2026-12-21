@@ -21,6 +21,7 @@ EXPECTED_KEYS = {
     "currency",
     "price_unit",
     "status",
+    "location_is_municipality_center",
 }
 # Columnas y tablas que nunca deben llegar a la consulta de la lista de la cuenta
 FORBIDDEN_IN_SELECT = (
@@ -127,6 +128,7 @@ def test_a_row_has_exactly_the_whitelisted_keys_and_values(owner, category, save
         "currency": "EUR",
         "price_unit": "week",
         "status": "active",
+        "location_is_municipality_center": False,
     }
     assert isinstance(rows[0]["public_id"], UUID)
 
