@@ -98,3 +98,13 @@ Cada tarea es un commit que deja vitest, build y eslint en verde; su [x] va en e
   - architecture.md: `assets/fonts/`, `assets/cover/`, `landing/pin/` y `ui/CategoryInitial`; sin `assets/categories/`. Licencia MIT de three, si el trozo no la conserva.
   - Commit: `docs: record the 035 fonts, 3D chunk and CSP notes`
   - Hecho cuando: ningún documento nombra `CategoryImage`, `categoryImage` ni `assets/categories`, y las tres directivas constan con su motivo.
+
+## Cambios después de la validación
+- [ ] **C1. Sin three: el pin es la WebP con CSS.** RF-5, RF-6, RF-9, RF-10, RF-11
+  - Quitar three (package.json y lock), la escena, `three.d.ts`, la página de render y el `import()`; adaptar pinDecision, pinState y el hook al movimiento sin fin con pausa frente a dos ciclos y reposo; borrar los tests que solo probaban el 3D; conservar `build.license`.
+  - Commit: `refactor(frontend): drop three and keep the pin as a CSS-animated image`
+  - Hecho cuando:
+    - `dist` no contiene «three» y la lista de red a 375 y a 1280 no pide ningún trozo del pin;
+    - a 1280 con ratón, la pausa con ratón y con teclado detiene el pin y las ondas; a 375 y con movimiento reducido no hay botón;
+    - la mutación de pinDecision falla y se restaura;
+    - tsc, eslint, vitest y la compilación desde cero en verde.

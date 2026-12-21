@@ -6,7 +6,7 @@ La dirección «Nocturno con recogida» se lleva al React, Tailwind v4 y CSS rea
 - **Tokens:** se cambian los valores de los tokens de `@theme` sin cambiar sus nombres. Los pocos usos que dejarían de leerse (`bg-white` con tinta clara, `text-white` sobre ámbar) pasan a tokens nuevos.
 - **Fuentes:** Unbounded y Manrope se autoalojan y solo se emite el subconjunto latin.
 - **Portada:** la foto del kayak a sangre se recoge en una tarjeta con una línea de tiempo de desplazamiento, la del contenedor que desplaza la portada (no el documento).
-- **Pin:** sale de una sola escena de three. La WebP se renderiza desde esa escena, sin el «ojo» y sin anillos: los anillos son ondas CSS, las mismas en las dos versiones. En pantalla ancha se sustituye por la versión 3D con `import()` dinámico, tras una decisión pura y un sondeo de WebGL2.
+- **Pin:** una sola WebP (renderizada una vez, sin el «ojo» y sin anillos) que flota con CSS; los anillos son ondas CSS. Sin three ni versión 3D: en pantalla ancha, con puntero fino y sin movimiento reducido el movimiento no termina y tiene botón de pausa; en el resto de casos dura dos ciclos y queda en reposo.
 - **Ficha y tarjetas:** la ficha reparte foto y datos desde 900 px. Los iconos 3D de categoría se retiran de toda la interfaz y, sin foto, queda una superficie neutra con la inicial.
 
 No cambian el backend, la API, las rutas, los textos (salvo los de RF-2 y RF-11) ni el orden de foco.
@@ -54,22 +54,19 @@ Valores de la dirección elegida. Lo que no figura aquí no se porta.
 - Subtítulo bajo el titular: «Mira qué se alquila a pocos kilómetros de ti.», en la fuente de texto, sobre el mismo velo, y se desvanece con el resto del contenido.
 
 **Pin**
-- Escena:
+- Escena (procedencia de la WebP; se renderizó una vez y ya no está en el repositorio):
   - Cabeza esférica de radio 0,62 a la altura 1,55.
   - Punta en cono de radio 0,5 y altura 1,15, invertida, a la altura 0,72.
   - Material ámbar `#ffb547` con metalicidad 0,25 y rugosidad 0,35.
   - Cámara de 32° en (0; 2,1; 7,2) mirando a (0; 0,6; 0).
   - Luz ambiente blanca de 1,1 y direccional `#ffe2b0` de 3,2 en (3; 5; 4).
-  - **Sin el cilindro oscuro (el «ojo»)**, en la imagen y en el 3D.
+  - **Sin el cilindro oscuro (el «ojo»)**.
 - Imagen: 480 × 453 px, fondo transparente y sin anillos. Se ve a 220 px de ancho por debajo de 900 px y a 360 px desde ahí (a la derecha 8 % y abajo 6 % del escenario).
-- 3D:
-  - Flota: sube y baja en vertical con la curva senoidal de la imagen, ciclo de 2,4 s y 3 % de la altura del lienzo (unos 10 px a 1280). No gira, no se inclina y no sigue el puntero. El reposo es abajo, la misma pose que la imagen.
-  - Con movimiento reducido no se descarga: queda la imagen, quieta.
-  - Densidad de píxeles máxima de 1,5 y `powerPreference: "low-power"`.
-- Ondas (CSS, las mismas con la imagen y con el 3D):
-  - Cuatro elipses concéntricas dentro del bloque del pin, con la perspectiva de la cámara de la escena: radios del suelo 0,5; 1,3; 2,0; 2,7 y 3,4 como estados de una onda (opacidad 0; 0,8; 0,6; 0,4 y 0). Cada elipse recorre un tramo entre dos estados consecutivos en cada ciclo, así que al terminar un ciclo el conjunto es idéntico al del reposo (tres anillos visibles) y la onda de entrada nace en el centro cuando el pin llega abajo.
-  - Solo `transform` y `opacity`; el borde es fijo y las elipses se dimensionan en el estado mayor y solo se reducen.
-  - Con la imagen: el pin flota en CSS y todo corre 2 ciclos (4,8 s) y se detiene en reposo. Con el 3D: las ondas corren sin fin, nacen a la vez que el 3D empieza a dibujar, y se detienen en pausa y cuando el 3D no se dibuja (fuera de la pantalla, bajo la hoja o con la pestaña oculta).
+- Movimiento (CSS, solo `transform` y `opacity`):
+  - Flota: la imagen sube y baja en vertical con la curva senoidal, ciclo de 2,4 s y 3 % de su altura (unos 10 px a 1280). No gira, no se inclina y no sigue el puntero. El reposo es abajo.
+  - Ondas: cuatro elipses concéntricas dentro del bloque del pin, con la perspectiva de la cámara de la escena: radios del suelo 0,5; 1,3; 2,0; 2,7 y 3,4 como estados de una onda (opacidad 0; 0,8; 0,6; 0,4 y 0). Cada elipse recorre un tramo entre dos estados consecutivos en cada ciclo, así que al terminar un ciclo el conjunto es idéntico al del reposo (tres anillos visibles) y la onda de entrada nace en el centro cuando el pin llega abajo. El borde es fijo y las elipses se dimensionan en el estado mayor y solo se reducen.
+  - Pantalla ancha (≥ 900 px), puntero fino, sin movimiento reducido y con el efecto de recogida: el pin y las ondas se repiten sin fin y se detienen con la pausa y cuando el pin no se ve (fuera de la pantalla, bajo la hoja o con la pestaña oculta).
+  - En el resto de casos corren 2 ciclos (4,8 s) y se detienen en reposo, sin botón.
   - Con movimiento reducido o sin el efecto de recogida, sin animación: los tres anillos del reposo.
 - Botón de pausa: 44 px de alto, relleno de 16 px, borde de 1 px `#7083b8`, radio de 12 px y fondo `rgb(10 16 32 / 0.8)`, a 16 px de la esquina inferior derecha del escenario. Su foco es un anillo blanco de 3 px con halo `#0a1020` de 2 px, porque va sobre la foto.
 
@@ -85,7 +82,7 @@ Valores de la dirección elegida. Lo que no figura aquí no se porta.
 ## Archivos y responsabilidades
 | Archivo | Crea/Modifica | Responsabilidad | RF |
 |---|---|---|---|
-| frontend/package.json y package-lock.json | M | three 0.187.0, @fontsource-variable/unbounded 5.3.1 y @fontsource-variable/manrope 5.3.2 exactas en `dependencies`; se retira @fontsource-variable/bricolage-grotesque | RF-6, RF-7 |
+| frontend/package.json y package-lock.json | M | @fontsource-variable/unbounded 5.3.1 y @fontsource-variable/manrope 5.3.2 exactas en `dependencies`; se retira @fontsource-variable/bricolage-grotesque. Sin three | RF-6, RF-7 |
 | frontend/src/styles/fonts.css | C | Dos `@font-face` propios con el woff2 latin de cada paquete (`format("woff2-variations")`, `font-display: swap` y el `unicode-range` latin de su wght.css) | RF-6, RF-7 |
 | frontend/src/assets/fonts/unbounded/OFL.txt y manrope/OFL.txt | C | Licencia OFL de cada familia, copiada del LICENSE de su paquete | licencias |
 | frontend/src/styles/fonts.test.ts | C | La carpeta de fuentes solo tiene las dos licencias, cada una con «SIL Open Font License» y el nombre de su familia; fonts.css declara solo esas dos familias, sin URL absolutas | RF-7 |
@@ -95,13 +92,10 @@ Valores de la dirección elegida. Lo que no figura aquí no se porta.
 | AccountDisclosure, ConnectionNotice, NotificationBell, LoginForm, RegistrationForm, MessagesPage, ConversationView, MessageComposer, InboxItem y PlaceField (.tsx) | M | Solo clases de color: `bg-white` → `bg-surface`, `text-white` sobre ámbar → `text-accent-ink`, la cifra de la campana sobre el rojo nuevo → `text-night` | RF-1, RF-8 |
 | frontend/src/app/TopBar.tsx y app/BrandMark.tsx | M/C | Marca visible a todos los anchos con logo SVG ámbar en línea; «Entrar» secundario y «Registrarse» principal | RF-2 |
 | frontend/src/i18n/es.ts | M | Texto del botón de pausa | RF-11 |
-| frontend/src/landing/pin/pinScene.ts | C | Único módulo que importa three (clases con nombre): monta la escena, dibuja con `setAnimationLoop`, avisa de `webglcontextlost` y libera todo al desmontar | RF-9, RF-10, RF-11 |
-| frontend/src/landing/pin/render.html y render.ts | C | Página solo de desarrollo, fuera de la entrada del build: monta la escena a 480 × 453, densidad 1, `preserveDrawingBuffer: true` y fondo transparente, para exportar la WebP | RF-9 |
-| frontend/src/landing/pin/pinDecision.ts (+ .test.ts) | C | `shouldLoadPin3d` y `saveDataOf`, puras | RF-10, RF-5 |
-| frontend/src/landing/pin/pinFloat.ts (+ .test.ts) | C | `pinRise(tiempo)`: altura del pin entre 0 y 1 con la curva senoidal del ciclo, pura; fija el ciclo y el recorrido que copia cover.css | RF-10 |
-| frontend/src/landing/pin/pinState.ts (+ .test.ts) | C | Reductor del pin (imagen, cargando, 3D, pausa, visibilidad) y `pinOnScreen`, puras | RF-11, RF-10 |
-| frontend/src/landing/pin/usePin3d.ts | C | Lee las señales al montar, sondea WebGL2, hace el `import()`, escucha el desplazamiento, `visibilitychange` y `vite:preloadError`, y limpia | RF-10, RF-11 |
-| frontend/src/landing/HomeCover.tsx y landing/CoverPin.tsx | C | Escenario con la foto, velo, fotos con rotación, titular, pin (imagen o lienzo) y botón de pausa | RF-4, RF-9, RF-11 |
+| frontend/src/landing/pin/pinDecision.ts (+ .test.ts) | C | `shouldLoopPin`, pura: ¿el movimiento no termina y tiene botón? | RF-10, RF-5 |
+| frontend/src/landing/pin/pinState.ts (+ .test.ts) | C | Reductor del pin (sin fin, pausa, visibilidad) y `pinOnScreen`, puras | RF-11, RF-10 |
+| frontend/src/landing/pin/usePinMotion.ts | C | Lee las señales al montar, escucha el desplazamiento y `visibilitychange` mientras el movimiento no termina, y limpia | RF-10, RF-11 |
+| frontend/src/landing/HomeCover.tsx y landing/CoverPin.tsx | C | Escenario con la foto, velo, fotos con rotación, titular, pin con sus ondas y botón de pausa | RF-4, RF-9, RF-11 |
 | frontend/src/assets/cover/kayak-1600.webp, kayak-960.webp, pin.webp y README.md | C | Foto de portada en dos anchos, imagen del pin y su procedencia | RF-4, RF-9 |
 | frontend/src/landing/coverAssets.test.ts | C | La carpeta tiene exactamente esos cuatro ficheros; cada WebP sin EXIF, XMP ni ICCP y con sus dimensiones; el pin con alfa | RF-9, licencias |
 | frontend/src/styles/cover.css | C | Estado base recogido y recogida dentro de `@supports` y de `prefers-reduced-motion: no-preference` | RF-4, RF-5 |
@@ -113,7 +107,7 @@ Valores de la dirección elegida. Lo que no figura aquí no se porta.
 | frontend/src/map/MapView.tsx | M | Color de los círculos | RF-1 |
 | ui/CategoryImage.tsx, panel/categoryImage.ts, assets/categories/*.webp (12), testing/categoryFiles.ts | D | Retirada de los iconos | RF-1 |
 | frontend/src/testing/webp.ts | M | Se quita `validateCategoryWebp` y sus constantes; quedan `readChunks` y `readImageHeader` | — |
-| docs/security.md, docs/architecture.md | M | Directivas CSP que implican fuentes y 3D; estructura nueva y licencia MIT de three | RF-7 |
+| docs/security.md, docs/architecture.md | M | Directivas CSP que implican las fuentes propias; estructura nueva | RF-7 |
 
 ## Modelo de datos y migraciones
 Ninguno.
@@ -126,44 +120,34 @@ Sin cambios. Las fotos de los bienes siguen llegando por las rutas públicas de 
   - Busca la clave en `es.categories` con `Object.hasOwn`, para que `__proto__` o `constructor` no devuelvan nada heredado.
   - Devuelve la primera letra en mayúscula con `toLocaleUpperCase("es")`.
   - Con una clave desconocida, `null` (bien borrado en la mensajería) o la cadena vacía devuelve `""`.
-- `saveDataOf(nav)`: `(nav as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true`; si no existe, `false`.
-- `shouldLoadPin3d({ wide, finePointer, reducedMotion, saveData, scrollEffect })`
-  - Verdadero solo si se cumplen las cinco condiciones: `wide` (≥ 900 px), puntero fino, sin movimiento reducido, sin ahorro de datos y navegador con el efecto (`scrollEffect`).
-  - `scrollEffect` está porque RF-5 prohíbe descargar el 3D si el navegador no admite el efecto.
-  - Las señales se leen al montar la portada (`matchMedia`, `CSS.supports("animation-timeline", "scroll()")` y `saveDataOf(navigator)`) y no se envían, guardan ni registran.
+- `shouldLoopPin({ wide, finePointer, reducedMotion, scrollEffect })`
+  - Verdadero solo si se cumplen las cuatro condiciones: `wide` (≥ 900 px), puntero fino, sin movimiento reducido y navegador con el efecto (`scrollEffect`).
+  - `scrollEffect` está porque sin el efecto (RF-5) no hay movimiento y un botón de pausa no pausaría nada.
+  - El ahorro de datos ya no cuenta: no hay descarga que evitar.
+  - Las señales se leen al montar la portada (`matchMedia` y `CSS.supports("animation-timeline", "scroll()")`) y no se envían, guardan ni registran.
 - `pinReducer(state, event)`
-  - Estado: `{ mode: "image" | "loading" | "3d", paused, onScreen, pageHidden }`.
-  - Eventos: `start`, `firstFrame`, `failed` (descarga, sin WebGL2 o contexto perdido; siempre vuelve a `image`), `toggle`, `seen(onScreen)` y `pageVisibility(hidden)`.
-  - Derivados: `isDrawing(state)` (modo `3d`, no pausado, en pantalla y con la página visible) y `showsToggle(state)` (modo `3d`).
+  - Estado: `{ endless, paused, onScreen, pageHidden }`.
+  - Eventos: `start` (el movimiento pasa a no terminar), `toggle`, `seen(onScreen)` y `pageVisibility(hidden)`.
+  - Derivados: `isMoving(state)` (sin fin, no pausado, en pantalla y con la página visible) y `showsToggle(state)` (sin fin). Con movimiento sin fin e `isMoving` falso el CSS se detiene (`animation-play-state: paused`).
   - La pausa vive solo en memoria.
 - `pinOnScreen({ pinTop, pinBottom, viewTop, viewBottom, sheetTop, faded })`
   - Verdadero si una franja del pin queda por encima de la hoja y dentro del contenedor, y el contenido no está desvanecido (`faded` es la `visibility` calculada del bloque que se desvanece).
-  - Se evalúa en un `requestAnimationFrame` tras cada `scroll` o `resize` del contenedor. Solo escucha cuando el 3D está activo.
-- `mountPinScene(canvas, { preserveDrawingBuffer, pixelRatio, onContextLost })` devuelve `{ setDrawing(boolean), dispose() }`.
-  - `setDrawing` activa o anula `setAnimationLoop`.
-  - `dispose` anula el bucle, quita los oyentes, libera geometrías y materiales y llama a `renderer.dispose()` y `forceContextLoss()`.
-  - `preserveDrawingBuffer` solo es verdadero en la página de render.
-- Carga diferida:
-  - Antes del `import()` se sondea WebGL2 con un lienzo desechable dentro de `try/catch`, y se libera con `WEBGL_lose_context`. Si no hay contexto, three ni se descarga ni escribe en la consola.
-  - El fallo de la descarga llega por el `catch` del `import()` y por el evento `vite:preloadError`; los dos terminan en `failed`.
-  - Ningún módulo importa pinScene de forma estática (solo `import type`).
-  - Trozo diferido: todo fichero que se pide solo después de ese `import()`.
+  - Se evalúa en un `requestAnimationFrame` tras cada `scroll` o `resize` del contenedor. Solo escucha mientras el movimiento no termina.
 
 ## Interfaz
 **Portada (móvil primero)**
 - Lo que hay:
   - Escenario con la foto (`srcset` de 960w y 1600w, `sizes="100vw"`, `alt=""`, `fetchpriority="high"`, ancho y alto declarados, con `srcset` y `sizes` antes de `src`) y el velo detrás del titular.
-  - Las fotos con rotación y el pin en imagen (decorativos, `aria-hidden`), y debajo la hoja con la tarjeta del buscador.
+  - Las fotos con rotación y el pin (decorativos, `aria-hidden`), y debajo la hoja con la tarjeta del buscador.
   - «Ver el mapa» como `btn-secondary` después del formulario. Luego la explicación de la demostración y el pie.
 - El contenedor de la portada es el que se desplaza: lleva la línea de tiempo y el pegajoso usa `top: 0`.
 - La altura visible es `100dvh − var(--top-bar-height)`.
 - Por debajo de 500 px de alto el escenario no tiene mínimo y el pin baja a 120 px, para que a 667 × 375 el titular se vea antes de desvanecerse.
 - Estados del pin:
-  - imagen, siempre al principio;
-  - cargando, con la imagen todavía;
-  - 3D tras el primer fotograma: el lienzo sustituye a la imagen y aparece el botón;
-  - fallo: vuelve a la imagen, sin mensaje.
-- Botón de pausa: nombre fijo «Pausar la animación» y `aria-pressed`. Solo existe en modo 3D.
+  - dos ciclos y reposo, al principio y siempre que no se cumplan las condiciones de RF-10;
+  - sin fin, tras pintar la portada con las condiciones de RF-10: aparece el botón y el pin y las ondas siguen en marcha;
+  - detenido, con la pausa, fuera de la pantalla, bajo la hoja o con la pestaña oculta.
+- Botón de pausa: nombre fijo «Pausar la animación» y `aria-pressed`. Solo existe con el movimiento sin fin.
 - Foto lenta o rota: se lee sobre la superficie neutra de fondo.
 - Lo desvanecido sale del orden de tabulación y del árbol de accesibilidad por `visibility: hidden`.
 
@@ -195,11 +179,11 @@ Sin cambios. Las fotos de los bienes siguen llegando por las rutas públicas de 
 | Tokens y remapeo de usos | a) mismos nombres de `@theme` con valores nuevos (`ink` claro, `sky` = fondo de página, `accent` = ámbar, `danger` = rojo claro) + tokens nuevos (`surface`, `field`, `line`, `line-strong`, `neutral`, `neutral-ink`, `accent-ink`, `night`, `focus-mixed`), y cambio de clase solo donde se pierde la lectura (`bg-white`, `text-white` sobre ámbar o rojo) · b) hoja nueva con nombres nuevos y migrar los 32 usos · c) redefinir `--color-white` como superficie | a | b reescribe más clases de las que el rediseño necesita; c hace que «white» no sea blanco y la cifra de la campana se quedaría en 2,7:1 | Se editan aserciones de clase en LoginForm, RegistrationForm y PhotoCarousel (Blast radius); `@theme inline` donde un token apunta a otro; nunca `--color-*: initial` |
 | Unidad de la recogida | a) `dvh` menos `--top-bar-height` en index.css, con un test que lee `h-14` de TopBar · b) `container-type: size` en el contenedor y `cqh` · c) medir con ResizeObserver y una propiedad CSS | a | b convierte el contenedor en bloque contenedor de los `fixed` y rompería la lista de municipios; c añade código y lecturas de layout | Un número copiado vigilado por test |
 | PhotoCollage y landing/ | a) se quita solo de la portada; sigue en entrada y registro desde 900 px y assets/landing queda intacta · b) borrarlo · c) dejarlo bajo la foto de portada | a | b rompe la 027; c son dos fondos y ocho peticiones más | Se borra el bloque del collage de HomePage.test |
-| Organización del pin | a) dentro de la feature de portada: `landing/pin/` (escena, decisión, estado, hook, render) y `landing/HomeCover.tsx` · b) carpeta `hero/` nueva · c) `ui/three/` compartido | a | b parte una sola feature en dos carpetas; c es una abstracción especulativa con un solo uso | Ninguno |
-| Tipos de three | a) `@types/three` exacto como dependencia de desarrollo (pide aprobación) · b) declaración local mínima de las clases usadas · c) `any` o `@ts-expect-error` | b, salvo que three 0.187.0 traiga sus tipos (se comprueba en T1) | a es una dependencia que el responsable no ha aprobado; c rompe el modo estricto | Unas 40 líneas que mantener y pueden desviarse de la API real |
-| WebP del pin y procedencia | a) página de desarrollo en `landing/pin/render.html` con la misma escena; `toDataURL("image/webp")` leído desde DevTools, decodificado a `assets/cover/pin.webp`, y procedencia en `assets/cover/README.md` · b) render sin cabeza en Node · c) retocar la WebP de la maqueta | a | b necesita dependencias de GL nuevas; c no sale de la misma escena (incumple RF-9) | La página se versiona y no entra en dist |
-| Anillos del pin | a) renderizados dentro de la WebP desde la escena · b) elipses CSS ajustadas a la cámara | b (decisión del responsable: ondas de agua en las dos versiones) | a no se puede animar con la imagen y obligaba a dos movimientos distintos | Un ajuste a la cámara que, si cambia, hay que recalcular; el pin.webp se regenera sin anillos |
-| Visibilidad del 3D | a) `pinOnScreen` pura sobre rectángulos tras desplazar, más `visibilitychange` · b) IntersectionObserver con `rootMargin` negativo · c) centinela en CSS | a | b no ve la hoja ni el desvanecido; c duplica el rango del desvanecido | Una lectura de dos rectángulos y un estilo por fotograma, solo en pantalla ancha y con el 3D activo |
+| Organización del pin | a) dentro de la feature de portada: `landing/pin/` (decisión, estado y hook) y `landing/HomeCover.tsx` · b) carpeta `hero/` nueva · c) una carpeta compartida | a | b parte una sola feature en dos carpetas; c es una abstracción especulativa con un solo uso | Ninguno |
+| Versión 3D del pin | a) quitar three y dejar la WebP con CSS · b) mantener el 3D en pantalla ancha · c) mantener solo la imagen sin movimiento sin fin | a (decisión del responsable: con 3D e imagen a la misma fase la diferencia media es de 1,3 a 1,9 sobre 765) | b y c cuestan 130 kB de JavaScript diferido, sondeo de WebGL2, fallos de carga y contexto perdido, tipos propios de three y una escena que mantener, para un resultado que no se distingue | La WebP ya no se regenera desde una página del repositorio: la escena queda en la historia de git |
+| WebP del pin y procedencia | a) fichero final versionado con su procedencia y huella en `assets/cover/README.md` · b) conservar la página de render con la escena para regenerarla · c) retocar la WebP de la maqueta | a | b obliga a mantener three solo para dibujar una vez; c no sale de la escena aprobada | Si hay que cambiar el pin, se rehace la imagen con la escena de la historia de git o con otra herramienta |
+| Anillos del pin | a) renderizados dentro de la WebP desde la escena · b) elipses CSS ajustadas a la cámara | b (decisión del responsable: ondas de agua) | a no se puede animar con la imagen | Un ajuste a la cámara que, si cambia, hay que recalcular; el pin.webp se regenera sin anillos |
+| Visibilidad del pin | a) `pinOnScreen` pura sobre rectángulos tras desplazar, más `visibilitychange` · b) IntersectionObserver con `rootMargin` negativo · c) centinela en CSS | a | b no ve la hoja ni el desvanecido; c duplica el rango del desvanecido | Una lectura de dos rectángulos por fotograma, solo en pantalla ancha y con el movimiento sin fin |
 | Ficha ancha | a) rejilla con áreas y el DOM igual (título, foto, datos) · b) título dentro de la columna de datos con tarjeta pegajosa (maqueta) · c) título encima de las dos columnas | a | b cambia el orden de lectura; c deja la columna de datos más corta y peor reparto | Sin tarjeta pegajosa |
 | Logo de la cabecera | a) SVG ámbar en línea en TopBar, e `icon.svg` intacto como favicon · b) mantener el `icon.svg` azul · c) recolorear `icon.svg` | a | b deja dos acentos; c rompe `icon.test` (silueta 3:1 sobre blanco en la pestaña) | Se borra la aserción del `img` de 36 × 36 en TopBar.test |
 | Fotos con rotación de la portada | a) las dos de la maqueta · b) dos fotos de `assets/landing`, que ya tienen crédito (la barbacoa y el puerto) · c) ninguna | b | a trae una foto de la bicicleta que no está en el repositorio y sería una imagen nueva sin crédito; c quita parte de la identidad aprobada | Las fotos no son las de la maqueta; se importan con `?no-inline` y no entran en el JavaScript |
@@ -223,7 +207,7 @@ Sin cambios. Las fotos de los bienes siguen llegando por las rutas públicas de 
     - panel/AssetCard.test.ts: se borran la cadena miniatura → categoría, el cambio de `src` y las medidas de 72 px; se conservan «abre su ficha», la miniatura con foto y el ocultarse al fallar.
     - messaging/ConversationView.test.ts, messaging/InboxView.test.ts y profile/ProfileView.test.ts: se borran las aserciones del `src` de categoría.
 - Pruebas que se borran: panel/categoryFiles.test.ts, panel/categoryWebp.test.ts, panel/categoryImageBuild.test.ts y panel/categoryImage.test.ts. Con ellas se borran testing/categoryFiles.ts y `validateCategoryWebp`. Se quedan `readChunks`, `readImageHeader` y `testing/categoryKeys.ts`, que usan photos.test y categories.test.
-- Pruebas nuevas: fonts.test, coverAssets.test, topBarHeight.test, pinDecision.test, pinState.test y categoryInitial.test.
+- Pruebas nuevas: fonts.test, coverAssets.test, topBarHeight.test, pinDecision.test, pinState.test y categoryInitial.test; no hay pruebas del 3D (pinFloat.test, `saveDataOf` y la carga y el fallo de la descarga se borran con él).
 - Pantallas heredadas tocadas solo en clases de color: entrada, registro, mensajería (bandeja, conversación y redactor), perfil (OwnAssetCard), lista de municipios y menú de cuenta.
 - Docs: architecture.md (líneas sobre `assets/categories/`, `ui/` y `panel/`) y security.md.
 
@@ -236,12 +220,10 @@ Sin cambios. Las fotos de los bienes siguen llegando por las rutas públicas de 
 | La recogida a 667 × 375 desvanece el titular antes de verlo | Sin altura mínima del escenario y pin de 120 px por debajo de 500 px de alto; comprobación en validación |
 | El atajo `animation` reinicia `animation-timeline` | `animation-timeline` se declara después; `animation-duration: 1ms` para Firefox |
 | Foco en el botón de pausa cuando se desvanece | Chrome aplica la corrección de foco al pasar a `visibility: hidden`; se comprueba con teclado y con Mayús+Tab |
-| three escribe `console.error` si no hay contexto | Sondeo de WebGL2 antes del `import()` |
 | Vite incrusta en base64 lo que pesa menos de 4096 B | Imágenes con `?no-inline`; se comprueba en dist que los woff2 salen como ficheros |
 | Rojo de error ilegible sobre fondo oscuro | `danger` pasa a un rojo claro; la cifra de la campana pasa a `text-night` |
-| El trozo de three pasa de 140 kB | Spike en T1; si pasa, parar |
 | Contraste del texto sobre la foto en el peor píxel | Velo con máscara y medición sobre lo que se ve en la validación |
-| Una política de contenido futura puede chocar con lo que añade esta spec | Nota en security.md con las directivas que implican las fuentes propias y el 3D |
+| Una política de contenido futura puede chocar con lo que añade esta spec | Nota en security.md con las directivas que implican las fuentes propias |
 
 ## Estrategia de tests
 | RF | Cómo se verifica (pytest / vitest / Chrome DevTools) |
@@ -250,22 +232,20 @@ Sin cambios. Las fotos de los bienes siguen llegando por las rutas públicas de 
 | RF-2 | vitest: TopBar.test (marca a /, «Entrar» secundario, «Registrarse» principal, `btn` con mínimo de 2,75rem). DevTools a 375: nombre visible, cajas de 44 px medidas, con sesión y sin ella |
 | RF-3 | DevTools a 900, 1280 × 800 y 1920: con foto, vertical, sin foto, una sola foto, título de 100 caracteres y descripción larga; a 1280 × 800 se mide que el hueco bajo el contenido no pasa de 186 px (la cuarta parte de 744); `currentSrc` de la foto |
 | RF-4 | DevTools: capturas a 0, 9, 18 y 55dvh de desplazamiento y al volver arriba; árbol de accesibilidad y Tab/Mayús+Tab sin lo desvanecido; recarga y navegación atrás |
-| RF-5 | vitest: pinDecision.test (sin efecto o con movimiento reducido, falso). DevTools con `prefers-reduced-motion: reduce`: portada recogida estática y sin petición del trozo; navegador sin soporte, en Firefox si está disponible |
-| RF-6 | `npm run build` y `gzip -9` por fichero: JS principal ≤ 459 776 B, CSS ≤ 23 016 B, woff2 ≤ 100 000 B en total, trozo diferido ≤ 140 000 B, trabajador = 143 267 B. Peticiones de red a 375 × 667 y con movimiento reducido, con captura, sin el trozo |
+| RF-5 | vitest: pinDecision.test (sin efecto o con movimiento reducido, falso). DevTools con `prefers-reduced-motion: reduce`: portada recogida estática, pin y anillos quietos y sin botón; navegador sin soporte, en Firefox si está disponible |
+| RF-6 | `npm run build` y `gzip -9` por fichero: JS principal ≤ 459 776 B, CSS ≤ 23 016 B, woff2 ≤ 100 000 B en total, trabajador = 143 267 B. Peticiones de red a 375 × 667 (con y sin movimiento reducido) y a 1280 × 800, con captura: ningún trozo de JavaScript del pin |
 | RF-7 | vitest: fonts.test e indexHtml.test (sin recursos de terceros). DevTools: lista de peticiones solo al propio origen y a los del mapa; búsqueda de dominios externos en dist |
 | RF-8 | DevTools: contraste de cada pareja sobre lo que se ve (texto 4,5:1, grande y componentes 3:1, el peor píxel de la foto bajo cada línea); foco ≥ 3:1 sobre cada fondo (página, superficie, foto, mapa, panel, halo de los círculos); recorrido con teclado y medida de 44 px; pasada mínima de las pantallas heredadas a 375 y 1280; colores forzados y contraste alto |
-| RF-9 | vitest: coverAssets.test (pin de 480 × 453 con alfa y sin metadatos). DevTools: la imagen y el 3D lado a lado en tres ángulos, sin ojo y con los mismos anillos; procedencia en el README |
-| RF-10 | vitest: pinDecision.test (tabla de las cinco señales y `saveDataOf` sin `connection`). DevTools a 1280 × 800 con ratón: el trozo se pide tras pintar; descarga bloqueada y `getContext` anulado con initScript: queda la imagen, sin error visible |
-| RF-11 | vitest: pinState.test (pausa y reanuda, fuera de pantalla, bajo la hoja o desvanecido, página oculta, contexto perdido → imagen) y `pinOnScreen`. DevTools con ratón real: botón de 44 px, nombre y `aria-pressed`; traza de rendimiento sin fotogramas bajo la hoja ni en pausa |
+| RF-9 | vitest: coverAssets.test (pin de 480 × 453 con alfa y sin metadatos). DevTools: pin sin ojo y con los tres anillos en todas las condiciones; procedencia en el README |
+| RF-10 | vitest: pinDecision.test (tabla de las cuatro señales). DevTools: a 1280 × 800 con ratón, movimiento sin fin; a 375 × 667 y sin puntero fino, dos ciclos y reposo; con movimiento reducido, quieto; desplazamiento medido en píxeles y fases del pin y las ondas |
+| RF-11 | vitest: pinState.test (pausa y reanuda, fuera de pantalla, bajo la hoja o desvanecido, página oculta, la pausa se conserva) y `pinOnScreen`. DevTools con ratón real y con teclado: botón de 44 px, nombre y `aria-pressed`, foco visible; el pin y las ondas se detienen y reanudan |
 
 ## Afirmaciones no verificadas
-- three 0.187.0 puede no traer tipos propios. Se comprueba al instalarlo (T1) y decide la fila «Tipos de three».
 - Vite resuelve en fonts.css la ruta relativa a node_modules igual que en la maqueta.
-- El empaquetador conserva el comentario `@license` de three en el trozo. No lo conserva (Vite descarta por defecto los comentarios legales al minimizar) y la licencia MIT queda anotada en docs.
+- Vite descarta por defecto los comentarios legales al minimizar: `build.license` conserva en un fichero de la compilación los avisos de las dependencias que entran en el JavaScript.
 - La WebP de `toDataURL` de Chrome lleva un bloque ICCP (perfil sRGB); se quita a nivel de contenedor, sin recodificar, y coverAssets.test comprueba que no quede ninguno.
 - Los ficheros apaisados de 1600 × 1200 y 960 × 720 son la misma foto que `assets/landing/kayak.webp`: la comparación de la miniatura da una diferencia media de 0,56 sobre 255 con el recorte cuadrado, pero no es una comparación píxel a píxel.
 - Chrome mueve el foco fuera de un elemento que pasa a `visibility: hidden`.
-- three 0.187 no usa `eval` ni `new Function`, así que `script-src 'self'` basta.
 - El contenedor de la portada es el único que se desplaza; AppShell no cambia.
 - Según la compatibilidad publicada, Firefox admite `animation-timeline` desde la 159 y no se ha probado en él. Si lo admite, el estado estático solo se verá con movimiento reducido.
 
