@@ -1,5 +1,5 @@
 # Validación — 035-visual-redesign
-Rama: `feature/035-visual-redesign` · Estado de la spec: **en curso** · Medido el 21-12-2026 sobre el build de producción (`vite preview`) servido con el proxy de `/api`, salvo donde se indica otra cosa.
+Rama: `feature/035-visual-redesign` · Estado de la spec: **implementada** · Medido el 21-12-2026 sobre el build de producción (`vite preview`) servido con el proxy de `/api`, salvo donde se indica otra cosa.
 
 Veredictos: **cumple**, **con límite** (parte no medible o medida que el RF no cubre, descrita) y **defecto** (la medida muestra algo que el RF no admite).
 
@@ -7,7 +7,7 @@ Veredictos: **cumple**, **con límite** (parte no medible o medida que el RF no 
 | Elemento | Estado |
 |---|---|
 | Línea base (18-12-2026) | Backend 6 180 pasadas y 59 omitidas; vitest 96 ficheros y 3 317 pruebas; JS 417 979 B, CSS 18 413 B y trabajador del mapa 143 267 B (gzip -9 por fichero del build) |
-| Al terminar | vitest 100 ficheros y 3 211 pruebas en verde. Desglose desde las 3 317 de la línea base: −150 de los cuatro ficheros de iconos de categoría, +55 nuevas (fonts 5, coverAssets 4, topBarHeight 1, pinDecision 5, pinState 17, categoryInitial 20, CategoryInitial.render 2 e imageVisibility 1) y −11 en ficheros que siguen (4 de iconos dentro de AssetDetailView y AssetCard; y de clase, tamaño o valor: 2 de radios de ResultsPanel, 2 del collage de HomePage, 1 de la clase del nombre de TopBar y 2 de valores de capas del favicon). `tsc -b`, eslint y `npm run build` en verde tras borrar `dist` y los `tsbuildinfo`. Sin cambios en `backend/` ni en `deploy/` respecto a `dev` (`git diff dev --stat -- backend deploy` vacío): el backend no se vuelve a ejecutar |
+| Al terminar | vitest 101 ficheros y 3 213 pruebas en verde. Desglose desde las 3 317 de la línea base: −150 de los cuatro ficheros de iconos de categoría, +57 nuevas (fonts 5, coverAssets 4, topBarHeight 1, pinDecision 5, pinState 17, categoryInitial 20, CategoryInitial.render 2, PinPauseButton.render 2 e imageVisibility 1) y −11 en ficheros que siguen (4 de iconos dentro de AssetDetailView y AssetCard; y de clase, tamaño o valor: 2 de radios de ResultsPanel, 2 del collage de HomePage, 1 de la clase del nombre de TopBar y 2 de valores de capas del favicon). `tsc -b`, eslint y `npm run build` en verde tras borrar `dist` y los `tsbuildinfo`. Sin cambios en `backend/` ni en `deploy/` respecto a `dev` (`git diff dev --stat -- backend deploy` vacío): el backend no se vuelve a ejecutar |
 | Navegador | Chrome con el MCP de DevTools a 375 × 667 (móvil táctil), 1280 × 800 y 667 × 375, y a 900 × 450, 900 × 700 y 1920 × 1080 en la ficha. Más de 90 capturas de validación fuera del repositorio |
 | Cuentas de prueba | Sesiones de `t30-a` y `t30-b` (@example.com) en la base de desarrollo, creadas con la orden expresa del responsable para esta validación (no se crearon cuentas ni bienes nuevos) y borradas al cerrar; un único mensaje «prueba de validación» de `t30-b` a `t30-a` en una conversación ya existente |
 
@@ -33,17 +33,17 @@ Veredictos: **cumple**, **con límite** (parte no medible o medida que el RF no 
 | RF-8 contraste, foco, teclado, 44 px | **con límite** | Véase «Contrastes». Controles ≥ 44 px en todo lo medido, foco visible en cabecera, buscador, chips, pausa, tarjetas, ficha y círculos de plegado (siete capturas), y recorrido de teclado completo del buscador, el mapa y la ficha (Enter abre, Escape cierra y el foco vuelve a la tarjeta). Límites: el titular baja de 4,5:1 mientras se desvanece; el contorno del botón de pausa contra la foto no llega a 3:1 (lo delimita su relleno); la línea de los círculos del mapa llega justo a 3:1 contra su relleno |
 | RF-9 pin | cumple | El pin es una sola imagen (renderizada una vez, sin círculo oscuro) y los tres anillos son elipses CSS, iguales a todos los anchos y con o sin movimiento reducido |
 | RF-10 pin flotante y ondas | cumple (a falta de la vista del responsable) | El pin sube y baja con un ciclo de 2,4 s (10 px a 1280 y 6 a 375) y las ondas nacen cuando llega abajo. A 1280 con puntero fino y sin movimiento reducido las cinco animaciones (pin y cuatro ondas) son infinitas y el botón existe; a 375 táctil, tras dos ciclos (4,8 s), ninguna sigue en marcha, el pin queda sin transformación y las ondas en reposo, sin botón. Con movimiento reducido, quieto desde el principio. Ninguna carga pide un trozo de JavaScript del pin. Medidas en «Sin three» |
-| RF-11 pausa y visibilidad | cumple | Botón de 185 × 44 con nombre «Pausar la animación» y `aria-pressed`. Al pausar o desplazar el pin fuera de la pantalla se detienen el pin y las cuatro ondas (`animation-play-state: paused`, tiempo detenido y dos capturas separadas 1 s idénticas); al volver, siguen. Pausa solo en memoria: sin cambios en `localStorage`, `sessionStorage` ni cookies, y tras recargar vuelve a no pausado. Pausa con ratón y con teclado en «Sin three» |
+| RF-11 pausa y visibilidad | cumple | Botón de icono de 44 × 44 (pausa y reproducir) cuyo nombre cambia entre «Pausar la animación» y «Reanudar la animación», sin `aria-pressed`; anillo de foco solo con teclado (véase «Botón de pausa de icono»). Al pausar o desplazar el pin fuera de la pantalla se detienen el pin y las cuatro ondas (`animation-play-state: paused`, tiempo detenido y dos capturas separadas 1 s idénticas); al volver, siguen. Pausa solo en memoria: sin cambios en `localStorage`, `sessionStorage` ni cookies, y tras recargar vuelve a no pausado. Pausa con ratón y con teclado en «Sin three» |
 
 ## Pesos (RF-6, gzip -9 por fichero del build)
 | Pieza | Medida | Línea base | Tope | Resultado |
 |---|---|---|---|---|
-| JavaScript principal | 416 838 B | 417 979 B | 459 776 B (+10 %) | cumple (−1 141 B) |
-| CSS | 19 555 B | 18 413 B | 23 016 B (+25 %) | cumple (+1 142 B) |
-| Fuentes (Unbounded y Manrope, solo latin) | 75 436 B | — | 100 000 B | cumple |
+| JavaScript principal | 416 872 B | 417 979 B | 459 776 B (+10 %) | cumple (−1 107 B) |
+| CSS | 19 540 B | 18 413 B | 23 016 B (+25 %) | cumple (+1 127 B) |
+| Fuentes (Unbounded y Manrope, solo latin) | 75 428 B | — | 100 000 B | cumple |
 | Trabajador del mapa | 142 740 B | 143 267 B | no cambia | cumple (el nombre y el contenido no cambian; la diferencia con la línea base es de la medida y existe también sin esta spec) |
 
-Ruta móvil a 375 × 667 (documento aparte del JS y el CSS): fotos, fuentes e icono, 168 801 B (`kayak-960` 45 526, barbacoa 43 970, pin 3 446, fuentes 75 436 e icono 423); antes eran 259 524 B, con la piscina de 124 942 B para una miniatura de unos 140 px. El puerto (63 042 B) solo se pide desde 900 px. Con la ruta ancha no se suma ningún trozo: `dist/assets` solo tiene el JavaScript principal y el trabajador del mapa. Vite descarta por defecto los comentarios legales al minimizar; los avisos de licencia de lo empaquetado constan en `third-party-licenses.md` (10 549 B), en la raíz de `dist`.
+Ruta móvil a 375 × 667 (documento aparte del JS y el CSS): fotos, fuentes e icono, 168 793 B (`kayak-960` 45 526, barbacoa 43 970, pin 3 446, fuentes 75 428 e icono 423); antes eran 259 524 B, con la piscina de 124 942 B para una miniatura de unos 140 px. El puerto (63 042 B) solo se pide desde 900 px. Con la ruta ancha no se suma ningún trozo: `dist/assets` solo tiene el JavaScript principal y el trabajador del mapa. Vite descarta por defecto los comentarios legales al minimizar; los avisos de licencia de lo empaquetado constan en `third-party-licenses.md` (10 549 B), en la raíz de `dist`.
 
 ## Red (RF-5, RF-7, RF-10)
 - 375 × 667 móvil táctil, con y sin movimiento reducido: documento, JS, CSS, `kayak-960`, barbacoa, `pin`, las dos fuentes, la sesión y el icono; no se pide ningún trozo del pin, ni `kayak-1600`, ni el puerto, ni las fotos del collage. La segunda foto de la portada era un `<img loading="lazy">` oculto y Chrome lo pedía igualmente (se vio con la foto de tenis en una medición y con el puerto en otra, aun sin emulación móvil); ahora es un fondo CSS del elemento oculto y a 375 no se descarga.
@@ -131,6 +131,21 @@ Decisión del responsable: con 3D e imagen a la misma fase la diferencia media e
 - **Pruebas que desaparecen con el 3D (12):** `pinFloat.test.ts` entero (4: tres de `pinRise` y la que leía el ciclo del CSS); en `pinDecision.test.ts` 5 (cuatro de `saveDataOf` y la de que el ahorro de datos apaga); en `pinState.test.ts` 3 (pasar a 3D tras el primer fotograma, volver a la imagen si falla la descarga y si se pierde el contexto). `pinDecision` y `pinState` se adaptan al nuevo estado (`endless`, `isMoving`).
 - **Capturas** (fuera del repositorio): `fix-sin3d-1280-{marcha,abajo,arriba,onda-600,onda-1800,pausa-raton-a,pausa-raton-b,pausa-teclado-foco,reducido}.png` y `fix-sin3d-375-{abajo,arriba,onda-600,reducido}.png`.
 
+## Botón de pausa de icono
+- **Por qué la portada no se movía en el navegador del responsable:** en este equipo `gsettings get org.gnome.desktop.interface enable-animations` da `false` (animaciones del sistema desactivadas) y el navegador por defecto, según `xdg-settings get default-web-browser`, es Chromium. Con las animaciones del sistema apagadas el navegador informa `prefers-reduced-motion: reduce`, y con movimiento reducido el pin queda quieto y no hay botón (RF-5, RF-10): el comportamiento es el correcto y no se cambia nada por esto. Reproducido en el build con `prefers-reduced-motion: reduce` emulado a 1280 × 800: 0 animaciones y sin botón.
+- **Cambio** (RF-11, tarea C2): el botón pasa a ser de icono, de 44 × 44, con el icono de la acción siguiente (pausa mientras se mueve, reproducir mientras está pausado) y el nombre en `aria-label` que cambia entre «Pausar la animación» y «Reanudar la animación». Sin `aria-pressed`. El elemento es el mismo en los dos estados, así que el foco no se pierde al pulsarlo.
+- **Prueba:** `PinPauseButton.render.test` (2 pruebas: el nombre cambia y no hay `aria-pressed`). Antes de implementar fallaban las dos (el botón tenía el texto fijo y `aria-pressed`); tras implementar pasan.
+- **Contraste** (sobre los colores del relleno, ahora opaco): icono `#eef2ff` contra relleno `#0a1020` 16,95:1; con el puntero encima (`#1a2440`) 13,71:1; borde `#7083b8` contra relleno 5,08:1; anillo blanco de foco contra relleno 18,96:1. Todo por encima de 3:1.
+- **1280 × 800 con puntero fino:** botón de 44 × 44 con nombre «Pausar la animación», sin `aria-pressed`, siete animaciones en marcha (las cinco del pin y de las ondas, más las dos de la recogida). Clic de ratón: el nombre pasa a «Reanudar la animación», el icono a reproducir, las cinco del pin y las ondas quedan en `paused` con el tiempo estable, el foco sigue en el botón y `:focus-visible` es falso (contorno `none`, sin anillo). Con Shift+Tab y Tab: `:focus-visible` verdadero, contorno de 3 px blanco con halo oscuro. Intro reanuda: nombre «Pausar la animación» y siete animaciones en marcha.
+- **375 × 667 táctil:** sin botón; cinco animaciones de dos iteraciones. Consola sin mensajes.
+- **Capturas** (fuera del repositorio, comprobadas con `sha256sum`: las cuatro son distintas): `fix-boton-1280-marcha.png`, `fix-boton-1280-pausa.png`, `fix-boton-1280-foco-teclado.png` y `fix-boton-375-sin-boton.png`. A 375 no hay botón (RF-11), por eso no hay captura de pausa ni de foco a ese ancho.
+
+## Capturas de rondas anteriores: qué prueban y qué no
+No se han rehecho; se anota lo que cada una puede demostrar.
+- `fix-sin3d-375-abajo.png`, `fix-sin3d-375-arriba.png` y `fix-sin3d-375-onda-600.png` son idénticas byte a byte, así que no prueban el movimiento a 375. La prueba es la medida por script (6,2 px de recorrido).
+- `fix-sin3d-1280-pausa-raton-a.png`, `fix-sin3d-1280-pausa-raton-b.png` y `fix-sin3d-1280-pausa-teclado-foco.png` son idénticas byte a byte. La pausa con ratón se apoya en `currentTime`, no en esas capturas.
+- La carpeta de capturas se perdió y se rehízo desde la carpeta temporal de la sesión; las de la ronda del 3D ya no existen.
+
 ## Hallazgos y límites que se aceptan
 1. **El 3D se ha quitado** (RF-10): el pin 3D y la imagen con CSS no se distinguían (diferencia media de 1,3 a 1,9 sobre 765). La imagen se renderizó una vez con three y la escena queda en la historia de git; si hay que cambiar el pin, hay que rehacer la imagen.
 2. **Titular con contraste bajo mientras se desvanece** (RF-8): es el propio efecto; el texto está a opacidad 0 a 18 dvh.
@@ -155,7 +170,7 @@ Decisión del responsable: con 3D e imagen a la misma fase la diferencia media e
 - **Calidad, seguridad y documentación: sin bloqueos.** Se reprodujeron vitest (100 ficheros y 3 222 pruebas en aquel momento; tras las correcciones, 101 y 3 223), `tsc -b`, eslint y los pesos; el lock de npm (versiones exactas, integridad, sin scripts de instalación y `npm audit --omit=dev` con 0 vulnerabilidades); la ausencia de terceros, `eval`, almacenamiento y peticiones en el 3D; y el uso de la API de three, Vite, Tailwind y CSS según su documentación.
 - **Arreglado con commit** (redacción y cobertura): la explicación de la licencia de las dependencias, la lista de carpetas de `architecture.md`, el supuesto de Firefox del plan, un comentario de `HomePage.test`, un comentario del hook del pin y dos pruebas nuevas (`CategoryInitial` decorativa y `imageVisibility`), cada una con su mutación.
 - **Regresión hallada y corregida durante la validación:** con texto ampliado y sesión, la cabecera desbordaba desde el 150 % y `dev` no (`25d049e`).
-- **Para el responsable:** el contorno del botón de pausa y la línea de los círculos del mapa en el límite de 3:1.
+- **Para el responsable:** la línea de los círculos del mapa en el límite de 3:1.
 
 ## Veredicto
-La spec se cumple, con los límites descritos en RF-5, RF-8 y RF-10 y en «Hallazgos», y queda en curso para la decisión del responsable. Sin defectos que bloqueen: la única regresión medida está corregida y los tres revisores no encuentran bloqueos.
+La spec se cumple, con los límites descritos en RF-5, RF-8 y RF-10 y en «Hallazgos», y queda implementada. Sin defectos que bloqueen: la única regresión medida está corregida y los tres revisores no encuentran bloqueos.
