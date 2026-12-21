@@ -40,7 +40,7 @@ Reglas para todas las tareas:
     - `pytest -q config/tests/test_migrations.py` no deja nada pendiente;
     - contrato y tipos regenerados con `api:check` a 0;
     - mutaciones M6 a M10 hechas.
-- [ ] **T3. Publicar y orden de bloqueo del borrado de fotos.** RF-11, RF-10
+- [x] **T3. Publicar y orden de bloqueo del borrado de fotos.** RF-11, RF-10
   - Toca seguridad: sí (autorización por objeto y concurrencia).
   - Commit: `feat(assets): publish a paused asset that has at least one photo`
   - Primero los tests:

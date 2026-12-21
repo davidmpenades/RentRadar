@@ -5,7 +5,7 @@ from django.views.decorators.debug import sensitive_variables
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
-from rest_framework.exceptions import NotAuthenticated, NotFound
+from rest_framework.exceptions import NotAuthenticated, NotFound, PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
@@ -13,6 +13,8 @@ from rest_framework.views import APIView
 
 from apps.assets.filters import parse_public_query
 from apps.assets.selectors import (
+    AccessLevel,
+    asset_access,
     assets_owned_by,
     visible_asset_detail,
     visible_assets_in_zone,
@@ -26,7 +28,7 @@ from apps.assets.serializers import (
     PublicAssetListSerializer,
     PublicAssetSerializer,
 )
-from apps.assets.services import create_owned_asset
+from apps.assets.services import create_owned_asset, publish_asset
 from apps.assets.zone import ZoneError
 from apps.core.api import ApiError
 from apps.core.csrf import CsrfEnforcedMixin, SessionAfterCsrfAuthentication
@@ -71,6 +73,12 @@ CSRF_HEADER = OpenApiParameter(
     OpenApiParameter.HEADER,
     required=True,
     description="Igual al valor de la cookie csrftoken.",
+)
+ASSET_ID = OpenApiParameter(
+    "asset_id",
+    OpenApiTypes.STR,
+    OpenApiParameter.PATH,
+    description="Identificador público del bien: UUID en minúsculas con guiones.",
 )
 # El error sin campo se publica con este nombre
 NON_FIELD_PARAM = "non_field"
@@ -197,11 +205,15 @@ class OwnAssetListView(CsrfEnforcedMixin, APIView):
         return response
 
 
-def create_error_of(error):
-    params = {
+def _params_of(error):
+    return {
         NON_FIELD_PARAM if field == NON_FIELD_ERRORS else field: codes
         for field, codes in error.message_dict.items()
     }
+
+
+def create_error_of(error):
+    params = _params_of(error)
     # La cuenta que desaparece entre autenticar y bloquear es una sesión que ya no vale
     if "owner" in params:
         return NotAuthenticated()
@@ -255,6 +267,67 @@ class AssetCreateView(CsrfEnforcedMixin, APIView):
             CreatedAssetSerializer({"public_id": asset.public_id}).data,
             status=status.HTTP_201_CREATED,
         )
+        patch_cache_control(response, no_store=True)
+        return response
+
+
+def publish_error_of(error):
+    params = _params_of(error)
+    # El bien que desaparece entre comprobar el acceso y bloquearlo ya no es visible
+    if params == {"asset": ["asset_not_found"]}:
+        return NotFound()
+    if params == {"non_field": ["photos_required"]}:
+        return ApiError("photos_required")
+    return ApiError("invalid_fields", params)
+
+
+class AssetPublishView(CsrfEnforcedMixin, APIView):
+    # El token se exige antes de autenticar; publicar no lee cuerpo, y un cuerpo
+    # excesivo o troceado se rechaza antes de llegar aquí
+    csrf_before_authentication = True
+    limits_request_body = True
+    authentication_classes = [SessionAfterCsrfAuthentication]
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["post"]
+
+    @extend_schema(
+        operation_id="publishAsset",
+        tags=["assets"],
+        # La misma cookie de sesión que el resto; la clase propia no tiene esquema
+        auth=[{"cookieAuth": []}],
+        parameters=[ASSET_ID, CSRF_HEADER],
+        request=None,
+        responses={
+            204: None,
+            400: FieldErrorSerializer,
+            401: ApiErrorSerializer,
+            403: ApiErrorSerializer,
+            404: ApiErrorSerializer,
+            405: ApiErrorSerializer,
+            409: ApiErrorSerializer,
+            413: ApiErrorSerializer,
+        },
+    )
+    def post(self, request, asset_id):
+        public_id = parse_public_id(asset_id)
+        if public_id is None:
+            raise ApiError("invalid_fields", {"asset": ["asset_id_invalid"]})
+        # Ajeno y pausado e inexistente dan el mismo 404; ajeno y visible, 403
+        access = asset_access(public_id=public_id, user_id=request.user.pk)
+        if access.level is AccessLevel.NOT_VISIBLE:
+            raise NotFound()
+        if access.level is not AccessLevel.OWNER:
+            raise PermissionDenied()
+        translated = None
+        try:
+            publish_asset(now=timezone.now(), asset_id=access.asset_id)
+        except DomainValidationError as error:
+            translated = publish_error_of(error)
+        # Se lanza fuera del except: el error de dominio no queda como contexto
+        if translated is not None:
+            raise translated
+
+        response = Response(status=status.HTTP_204_NO_CONTENT)
         patch_cache_control(response, no_store=True)
         return response
 

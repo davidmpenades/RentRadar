@@ -2,6 +2,7 @@ from django.urls import path
 
 from apps.assets.views import (
     AssetCreateView,
+    AssetPublishView,
     OwnAssetListView,
     PublicAssetDetailView,
     PublicAssetListView,
@@ -9,6 +10,11 @@ from apps.assets.views import (
 
 urlpatterns = [
     path("assets/", AssetCreateView.as_view(), name="asset-create"),
+    path(
+        "assets/<str:asset_id>/publish/",
+        AssetPublishView.as_view(),
+        name="asset-publish",
+    ),
     path("public/assets/", PublicAssetListView.as_view(), name="public-asset-list"),
     path(
         "public/assets/<str:asset_id>/",

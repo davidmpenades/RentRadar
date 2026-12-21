@@ -56,6 +56,7 @@ EXPECTED_ERROR_CODES = {
     "privacy_radius_locked",
     "field_unknown",
     "asset_limit_reached",
+    "photos_required",
 }
 REQUIRED_ARGUMENTS = [
     ("owner_id", "owner"),

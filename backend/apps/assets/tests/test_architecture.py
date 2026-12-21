@@ -27,6 +27,7 @@ WRITE_FUNCTIONS = {
     "create_owned_asset",
     "update_asset",
     "delete_owned_assets",
+    "publish_asset",
 }
 # (código, paquete del fichero, ¿obtiene el modelo?)
 IMPORT_FORMS = {
@@ -83,6 +84,11 @@ SERVICE_FORMS = {
     ),
     "owned_writer": (
         "from apps.assets.services import create_owned_asset",
+        "apps.users",
+        False,
+    ),
+    "publisher": (
+        "from apps.assets.services import publish_asset",
         "apps.users",
         False,
     ),

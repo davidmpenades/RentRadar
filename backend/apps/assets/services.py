@@ -26,6 +26,7 @@ from apps.assets.selectors import lock_owner_row, owned_asset_count
 from apps.categories.models import Category
 from apps.core.db import CONSTRAINT_VIOLATED, run_guarded
 from apps.core.errors import DomainValidationError
+from apps.photos.selectors import photo_count
 
 _UNSET = object()
 DEFAULT_PRIVACY_RADIUS = 1000
@@ -72,6 +73,7 @@ ERROR_CODES = frozenset(
         "privacy_radius_locked",
         "field_unknown",
         "asset_limit_reached",
+        "photos_required",
     }
 )
 
@@ -218,6 +220,17 @@ def update_asset(
     asset, errors = run_guarded(
         lambda: _apply_update(asset_id=asset_id, values=values, moment=moment),
         CONSTRAINT_CODES,
+    )
+    if errors:
+        raise DomainValidationError(errors)
+    return asset
+
+
+# Activa un bien pausado con al menos una foto; no acepta ningún otro estado
+def publish_asset(*, now, asset_id):
+    moment = _aware_utc(now)
+    asset, errors = run_guarded(
+        lambda: _activate(asset_id=asset_id, moment=moment), CONSTRAINT_CODES
     )
     if errors:
         raise DomainValidationError(errors)
@@ -449,6 +462,21 @@ def _apply_update(*, asset_id, values, moment):
         update_fields.append("public_location")
     asset.updated_at = moment
     asset.save(update_fields=[*update_fields, "updated_at"])
+    return asset
+
+
+# Dentro de la transacción: con el bien bloqueado, las fotos no pueden cambiar
+def _activate(*, asset_id, moment):
+    asset = Asset.objects.select_for_update().filter(pk=asset_id).first()
+    if asset is None:
+        raise DomainValidationError({"asset": ["asset_not_found"]})
+    if asset.status == AssetStatus.ACTIVE:
+        return asset
+    if photo_count(asset_id=asset.pk) == 0:
+        raise DomainValidationError({NON_FIELD_ERRORS: ["photos_required"]})
+    asset.status = AssetStatus.ACTIVE
+    asset.updated_at = moment
+    asset.save(update_fields=["status", "updated_at"])
     return asset
 
 

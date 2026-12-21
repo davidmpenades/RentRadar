@@ -23,6 +23,7 @@ ERROR_CODES = frozenset(
         "not_authenticated",
         "photo_limit_reached",
         "asset_limit_reached",
+        "photos_required",
         "service_busy",
         "internal_error",
     }
@@ -35,6 +36,7 @@ STATUS_BY_CODE = {
     "not_authenticated": status.HTTP_401_UNAUTHORIZED,
     "photo_limit_reached": status.HTTP_409_CONFLICT,
     "asset_limit_reached": status.HTTP_409_CONFLICT,
+    "photos_required": status.HTTP_409_CONFLICT,
     "service_busy": status.HTTP_503_SERVICE_UNAVAILABLE,
     "internal_error": status.HTTP_500_INTERNAL_SERVER_ERROR,
 }
