@@ -104,15 +104,29 @@ describe("créditos de las fotos", () => {
     expect(html).toContain("Ana Nueva</a> (Unsplash License)");
   });
 
+  it("una CC BY lleva además el título de la obra y el enlace a su licencia, a 44 px y con noreferrer", () => {
+    const licenseUrl = "https://creativecommons.org/licenses/by/2.0";
+    const html = credited([
+      { file: "x.jpg", title: "Una obra", author: "Ana", page: "https://commons.wikimedia.org/wiki/File:X.jpg", license: "CC BY 2.0", licenseUrl },
+    ]);
+    expect(textOf(html)).toContain("«Una obra», Ana (CC BY 2.0)");
+    const link = anchors(html).find((tag) => attributesOf(tag).href === licenseUrl) ?? "";
+    expect(textOf(link)).toBe("CC BY 2.0");
+    expect(attributesOf(link).rel).toContain("noreferrer");
+    expect(classesOf(link)).toContain("min-h-11");
+  });
+
   it("un autor con marcado sale escapado, como texto", () => {
     const html = credited([
-      { file: "x.webp", author: "<b>Mala</b> & <img src=x>", page: "https://unsplash.com/photos/x", license: "<i>L</i>" },
+      { file: "x.webp", title: "<u>Obra</u>", author: "<b>Mala</b> & <img src=x>", page: "https://unsplash.com/photos/x", license: "<i>L</i>" },
     ]);
     expect(html).not.toContain("<b>");
     expect(html).not.toContain("<img");
     expect(html).not.toContain("<i>");
     expect(html).toContain("&lt;b&gt;Mala&lt;/b&gt; &amp; &lt;img src=x&gt;");
     expect(html).toContain("(&lt;i&gt;L&lt;/i&gt;)");
+    expect(html).not.toContain("<u>");
+    expect(html).toContain("«&lt;u&gt;Obra&lt;/u&gt;», ");
   });
 });
 

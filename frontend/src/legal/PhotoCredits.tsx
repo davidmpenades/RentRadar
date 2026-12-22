@@ -1,10 +1,15 @@
 import { es } from "../i18n/es";
 
+const LINK_CLASSES = "inline-flex min-h-11 items-center underline underline-offset-4";
+
 export type PhotoCredit = {
   file: string;
   author: string;
   page: string;
   license: string;
+  // Las licencias que obligan a atribuir traen además el título y el enlace a su texto
+  title?: string;
+  licenseUrl?: string;
 };
 
 export type CreditGroup = {
@@ -23,14 +28,19 @@ export function PhotoCredits({ groups }: { groups: readonly CreditGroup[] }) {
           <ul>
             {group.credits.map((entry) => (
               <li key={entry.file}>
-                <a
-                  href={entry.page}
-                  rel="noreferrer"
-                  className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
-                >
+                {entry.title && `«${entry.title}», `}
+                <a href={entry.page} rel="noreferrer" className={`${LINK_CLASSES} font-semibold`}>
                   {entry.author}
                 </a>{" "}
-                ({entry.license})
+                (
+                {entry.licenseUrl ? (
+                  <a href={entry.licenseUrl} rel="noreferrer" className={LINK_CLASSES}>
+                    {entry.license}
+                  </a>
+                ) : (
+                  entry.license
+                )}
+                )
               </li>
             ))}
           </ul>
