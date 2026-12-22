@@ -83,15 +83,16 @@ Esta spec cubre cuatro cosas, decididas por el responsable:
 - RF-6: SI el aviso no se puede enviar (servidor SMTP caído, clave inválida, tiempo agotado, dominio sin verificar), ENTONCES EL SISTEMA crea igualmente la cuenta pendiente, responde al registro como si el aviso hubiera salido y deja constancia del fallo sin el email ni la contraseña.
 
 ### Páginas legales
-- RF-7: CUANDO un visitante abre `/legal`, EL SISTEMA muestra el aviso legal y, debajo, la sección «Créditos de las fotos», generada de la anotación de las fotos del collage.
+- RF-7: CUANDO un visitante abre `/legal`, EL SISTEMA muestra el aviso legal, la sección «Fuentes de datos» y, al final, la sección «Créditos de las fotos», generada de las anotaciones de las fotos del collage y de las de demostración (011, RF-6).
+  - «Fuentes de datos» dice: «Los municipios proceden del Nomenclátor Geográfico de Municipios y Entidades de Población (NGMEP) del Instituto Geográfico Nacional. Obra derivada de NGMEP CC-BY 4.0 ign.es.»
   - La identidad y el contacto del titular y el texto del aviso legal están «pendiente del responsable»: ningún texto inventado.
   - Cada entrada de la anotación aparece una vez, con el autor como enlace a la página de la foto y la licencia entre paréntesis. El texto de presentación, por cortesía y sin decir que sea obligatorio (024, D-22): «Las fotos del fondo de la página de inicio son de estas personas. Se citan por cortesía.»
   - Lo que viene de la anotación y del texto se pinta como texto, nunca como marcado.
   - Una foto nueva solo exige añadir su entrada a la anotación: la sección no se edita a mano.
 - RF-8: CUANDO un visitante abre `/privacy`, EL SISTEMA muestra la política de privacidad, sin la sección de créditos de las fotos.
   - La identidad y el contacto del titular, el canal para ejercer derechos y el resto del texto están «pendiente del responsable». Esta spec no cita artículos de ninguna norma.
-  - Nombra los terceros que reciben algún dato, cada uno con su momento: el servidor de teselas del mapa, al abrir el mapa; Unsplash y Pexels, al pulsar el crédito de una foto; y el servicio de correo (Resend), por el aviso que lleva el email de quien se registra. LinkedIn no figura: la página de inicio deja de enlazarlo (RF-10).
-- RF-9: EL SISTEMA muestra en el pie de la página de inicio, además de la línea de créditos de los municipios, los enlaces «Aviso legal» y «Privacidad», que llevan a `/legal` y `/privacy` sin recargar la página.
+  - Nombra los terceros que reciben algún dato, cada uno con su momento: el servidor de teselas del mapa, al abrir el mapa; Unsplash, Pexels, Pixabay, Wikimedia Commons, StockSnap y Creative Commons, al pulsar el crédito de una foto o el enlace de su licencia; y el servicio de correo (Resend), por el aviso que lleva el email de quien se registra. LinkedIn no figura: la página de inicio deja de enlazarlo (RF-10).
+- RF-9: EL SISTEMA muestra en el pie de la página de inicio los enlaces «Aviso legal» y «Privacidad», que llevan a `/legal` y `/privacy` sin recargar la página.
   - Los enlaces se alcanzan con teclado, miden al menos 44 px de alto y tienen foco visible.
   - El pie sigue fuera de la región principal y es la región de información de la página.
   - El pie sale solo en la página de inicio: no aparece en `/legal`, `/privacy`, la entrada, el registro, el mapa ni la página no encontrada.
@@ -200,7 +201,7 @@ Respuestas del responsable a la clarificación, con la numeración del informe d
 | D-3 | Titular en `/privacy` | Identidad y contacto del titular: «pendiente del responsable». El registro no se abre al público hasta rellenarlos (condición para la 011). Sin citar artículos | RF-7, RF-8 |
 | D-4 | Correo en desarrollo y cómo se envía | Backend de consola por defecto; SMTP de Django hacia Resend solo si están las variables. Sin dependencias nuevas. En la 027 no se envía ningún correo real ni se añaden variables al entorno del stack; la prueba real pasa a la 011 y queda como límite. Clave nunca en el repositorio | RF-5, RF-6 |
 | D-5 | A quién avisa y cuándo | Solo al responsable, al crearse una cuenta pendiente | RF-5 |
-| D-6 | Terceros en `/privacy` | Teselas al abrir el mapa; Unsplash y Pexels al pulsar un crédito; Resend por el aviso. LinkedIn no (D-2) | RF-8 |
+| D-6 | Terceros en `/privacy` | Teselas al abrir el mapa; los sitios que enlazan los créditos (Unsplash, Pexels, Pixabay, Wikimedia Commons, StockSnap y Creative Commons) al pulsar uno; Resend por el aviso. LinkedIn no (D-2) | RF-8 |
 | D-7 | Una sola copia de la navegación sin recarga | Extraerla ahora (el pie es el tercer uso) y usarla en la barra, la página de inicio, el pie y los enlaces entre formularios | RF-12 |
 | D-8 | Qué es «pendiente» | Una cuenta inactiva de Django, sin migración propia; no se distingue de una desactivada por el responsable | RF-3, RF-4 |
 | D-9 | Aviso de cuenta pendiente al entrar | Solo con la contraseña correcta; con otra, respuesta idéntica a la de hoy | RF-3 |
@@ -236,6 +237,7 @@ Corrigen incoherencias halladas al redactar el plan; no añaden funcionalidad.
 - RF-3 y RF-10: redacción de los textos visibles, sin el término «responsable», que es del repositorio y no de la interfaz: el aviso de cuenta inactiva pasa a «Tu cuenta aún no está activada. Cuando se apruebe, podrás entrar.» y la pregunta de la página de inicio, a «¿Quieres entrar con una cuenta? Crea la tuya: podrás entrar cuando se apruebe.», y el tercero del correo en `/privacy`, a «El servicio de correo (Resend), por el aviso de cada registro nuevo: lleva el email de la cuenta nueva.».
 - Criterios de finalización: aprobar y retirar se comprueban con tests, no en el navegador (límite registrado).
 - RF-4: el personal sin ningún permiso sobre usuarios recibe 403 en la lista; el personal con solo permiso de ver ve la lista sin la acción «Aprobar» y un POST forzado de la acción pinta la lista sin ejecutar nada (200), sin ofrecer la acción, y no cambia ninguna cuenta. Sustituye al «acceso denegado» genérico del personal sin permiso de cambio y corrige el cambio de `90464b1`, que decía 302 con mensaje y se basaba en una suposición no medida.
+- 22-12-2026 (cierre de la spec 036): RF-7 gana «Fuentes de datos», con la cita de los municipios que sale del pie (024, RF-10; RF-9), y los créditos de las fotos de demostración (011, RF-6); RF-8 y D-6 nombran los sitios nuevos que enlazan los créditos.
 
 ## Dudas abiertas
 - [NECESITA ACLARACIÓN] Identidad y contacto del titular, canal para ejercer derechos y texto del aviso legal y de `/privacy`: pendiente del responsable (RF-7, RF-8).

@@ -1,5 +1,5 @@
 # Spec 011 — Despliegue en producción
-Estado: implementada (17-12-2026; aprobada el 16-12-2026 con las resoluciones de «Resolución de la aprobación»); cambios 1 y 2 el 17-12-2026 (RF-6, RF-8 y RF-11)
+Estado: implementada (17-12-2026; aprobada el 16-12-2026 con las resoluciones de «Resolución de la aprobación»); cambios 1 y 2 el 17-12-2026 (RF-6, RF-8 y RF-11) y cambio 3 el 22-12-2026 (RF-6)
 Depende de: spec 003 (comprobaciones de salud, aplazada: ver D-10), spec 010 (fotos), spec 019 (cadena de suministro), spec 023 (ficha y fotos), spec 027 (registro con aprobación y panel), spec 030 (mensajería y canal en tiempo real), spec 031 (alias), spec 032 (borrado de cuenta).
 Relacionada con: spec 013 (correo de la plataforma), spec 014 (cuenta y legal).
 Cambia de otras specs: la 010 (las fotos se quedan en un volumen del servidor, no en un almacén de objetos), la 003 (sus comprobaciones siguen aplazadas, D-10), la 030 y la 031 (los contadores y el canal pasan a Redis), la 032 (se programa la limpieza de ficheros que ella dejó para esta spec) y `/privacy`.
@@ -113,10 +113,11 @@ Once RF (tope 15, objetivo ~8). Los RF-1 a RF-10 son los de la propuesta del res
 ### Datos
 - RF-6: CUANDO se despliega por primera vez, EL SISTEMA queda con la base migrada, los 8 132 municipios cargados una sola vez y el catálogo de demostración, sin ningún dato de desarrollo.
   - Las migraciones se aplican sin tráfico y antes del código nuevo (la 0005 de bienes bloquea su tabla; `messaging.0002` solo cambia nulabilidad; `users.0002` solo añade columnas); la base se crea con codificación UTF-8.
-  - Catálogo: 30 anuncios, tres por ciudad en las diez ciudades de D-9, todos a nombre de una cuenta normal `demo@rentradar.es` (la contraseña la pone el responsable). Se conservan los 25 actuales (hoy todos en València: se reubican, con ubicación ficticia a menos de 2 km del centro) y se añaden 5. Ningún título ni descripción nombra otra ciudad. Un comando propio y repetible los crea en el servidor. Hasta 30 fotos nuevas de Pexels o Unsplash, revisadas a 640 px y ampliando (sin marcas, personas reconocibles ni matrículas). Las fotos no van al repositorio; sí sus créditos en `/legal`.
+  - Catálogo: 30 anuncios, tres por ciudad en las diez ciudades de D-9, todos a nombre de una cuenta normal `demo@rentradar.es` (la contraseña la pone el responsable). Se conservan los 25 actuales (hoy todos en València: se reubican, con ubicación ficticia a menos de 2 km del centro) y se añaden 5. Ningún título ni descripción nombra otra ciudad. Un comando propio y repetible los crea en el servidor. Como mucho una foto por anuncio, de Pexels, Unsplash, Pixabay, Wikimedia Commons o StockSnap, con la licencia de Pexels, de Unsplash o de Pixabay, CC0, dominio público o CC BY 2.0, revisada antes de entrar (sin caras reconocibles ni matrículas, y sin contradecir el anuncio). Las fotos no van al repositorio; sí sus créditos en `/legal`. SI no hay una foto válida para un anuncio, o el anuncio ya tiene fotos propias subidas por la web, ENTONCES el catálogo no le pone ninguna.
   - El comando solo crea la cuenta de demostración y sus anuncios y fotos: ni cuentas de prueba, ni conversaciones, ni superusuario, ni sesiones, ni contraseñas de desarrollo.
   - Cada foto del catálogo está en un solo anuncio y solo en uno cuyo título y descripción la describen; las demás no están en el catálogo. «Piscina con zona de césped» lleva una sola foto (la de la piscina rectangular con césped y tarima) y su descripción dice solo lo que se ve: sin sombra, sin duchas y sin medidas que la foto no respalde. «Barbacoa de obra con mesa» pasa a llamarse «Barbacoa de bola con ruedas», lleva solo la foto de la barbacoa de carbón de bola con ruedas y su descripción dice lo que se ve (barbacoa de carbón de bola, con tapa y ruedas, para un patio o jardín), sin «obra», «mesa», «fregadero», «terraza» ni aforo. Ningún otro anuncio, precio, categoría ni ubicación cambia.
   - Los créditos de `/legal` listan solo las fotos del catálogo: los de las cuatro fotos que salen se quitan.
+  - CUANDO un visitante abre `/legal`, EL SISTEMA muestra un crédito por cada foto del catálogo, con el autor como enlace a la página de la foto y la licencia. Las CC BY llevan además el título de la obra y el enlace a la licencia, visibles en la página. La presentación del grupo dice: «Las fotos de los bienes de demostración son de estos autores, salvo las propias. Están recortadas y reducidas.»
   - En la instalación ya hecha, los dos anuncios se corrigen una sola vez a mano, con los servicios del proyecto y no con el comando: copia propia antes; las cuatro fotos que salen se borran con el servicio de borrado de fotos (registro y fichero); se cambian el título y la descripción; después, la limpieza de fotos en seco da 0 huérfanos y 0 registros sin fichero y las conversaciones siguen intactas. SI hiciera falta borrar algo más, ENTONCES se para. Queda anotado en la validación como operación única.
   - El superusuario (`admin@rentradar.es`) se crea en el servidor y solo sirve para aprobar cuentas.
   - Se hace copia de la base antes de cualquier recreación de su contenedor (subir el digest de PostGIS la recrea).
@@ -195,7 +196,7 @@ Cuatro RNF.
 - TLS entre contenedores del mismo servidor.
 - Moderación de anuncios, descarga de datos, canal de denuncias y el resto de lo legal pendiente de la auditoría.
 - Cambiar la política del proveedor de copias o contratar la opción Premium (salvo lo que decida D-5).
-- Fotos nuevas o cambios en otros anuncios del catálogo que no sean los dos de RF-6, un modo de ajuste del comando para instalaciones ya hechas y los comandos de demostración de desarrollo (`create_demo_assets`, `add_demo_photos`).
+- Cambios de título, descripción, precio, categoría o ubicación en otros anuncios del catálogo que no sean los dos de RF-6, más de una foto por anuncio, un modo de ajuste del comando para instalaciones ya hechas y los comandos de demostración de desarrollo (`create_demo_assets`, `add_demo_photos`).
 - Condiciones de uso y el resto del aviso legal (014).
 
 ## Decisiones cerradas por el responsable
@@ -292,3 +293,8 @@ Todas con recomendación por defecto: aprobar es decir «sí a todas». Máximo 
 - Se quita el aviso que llevaban las páginas legales debajo de cada sección: en la aplicación no queda ninguna frase «Pendiente del responsable» (RF-8, RF-11).
 - API (RF-2): gunicorn arranca sin socket de control, porque el usuario de la aplicación no tiene dónde crearlo y el arranque registraba un error. Sin cambio de comportamiento.
 - Sin tareas nuevas ni RF nuevos (siguen 11 RF y 10 tareas): todo entra en T10 como criterios.
+
+## Cambio 3 (22-12-2026, cierre de la spec 036)
+- Catálogo: los anuncios con una foto válida la llevan, también de Pixabay, Wikimedia Commons y StockSnap, con CC0, dominio público o CC BY 2.0 además de las licencias anteriores. Sin cambios de texto en los anuncios (RF-6).
+- `/legal`: un crédito por foto; las CC BY con título de la obra y enlace a la licencia; la presentación del grupo deja de decir que se citan por cortesía, porque con CC BY citar es obligatorio, y añade que las fotos están recortadas y reducidas (RF-6).
+- El comando no cambia: solo añade fotos a un anuncio que tiene 0.
