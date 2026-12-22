@@ -288,7 +288,7 @@ describe("/privacy", () => {
     const section = textOf(sectionOf(privacy(), es.privacy.thirdParties.title));
     expect(section).toMatch(/OVHcloud, que aloja el servidor en el Reino Unido: guarda todos los datos de la plataforma, también las copias/);
     expect(section).toMatch(/servidor de teselas del mapa \(OpenFreeMap\), cuando abres el mapa: recibe tu dirección IP y la zona que miras/);
-    expect(section).toMatch(/Unsplash, Pexels, Pixabay, Wikimedia Commons, StockSnap y Creative Commons, cuando pulsas el crédito de una foto/);
+    expect(section).toMatch(/Unsplash, Pexels, Pixabay, Wikimedia Commons, StockSnap y Creative Commons, cuando pulsas el crédito de una foto o el enlace a su licencia/);
     expect(section).toMatch(/servicio de correo \(Resend\), que envía desde su región de Irlanda, por el aviso de cada registro nuevo/);
     expect(section).toMatch(/proveedor de correo donde el titular recibe los avisos y las peticiones enviadas a admin@rentradar.es/);
     expect(sectionOf(privacy(), es.privacy.thirdParties.title).match(/<li\b/g)).toHaveLength(5);
