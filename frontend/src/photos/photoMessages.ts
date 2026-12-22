@@ -50,7 +50,7 @@ const ACTIONS: Record<PhotoMessageCode, PhotoAction> = {
 const SECONDS_LIMIT = 90;
 
 // Hasta minuto y medio en segundos; más, en minutos redondeados hacia arriba
-function waitText(seconds: number): string {
+export function waitText(seconds: number): string {
   const { seconds: inSeconds, minutes: inMinutes } = es.photos.wait;
   return seconds <= SECONDS_LIMIT
     ? inSeconds.replace("{n}", String(seconds))

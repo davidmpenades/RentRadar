@@ -85,7 +85,7 @@ function isFieldCode(value: string): value is (typeof FIELD_CODES)[number] {
 }
 
 // Los identificadores salen de la API ya validados; si alguno no tiene la forma de un UUID es un error del código
-function assertPublicId(value: string): void {
+export function assertPublicId(value: string): void {
   if (!PUBLIC_ID.test(value)) throw new RangeError("El identificador no es un UUID");
 }
 
@@ -126,7 +126,7 @@ async function fieldFailure(reader: ResponseReader): Promise<PhotoFailure> {
 }
 
 // El cuerpo de un 401, un 413 o un fallo del servidor no se lee: nunca llega a la pantalla
-async function failureOf(reader: ResponseReader): Promise<PhotoFailure> {
+export async function failureOf(reader: ResponseReader): Promise<PhotoFailure> {
   const { status } = reader;
   if (status === 400) return fieldFailure(reader);
   if (status === 401) return { code: "not_authenticated" };

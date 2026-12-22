@@ -113,6 +113,7 @@ server {
     location = /messages/ { include /etc/nginx/snippets/spa.conf; }
     location ~ ^/map/assets/[^/]+/?$ { include /etc/nginx/snippets/spa.conf; }
     location ~ ^/messages/[^/]+/?$ { include /etc/nginx/snippets/spa.conf; }
+    location ~ ^/profile/assets/[^/]+/?$ { include /etc/nginx/snippets/spa.conf; }
 
     # Los ficheros con huella en el nombre no cambian nunca
     location /assets/ {

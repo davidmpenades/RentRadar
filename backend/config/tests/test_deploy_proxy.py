@@ -460,6 +460,7 @@ def test_only_the_application_pages_and_the_build_files_are_served(servers):
     assert {loc.args[-1] for loc in pages if loc.args[0] == "~"} == {
         "^/map/assets/[^/]+/?$",
         "^/messages/[^/]+/?$",
+        "^/profile/assets/[^/]+/?$",
     }
 
 

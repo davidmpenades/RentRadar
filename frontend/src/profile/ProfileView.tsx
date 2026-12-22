@@ -10,12 +10,13 @@ type ProfileViewProps = {
   displayName: DisplayNameFieldProps;
   view: OwnAssetsView;
   onRetry: () => void;
+  onOpenAsset: (path: string) => void;
   // Recibe el foco al pulsar «Reintentar»: el botón desaparece y el foco no debe perderse
   statusRef: Ref<HTMLDivElement>;
 };
 
 // Solo marcado: el acceso y las peticiones los decide la página
-export function ProfileView({ email, displayName, view, onRetry, statusRef }: ProfileViewProps) {
+export function ProfileView({ email, displayName, view, onRetry, onOpenAsset, statusRef }: ProfileViewProps) {
   // Con la propuesta y la pantalla baja (móvil en horizontal) se aprieta el espaciado para que los dos botones entren sin desplazar
   const compact = displayName.onSkip !== undefined;
   return (
@@ -49,7 +50,7 @@ export function ProfileView({ email, displayName, view, onRetry, statusRef }: Pr
           {view.kind === "results" && (
             <ul aria-labelledby="profile-assets-title">
               {view.assets.map((asset) => (
-                <OwnAssetCard key={asset.public_id} asset={asset} />
+                <OwnAssetCard key={asset.public_id} asset={asset} onOpen={onOpenAsset} />
               ))}
             </ul>
           )}

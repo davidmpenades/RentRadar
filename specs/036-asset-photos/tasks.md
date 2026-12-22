@@ -95,7 +95,7 @@ Reglas para todas las tareas:
     - `npm run build` emite el Worker en dist/assets;
     - eslint pasa sin la lib WebWorker;
     - mutaciones M24 a M26 hechas.
-- [ ] **T7. Página del bien propio: fotos, borrado y publicar.** RF-10, RF-11
+- [x] **T7. Página del bien propio: fotos, borrado y publicar.** RF-10, RF-11
   - Toca seguridad: no (la autorización está en el backend). Hay mecanismo de foco.
   - Commit: `feat(profile): add the page of an owned asset with its photos`
   - Primero los tests:
@@ -107,6 +107,7 @@ Reglas para todas las tareas:
     - Mis bienes enlaza cada tarjeta con la miniatura privada;
     - la página lista las fotos con «Portada», borra con confirmación (el foco a la siguiente) y publica con la confirmación que avisa del bloqueo y dice si el punto es el centro del municipio;
     - navegador a 375 × 667, 1280 × 800 y 667 × 375: teclado, foco, 44 px y consola sin errores; cuenta de demostración y bien pausado; otro usuario recibe 403 y 404 en una petición real.
+  - Navegador: las comprobaciones pasan a la validación, cuando se pueda crear y subir desde la pantalla.
 - [ ] **T8. Editor de fotos y cola de subida.** RF-4, RF-5, RF-7, RF-8, RF-9
   - Toca privacidad: sí (URL de objeto y nombre del fichero).
   - Commit: `feat(photos): add the photo editor and the upload queue`

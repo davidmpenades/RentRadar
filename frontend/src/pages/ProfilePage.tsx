@@ -9,7 +9,9 @@ import { useSession } from "../session/SessionProvider";
 
 const LOADING: OwnAssetsView = { kind: "loading" };
 
-export function ProfilePage({ onLeave, onLeaveToMap }: { onLeave: () => void; onLeaveToMap: () => void }) {
+type ProfilePageProps = { onLeave: () => void; onLeaveToMap: () => void; onNavigate: (path: string) => void };
+
+export function ProfilePage({ onLeave, onLeaveToMap, onNavigate }: ProfilePageProps) {
   const { status, email, expire, proposeDisplayName, endDisplayNameProposal } = useSession();
   const access = profileAccess(status);
   const [view, setView] = useState<OwnAssetsView>(LOADING);
@@ -138,5 +140,5 @@ export function ProfilePage({ onLeave, onLeaveToMap }: { onLeave: () => void; on
     onRetryLoad: retryName,
     onSkip: proposeDisplayName ? skip : undefined,
   };
-  return <ProfileView email={email} displayName={displayName} view={view} onRetry={retry} statusRef={statusRef} />;
+  return <ProfileView email={email} displayName={displayName} view={view} onRetry={retry} onOpenAsset={onNavigate} statusRef={statusRef} />;
 }
