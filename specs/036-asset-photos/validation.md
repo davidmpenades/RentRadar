@@ -83,9 +83,9 @@ Cambios en las specs 011, 024 y 027.
 
 | Comprobación | Resultado |
 |---|---|
-| Suites | Backend: 6487 pasadas y 61 omitidas; `vitest`: 120 ficheros, 3856 pruebas; compilación desde cero, `eslint` y `ruff` sin errores |
-| Las 27 fotos con la conversión del comando del catálogo, sin escribir en la base | Todas se convierten, sin EXIF |
-| Las 27 fotos, a la vista, contra su anuncio | Ninguna lo contradice ni lleva matrículas; marcas como detalle del bien (parrilla, caravana, autocaravana, lancha, kayak); las personas salen lejos, de espaldas o de perfil; la de la piscina infantil es un primer plano vertical, sin toldo ni vallado a la vista |
+| Suites | Backend: 6487 pasadas y 61 omitidas; `vitest`: 120 ficheros, 3854 pruebas; compilación desde cero, `eslint` y `ruff` sin errores |
+| Las 26 fotos con la conversión del comando del catálogo, sin escribir en la base | Todas se convierten, sin EXIF |
+| Las 26 fotos, a la vista, contra su anuncio | Ninguna lo contradice ni lleva matrículas; marcas como detalle del bien (parrilla, caravana, autocaravana, lancha, kayak); las personas salen lejos, de espaldas o de perfil |
 | `/legal` a 375 × 667, 1280 × 800 y 667 × 375 | «Titular», «Fuentes de datos» y créditos; las dos CC BY con título y enlace a la licencia; sin desplazamiento horizontal ni errores en consola |
 | Portada a los tres anchos | El pie lleva solo «Aviso legal» y «Privacidad»; sin desplazamiento horizontal de la página ni errores en consola |
 | Lista de municipios de la portada, a 375 × 667 | La cita del IGN sigue debajo |

@@ -166,8 +166,8 @@ describe("créditos de las fotos de demostración", () => {
     }
   });
 
-  it("son treinta y ocho enlaces en total, hay tres h2 y el de los créditos va el último", () => {
-    expect(anchors(legal())).toHaveLength(38);
+  it("son treinta y siete enlaces en total, hay tres h2 y el de los créditos va el último", () => {
+    expect(anchors(legal())).toHaveLength(37);
     expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.sources.title, es.legal.credits.title]);
   });
 

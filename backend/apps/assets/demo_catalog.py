@@ -358,7 +358,7 @@ DEMO_CATALOG = (
         500,
         28.1271,
         -15.4325,
-        ("las-palmas-piscina-infantil.jpg",),
+        (),
     ),
     CatalogEntry(
         "Las Palmas de Gran Canaria",

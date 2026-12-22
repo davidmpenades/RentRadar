@@ -22,8 +22,8 @@ const LICENSE_TEXTS: Record<string, string> = {
 };
 
 describe("demoPhotoCredits.json", () => {
-  it("acredita veintisiete fotos", () => {
-    expect(credits).toHaveLength(27);
+  it("acredita veintiséis fotos", () => {
+    expect(credits).toHaveLength(26);
   });
 
   it.each(credits)("$file: autor, licencia admitida y página de la foto en su dominio", (entry) => {
@@ -52,7 +52,7 @@ describe("demoPhotoCredits.json", () => {
 
   // Rojo si: el catálogo nombra una foto sin crédito o deja un crédito sin foto
   it("acredita los mismos ficheros que el catálogo de producción", () => {
-    expect(catalogFiles).toHaveLength(27);
+    expect(catalogFiles).toHaveLength(26);
     expect(credits.map((entry) => entry.file).sort()).toEqual([...catalogFiles].sort());
   });
 });
