@@ -5,7 +5,7 @@ import { AssetForm } from "../newAsset/AssetForm";
 import { assetFormReducer, INITIAL_FORM, submission, submitAsset } from "../newAsset/assetFormState";
 import { LocationPicker } from "../newAsset/LocationPicker";
 import { INITIAL_LOCATION, locationReducer, type LocationAction } from "../newAsset/locationState";
-import { profileAccess } from "../profile/profileState";
+import { keptPageAccess } from "../profile/profileState";
 import { useSession } from "../session/SessionProvider";
 
 type NewAssetPageProps = {
@@ -15,21 +15,20 @@ type NewAssetPageProps = {
 };
 
 export function NewAssetPage({ path, onLeaveToLogin, onNavigate }: NewAssetPageProps) {
-  const { status } = useSession();
-  const access = profileAccess(status);
+  const { status, signedOut } = useSession();
   const [form, dispatch] = useReducer(assetFormReducer, INITIAL_FORM);
   const [location, dispatchLocation] = useReducer(locationReducer, INITIAL_LOCATION);
-  // Con la página ya abierta, perder la sesión no la cierra: se perdería lo escrito
   const [entered, setEntered] = useState(false);
-  if (access === "show" && !entered) setEntered(true);
+  if (status === "authenticated" && !entered) setEntered(true);
+  const access = keptPageAccess(status, { hasContent: entered, signedOut });
   const sending = useRef(false);
   const mounted = useRef(true);
   const summaryRef = useRef<HTMLDivElement>(null);
   const placeRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (access === "leave" && !entered) onLeaveToLogin(path);
-  }, [access, entered, path, onLeaveToLogin]);
+    if (access === "leave") onLeaveToLogin(path);
+  }, [access, path, onLeaveToLogin]);
 
   useEffect(() => {
     mounted.current = true;
@@ -75,7 +74,7 @@ export function NewAssetPage({ path, onLeaveToLogin, onNavigate }: NewAssetPageP
     );
   };
 
-  if (!entered) return null;
+  if (!entered || access !== "show") return null;
   return (
     <AssetForm
       state={form}

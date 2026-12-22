@@ -11,7 +11,7 @@ import { createObjectUrlStore } from "../photos/objectUrls";
 import { PhotoEditor } from "../photos/PhotoEditor";
 import type { PreparedPhoto } from "../photos/photoPreparer";
 import { initialQueue, nextToUpload, queueReducer, remainingSlots } from "../photos/uploadQueue";
-import { profileAccess } from "../profile/profileState";
+import { keptPageAccess, profileAccess } from "../profile/profileState";
 import { useSession } from "../session/SessionProvider";
 
 type OwnAssetPageProps = {
@@ -25,9 +25,11 @@ type OwnAssetPageProps = {
 
 // Se monta con key={assetId}: otro bien empieza de cero y lo que vuele de la anterior se cancela al desmontar
 export function OwnAssetPage({ assetId, path, justCreated, onLeaveToLogin, onNavigate }: OwnAssetPageProps) {
-  const { status, expire } = useSession();
+  const { status, signedOut, expire } = useSession();
+  // Para pedir datos hace falta sesión; para seguir en pantalla basta con no haber salido de ella
   const access = profileAccess(status);
   const [state, dispatch] = useReducer(ownAssetReducer, assetId, initialOwnAssetState);
+  const pageAccess = keptPageAccess(status, { hasContent: state.kind === "asset", signedOut });
   const [attempt, setAttempt] = useState(0);
   const statusRef = useRef<HTMLDivElement>(null);
   const photosHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -53,8 +55,8 @@ export function OwnAssetPage({ assetId, path, justCreated, onLeaveToLogin, onNav
 
   // Sin sesión se va a entrar y se vuelve aquí, sin dejar la página en el historial
   useEffect(() => {
-    if (access === "leave") onLeaveToLogin(path);
-  }, [access, path, onLeaveToLogin]);
+    if (pageAccess === "leave") onLeaveToLogin(path);
+  }, [pageAccess, path, onLeaveToLogin]);
 
   // Una petición por visita y por reintento; al salir de la página o repetir se cancela la anterior
   useEffect(() => {
@@ -148,8 +150,10 @@ export function OwnAssetPage({ assetId, path, justCreated, onLeaveToLogin, onNav
     setCheckFailed(false);
     fetchOwnAssets().then(
       (outcome) => {
-        if (outcome.kind === "expired") expire();
-        else if (outcome.kind === "failed") setCheckFailed(true);
+        if (outcome.kind === "expired") {
+          expire();
+          setCheckFailed(true);
+        } else if (outcome.kind === "failed") setCheckFailed(true);
         else {
           dispatch({ type: "photosRefreshed", assets: outcome.list.results });
           removeFromQueue(id);
@@ -230,7 +234,7 @@ export function OwnAssetPage({ assetId, path, justCreated, onLeaveToLogin, onNav
     );
   }, [state, assetId]);
 
-  if (access !== "show") return null;
+  if (pageAccess !== "show") return null;
   return (
     <>
       <OwnAssetView

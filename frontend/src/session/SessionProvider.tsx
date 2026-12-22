@@ -29,6 +29,8 @@ export type SessionContextValue = {
   announcement: string;
   notice: LogoutNoticeKind | null;
   logoutPending: boolean;
+  // La sesión acabó porque la persona salió, no porque caducara
+  signedOut: boolean;
   // Un objeto nuevo por petición, para que el mismo destino vuelva a enfocarse
   focusRequest: FocusRequest | null;
   logout: () => void;
@@ -55,6 +57,7 @@ export function SessionProvider({ client, logError, children }: SessionProviderP
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   // El estado llega en el siguiente render: un doble clic lo vería aún libre
   const logoutInFlight = useRef(false);
+  const [signedOut, setSignedOut] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -75,7 +78,10 @@ export function SessionProvider({ client, logError, children }: SessionProviderP
       const result = logoutResult(outcome);
       logoutInFlight.current = false;
       setLogoutPending(false);
-      if (result.endsSession) setSession(ANONYMOUS);
+      if (result.endsSession) {
+        setSignedOut(true);
+        setSession(ANONYMOUS);
+      }
       setNotice(result.notice);
       setAnnouncement(result.announcement ?? "");
       setFocusRequest({ target: result.focus });
@@ -90,6 +96,7 @@ export function SessionProvider({ client, logError, children }: SessionProviderP
 
   const markAuthenticated = useCallback((how: "loggedIn", email: string, proposeDisplayName: boolean) => {
     const result = authenticatedResult(how, email, proposeDisplayName);
+    setSignedOut(false);
     setSession(result.session);
     setNotice(null);
     setAnnouncement(result.announcement);
@@ -115,6 +122,7 @@ export function SessionProvider({ client, logError, children }: SessionProviderP
       announcement,
       notice,
       logoutPending,
+      signedOut,
       focusRequest,
       logout,
       dismissNotice,
@@ -129,6 +137,7 @@ export function SessionProvider({ client, logError, children }: SessionProviderP
       announcement,
       notice,
       logoutPending,
+      signedOut,
       focusRequest,
       logout,
       dismissNotice,
