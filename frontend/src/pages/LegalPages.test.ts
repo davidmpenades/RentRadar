@@ -42,7 +42,6 @@ describe.each([
 
   it("no lleva pie", () => {
     expect(render()).not.toContain("<footer");
-    expect(render()).not.toContain(es.footer.credit);
   });
 
   it("no cita LinkedIn", () => {
@@ -52,10 +51,16 @@ describe.each([
 
 describe("/legal", () => {
   it("lleva la sección del titular, que remite a /privacy, y no dice nada pendiente", () => {
-    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.credits.title]);
+    expect(headings(legal(), 2)).toEqual([es.legal.owner, "Fuentes de datos", es.legal.credits.title]);
     expect(legal()).not.toContain(PENDING);
     expect(textOf(sectionOf(legal(), es.legal.owner))).toBe(
       es.legal.owner + es.legal.ownerBefore + es.privacy.controller + es.legal.ownerAfter,
+    );
+  });
+
+  it("cita la fuente de los municipios, literal, en su propia sección", () => {
+    expect(textOf(sectionOf(legal(), "Fuentes de datos"))).toBe(
+      "Fuentes de datosLos municipios proceden del Nomenclátor Geográfico de Municipios y Entidades de Población (NGMEP) del Instituto Geográfico Nacional. Obra derivada de NGMEP CC-BY 4.0 ign.es.",
     );
   });
 
@@ -161,9 +166,9 @@ describe("créditos de las fotos de demostración", () => {
     }
   });
 
-  it("son treinta y ocho enlaces en total, hay dos h2 y el de los créditos va el último", () => {
+  it("son treinta y ocho enlaces en total, hay tres h2 y el de los créditos va el último", () => {
     expect(anchors(legal())).toHaveLength(38);
-    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.credits.title]);
+    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.sources.title, es.legal.credits.title]);
   });
 
   it("cada grupo es una lista con su propia presentación y no hay más secciones", () => {

@@ -92,9 +92,9 @@ describe("HomePage", () => {
   describe("el pie", () => {
     const footer = () => page().match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? "";
 
-    it("lleva la cita de los municipios, literal", () => {
-      expect(es.footer.credit).toBe("Obra derivada de NGMEP CC-BY 4.0 ign.es");
-      expect(footer()).toContain(`<p>${es.footer.credit}</p>`);
+    it("no lleva la cita de los municipios, que está en el aviso legal", () => {
+      expect(footer()).not.toBe("");
+      expect(footer()).not.toContain("NGMEP");
     });
 
     it("es un solo pie, hermano de la región principal y después de ella", () => {
@@ -104,14 +104,13 @@ describe("HomePage", () => {
       expect(html.indexOf("<footer")).toBeGreaterThan(html.indexOf("</main>"));
     });
 
-    it("lleva «Aviso legal» y «Privacidad» como enlaces internos de al menos 44 px, tras la cita", () => {
+    it("lleva «Aviso legal» y «Privacidad» como enlaces internos de al menos 44 px", () => {
       const links = footer().match(/<a\b[^>]*>[^<]*<\/a>/g) ?? [];
       expect(links.map((link) => [attributesOf(link).href, link.replace(/<[^>]*>/g, "")])).toEqual([
         ["/legal", "Aviso legal"],
         ["/privacy", "Privacidad"],
       ]);
       for (const link of links) expect(classesOf(link)).toEqual(expect.arrayContaining(["inline-flex", "min-h-11"]));
-      expect(footer().indexOf(es.footer.credit)).toBeLessThan(footer().indexOf("<a"));
       expect(es.footer.legal).toBe("Aviso legal");
       expect(es.footer.privacy).toBe("Privacidad");
     });

@@ -22,7 +22,6 @@ export const es = {
     resume: "Reanudar la animación",
   },
   footer: {
-    credit: "Obra derivada de NGMEP CC-BY 4.0 ign.es",
     legal: "Aviso legal",
     privacy: "Privacidad",
   },
@@ -35,6 +34,11 @@ export const es = {
     owner: "Titular",
     ownerBefore: "Quién es el titular y cómo contactarle se explica en ",
     ownerAfter: ", en la política de privacidad.",
+    sources: {
+      title: "Fuentes de datos",
+      municipalities:
+        "Los municipios proceden del Nomenclátor Geográfico de Municipios y Entidades de Población (NGMEP) del Instituto Geográfico Nacional. Obra derivada de NGMEP CC-BY 4.0 ign.es.",
+    },
     credits: {
       title: "Créditos de las fotos",
       intro: "Las fotos del fondo de la página de inicio son de estas personas. Se citan por cortesía.",

@@ -2,11 +2,16 @@ import credits from "../assets/landing/credits.json";
 import { AppLink } from "../app/AppLink";
 import { es } from "../i18n/es";
 import demoCredits from "../legal/demoPhotoCredits.json";
+import { LegalSections, type LegalSection } from "../legal/LegalSections";
 import { PhotoCredits, type CreditGroup } from "../legal/PhotoCredits";
 
 const CREDIT_GROUPS: readonly CreditGroup[] = [
   { intro: es.legal.credits.intro, credits },
   { intro: es.legal.credits.demoIntro, credits: demoCredits },
+];
+
+const SOURCES: readonly LegalSection[] = [
+  { title: es.legal.sources.title, paragraphs: [es.legal.sources.municipalities] },
 ];
 
 export function LegalPage({ onNavigate }: { onNavigate: (path: string) => void }) {
@@ -24,6 +29,7 @@ export function LegalPage({ onNavigate }: { onNavigate: (path: string) => void }
             {es.legal.ownerAfter}
           </p>
         </section>
+        <LegalSections sections={SOURCES} />
         <PhotoCredits groups={CREDIT_GROUPS} />
       </main>
     </div>
