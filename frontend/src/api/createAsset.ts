@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { isAssetId } from "../app/route";
 import { failureOf, type PhotoFailureCode } from "./assetPhotos";
-import { createWriteClient, writeClient, type ResponseReader, type WriteFetchInit } from "./writeClient";
+import { createWriteClient, writeClient, type ResponseReader, type WriteClientOptions } from "./writeClient";
 
 export type NewAsset = {
   category: string;
@@ -50,15 +50,7 @@ async function interpretCreate(reader: ResponseReader): Promise<CreateOutcome> {
   return failed(await failureOf(reader));
 }
 
-type ClientOptions<Handle> = {
-  fetch: (input: string, init: WriteFetchInit) => Promise<Response>;
-  readCookies: () => string;
-  refreshSession: () => Promise<unknown>;
-  setTimer: (callback: () => void, ms: number) => Handle;
-  clearTimer: (handle: Handle) => void;
-};
-
-export function createAssetClient<Handle>(options: ClientOptions<Handle>) {
+export function createAssetClient<Handle>(options: WriteClientOptions<Handle>) {
   return createClient(createWriteClient(options).execute);
 }
 

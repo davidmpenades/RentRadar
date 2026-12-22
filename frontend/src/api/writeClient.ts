@@ -42,7 +42,7 @@ export type ResponseReader = {
 
 export type WriteFailure = { kind: "failed"; reason: "network" | "timeout" | "csrf" };
 
-type WriteClientOptions<Handle> = {
+export type WriteClientOptions<Handle> = {
   fetch: (input: string, init: WriteFetchInit) => Promise<Response>;
   readCookies: () => string;
   // Quién soy deja una cookie CSRF nueva, que se relee al reintentar

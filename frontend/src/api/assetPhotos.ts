@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { components } from "./schema.gen";
-import { createWriteClient, writeClient, type ResponseReader, type WriteFetchInit } from "./writeClient";
+import { createWriteClient, writeClient, type ResponseReader, type WriteClientOptions } from "./writeClient";
 
 type PhotoContract = components["schemas"]["Photo"];
 
@@ -158,17 +158,9 @@ async function interpretDelete(reader: ResponseReader): Promise<DeleteOutcome> {
   return { kind: "failed", failure: await failureOf(reader) };
 }
 
-type ClientOptions<Handle> = {
-  fetch: (input: string, init: WriteFetchInit) => Promise<Response>;
-  readCookies: () => string;
-  refreshSession: () => Promise<unknown>;
-  setTimer: (callback: () => void, ms: number) => Handle;
-  clearTimer: (handle: Handle) => void;
-};
-
 export type AssetPhotosClient = ReturnType<typeof createAssetPhotosClient>;
 
-export function createAssetPhotosClient<Handle>(options: ClientOptions<Handle>) {
+export function createAssetPhotosClient<Handle>(options: WriteClientOptions<Handle>) {
   const { execute } = createWriteClient(options);
   return createClient(execute);
 }
