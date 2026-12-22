@@ -71,7 +71,7 @@ DEMO_CATALOG = (
         1000,
         39.461,
         -0.3702,
-        (),
+        ("valencia-velero-recreo.jpg",),
     ),
     CatalogEntry(
         "Madrid",
@@ -84,8 +84,9 @@ DEMO_CATALOG = (
         1000,
         40.4074,
         -3.7035,
-        (),
+        ("madrid-equipo-esqui.jpg",),
     ),
+    # Sin foto de catálogo: ya tiene fotos propias, subidas desde la web
     CatalogEntry(
         "Madrid",
         "Bicicleta eléctrica de montaña",
@@ -123,7 +124,7 @@ DEMO_CATALOG = (
         1000,
         41.3754,
         2.1646,
-        (),
+        ("barcelona-bici-electrica-urbana.jpg",),
     ),
     CatalogEntry(
         "Barcelona",
@@ -136,7 +137,7 @@ DEMO_CATALOG = (
         500,
         41.3863,
         2.1547,
-        (),
+        ("barcelona-padel-cubierta.jpg",),
     ),
     CatalogEntry(
         "Barcelona",
@@ -149,7 +150,7 @@ DEMO_CATALOG = (
         500,
         41.382,
         2.1709,
-        (),
+        ("barcelona-kayak-individual.jpg",),
     ),
     CatalogEntry(
         "Zaragoza",
@@ -162,7 +163,7 @@ DEMO_CATALOG = (
         1000,
         41.6465,
         -0.9048,
-        (),
+        ("zaragoza-canoa-canadiense.jpg",),
     ),
     CatalogEntry(
         "Zaragoza",
@@ -175,7 +176,7 @@ DEMO_CATALOG = (
         1000,
         41.6552,
         -0.903,
-        (),
+        ("zaragoza-futbol-siete.jpg",),
     ),
     CatalogEntry(
         "Zaragoza",
@@ -188,7 +189,7 @@ DEMO_CATALOG = (
         2000,
         41.6358,
         -0.8991,
-        (),
+        ("zaragoza-caravana-dos-personas.jpg",),
     ),
     CatalogEntry(
         "Sevilla",
@@ -201,7 +202,7 @@ DEMO_CATALOG = (
         1000,
         37.3773,
         -5.9883,
-        (),
+        ("sevilla-bici-plegable.jpg",),
     ),
     CatalogEntry(
         "Sevilla",
@@ -227,7 +228,7 @@ DEMO_CATALOG = (
         1000,
         37.3937,
         -5.9931,
-        (),
+        ("sevilla-equipo-sonido.jpg",),
     ),
     CatalogEntry(
         "Málaga",
@@ -240,7 +241,7 @@ DEMO_CATALOG = (
         2000,
         36.7098,
         -4.4174,
-        (),
+        ("malaga-lancha-neumatica.jpg",),
     ),
     CatalogEntry(
         "Málaga",
@@ -253,7 +254,7 @@ DEMO_CATALOG = (
         2000,
         36.7338,
         -4.4104,
-        (),
+        ("malaga-kayak-doble.jpg",),
     ),
     CatalogEntry(
         "Málaga",
@@ -266,7 +267,7 @@ DEMO_CATALOG = (
         2000,
         36.7116,
         -4.4362,
-        (),
+        ("malaga-autocaravana-perfilada.jpg",),
     ),
     CatalogEntry(
         "Murcia",
@@ -279,7 +280,7 @@ DEMO_CATALOG = (
         2000,
         37.9932,
         -1.1307,
-        (),
+        ("murcia-piscina-climatizada.jpg",),
     ),
     CatalogEntry(
         "Murcia",
@@ -292,7 +293,7 @@ DEMO_CATALOG = (
         500,
         37.9999,
         -1.1364,
-        (),
+        ("murcia-furgoneta-mudanzas.jpg",),
     ),
     CatalogEntry(
         "Murcia",
@@ -305,7 +306,7 @@ DEMO_CATALOG = (
         500,
         37.9895,
         -1.1239,
-        (),
+        ("murcia-parrilla-gas.jpg",),
     ),
     CatalogEntry(
         "Palma",
@@ -318,7 +319,7 @@ DEMO_CATALOG = (
         500,
         39.5715,
         2.6633,
-        (),
+        ("palma-autocaravana-placa-solar.jpg",),
     ),
     CatalogEntry(
         "Palma",
@@ -331,7 +332,7 @@ DEMO_CATALOG = (
         500,
         39.5588,
         2.656,
-        (),
+        ("palma-canoa-tres-personas.jpg",),
     ),
     CatalogEntry(
         "Palma",
@@ -344,7 +345,7 @@ DEMO_CATALOG = (
         1000,
         39.5717,
         2.64,
-        (),
+        ("palma-catamaran.jpg",),
     ),
     CatalogEntry(
         "Las Palmas de Gran Canaria",
@@ -370,7 +371,7 @@ DEMO_CATALOG = (
         500,
         28.1277,
         -15.4288,
-        (),
+        ("las-palmas-caravana-familiar.jpg",),
     ),
     CatalogEntry(
         "Las Palmas de Gran Canaria",
@@ -383,7 +384,7 @@ DEMO_CATALOG = (
         500,
         28.1152,
         -15.4246,
-        (),
+        ("las-palmas-paddle-surf.jpg",),
     ),
     CatalogEntry(
         "Alicante",
@@ -396,7 +397,7 @@ DEMO_CATALOG = (
         500,
         38.3513,
         -0.4884,
-        (),
+        ("alicante-barbacoa-carbon.jpg",),
     ),
     CatalogEntry(
         "Alicante",
@@ -409,7 +410,7 @@ DEMO_CATALOG = (
         1000,
         38.3358,
         -0.4767,
-        (),
+        ("alicante-velero-iniciacion.jpg",),
     ),
     CatalogEntry(
         "Alicante",
@@ -422,6 +423,6 @@ DEMO_CATALOG = (
         500,
         38.3564,
         -0.4742,
-        (),
+        ("alicante-padel-exterior.jpg",),
     ),
 )

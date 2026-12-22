@@ -6,7 +6,6 @@ const LINK_CLASSES = "inline-flex min-h-11 items-center underline underline-offs
 export function SiteFooter({ onNavigate }: { onNavigate: (path: string) => void }) {
   return (
     <footer className="mx-auto max-w-[40rem] p-4 text-sm text-muted">
-      <p>{es.footer.credit}</p>
       <div className="flex gap-4">
         <AppLink to="/legal" onNavigate={onNavigate} className={LINK_CLASSES}>
           {es.footer.legal}

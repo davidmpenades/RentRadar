@@ -6,7 +6,7 @@ Relacionada con: spec 011 (despliegue como demostración con el registro cerrado
 ## Contexto y objetivo
 Hoy, quien abre RentRadar aterriza directamente en el mapa de Valencia sin saber qué es ni que es una demostración. La dirección compartida no trae descripción ni vista previa, y no hay aviso legal, privacidad ni créditos de los datos. El proyecto se desplegará primero como demostración (011), así que la primera pantalla tiene que decir qué es, qué se puede ver sin sesión, cómo pedir una cuenta de demostración. El aviso legal y la privacidad llegan con la 027.
 
-Esta spec añade una página de inicio pequeña, con un formulario de búsqueda sobre un collage de fotos. El formulario pregunta «¿Qué buscas?», con el campo de texto y los botones de categoría del mapa, y «¿Dónde?», con el buscador de municipios de la 026. Los dos se reutilizan sin duplicarlos: el mismo campo, la misma lógica y los mismos textos sirven a la página de inicio y al mapa. Elegir un municipio solo rellena el campo; el botón «Buscar» lleva al mapa con lo que esté puesto: el texto y la categoría filtran los bienes y el municipio centra el mapa. Lo que no esté puesto, el mapa lo deja como en su estado inicial. La página explica además que es una demostración, que sin iniciar sesión se ven el mapa y los bienes y que el acceso con una cuenta de demostración se da a quien lo pida, con un enlace de contacto. Termina en un pie con la línea de créditos de los municipios. Se completan los metadatos estáticos de la página (descripción, Open Graph e icono) y se retira de ella la preconexión al servidor de teselas, para que la página de inicio no abra ninguna conexión con terceros. Las fotos del collage van dentro del repositorio y las sirve la propia aplicación. Es una funcionalidad vertical que va de la pantalla al navegador, sin cambios en el backend ni en el contrato de la API.
+Esta spec añade una página de inicio pequeña, con un formulario de búsqueda sobre un collage de fotos. El formulario pregunta «¿Qué buscas?», con el campo de texto y los botones de categoría del mapa, y «¿Dónde?», con el buscador de municipios de la 026. Los dos se reutilizan sin duplicarlos: el mismo campo, la misma lógica y los mismos textos sirven a la página de inicio y al mapa. Elegir un municipio solo rellena el campo; el botón «Buscar» lleva al mapa con lo que esté puesto: el texto y la categoría filtran los bienes y el municipio centra el mapa. Lo que no esté puesto, el mapa lo deja como en su estado inicial. La página explica además que es una demostración, que sin iniciar sesión se ven el mapa y los bienes y que el acceso con una cuenta de demostración se da a quien lo pida, con un enlace de contacto. Termina en un pie con los enlaces a las páginas legales (027, RF-9). Se completan los metadatos estáticos de la página (descripción, Open Graph e icono) y se retira de ella la preconexión al servidor de teselas, para que la página de inicio no abra ninguna conexión con terceros. Las fotos del collage van dentro del repositorio y las sirve la propia aplicación. Es una funcionalidad vertical que va de la pantalla al navegador, sin cambios en el backend ni en el contrato de la API.
 
 **Privacidad:** lo que el visitante escribe en «Dónde» solo viaja a la API de RentRadar (026, RF-13), y lo escrito en «¿Qué buscas?», solo desde el mapa y a esa misma API. Lo puesto en el formulario pasa al mapa sin ir en la dirección (D-3), no se guarda nada en el navegador y la página de inicio no se conecta con ningún tercero (D-4), tampoco para las fotos.
 
@@ -53,7 +53,7 @@ Esta spec añade una página de inicio pequeña, con un formulario de búsqueda 
 - HU-1. Como visitante, quiero que la primera pantalla me pregunte qué busco y dónde, y me lleve al mapa con eso puesto, para no empezar arrastrando el mapa a ciegas.
 - HU-2. Como visitante, quiero saber que es una demostración, qué puedo ver sin sesión y cómo pedir una cuenta de demostración, para no esperar alquileres reales.
 - HU-3. Como persona que recibe un enlace, quiero ver un título y una descripción al previsualizarlo, para saber de qué trata antes de abrirlo.
-- HU-4. Como visitante, quiero encontrar los créditos de los datos, para saber de dónde salen los municipios.
+- HU-4. Como visitante, quiero encontrar los créditos de los datos en el aviso legal, para saber de dónde salen los municipios.
 - HU-5. Como visitante que vuelve atrás o recarga, quiero que el mapa no me lleve otra vez a una búsqueda que ya dejé, para que el historial se comporte como espero.
 - HU-6. Como visitante, quiero ver fotos de lo que se puede alquilar en la primera pantalla, para entender de un vistazo qué es RentRadar.
 
@@ -65,7 +65,7 @@ Esta spec añade una página de inicio pequeña, con un formulario de búsqueda 
 - **Llegada con búsqueda**: la visita a `/map` que empieza al pulsar «Buscar» con algo puesto en la página de inicio y acaba al salir de `/map`. Sin nada puesto no hay llegada con búsqueda: el mapa se muestra como al abrir `/map`.
 - **Aplicar el lugar**: poner su nombre en el campo «Dónde» del mapa y centrar el mapa en él con la regla de la 026 (RF-8).
 - **Mapa cargado**: el mapa existe y su estilo se ha cargado (006, RF-13; 026).
-- **Pie**: la zona final de la página de inicio, con la línea de créditos.
+- **Pie**: la zona final de la página de inicio, con los enlaces a las páginas legales (027, RF-9).
 - **Collage**: el conjunto de fotos que hace de fondo del formulario en la página de inicio (RF-12).
 - **Enlace de contacto**: el enlace con el que el visitante pide una cuenta de demostración. Lo fija el responsable; hasta entonces, en la spec figura como `[ENLACE DE CONTACTO: lo fija el responsable]` y no se inventa (D-2).
 - **Anchos de verificación**: 375 × 667 y 1280 × 800, más 667 × 375, el caso apretado en altura de la 020 y la 026. La página de inicio no cambia de disposición a 900 px; si el plan la cambia, se añaden 899 y 900 px.
@@ -199,16 +199,17 @@ Esta spec tiene 12 RF (D-21).
   - Prueba: vitest que lee la página estática; se actualiza el test que hoy exige la preconexión y los metadatos actuales, para que ahora la prohíba. Verificación con una petición real a la página y con el mapa en el navegador.
 
 ### Pie
-- RF-10: EL SISTEMA muestra un pie al final de la página de inicio (D-8) con la línea de créditos «Obra derivada de NGMEP CC-BY 4.0 ign.es», como texto, sin enlaces.
+- RF-10: EL SISTEMA muestra un pie al final de la página de inicio (D-8), sin la cita de la fuente de los municipios, que está en `/legal` (027, RF-7).
+  - La cita que acompaña a la lista del buscador de municipios no cambia (026).
   - El pie no se muestra en el mapa, en la entrada, en el registro ni en la página no encontrada.
   - `/legal` y `/privacy` no existen en esta spec: dan la página no encontrada (RF-1, D-7). El aviso legal, la privacidad y los créditos de las fotos pasan a la 027.
   - Criterio:
     - a los tres anchos, el pie se ve al final de la página sin cortarse;
     - el pie es la región de información de la página para los lectores de pantalla y está fuera de la región principal;
-    - la línea de créditos es la cita literal, sin «Continua»;
-    - el pie no contiene enlaces ni elementos enfocables;
+    - el pie no lleva la cita de los municipios;
+    - lo único enfocable del pie son los enlaces de la 027 (RF-9);
     - el pie no aparece en el mapa, en la entrada, en el registro ni en la página no encontrada.
-  - Prueba: vitest del marcado del pie (texto literal de la cita, sin enlaces, fuera de la región principal); verificación en navegador.
+  - Prueba: vitest del marcado del pie (sin la cita, fuera de la región principal); verificación en navegador.
 
 ### Botón «Buscar»
 - RF-11: CUANDO el visitante pulsa «Buscar» (con ratón, con tacto o con Intro, D-16), EL SISTEMA lleva al mapa con lo que esté puesto: el texto de «¿Qué buscas?», la categoría activa y el lugar elegido.
@@ -260,7 +261,7 @@ Esta spec tiene 12 RF (D-21).
   - Se diseña a 375 px y se amplía.
   - Los controles miden 44 px como mínimo, todo se usa con el teclado, el foco es visible con el anillo de la 016 y los nombres accesibles están en castellano.
   - Cada página tiene un solo título de nivel 1 y sus secciones de nivel 2. Hay una región principal, en la página de inicio una sola región de búsqueda y, en la página con pie, una región de información.
-  - Un recorrido con Tab va de la barra superior al campo de texto, a las categorías, al buscador de municipios, a «Buscar», al enlace «Ver el mapa», y al enlace de contacto, sin trampas; el pie no tiene nada enfocable.
+  - Un recorrido con Tab va de la barra superior al campo de texto, a las categorías, al buscador de municipios, a «Buscar», al enlace «Ver el mapa», y al enlace de contacto y a los enlaces del pie, sin trampas.
   - No hay desbordamiento horizontal a los anchos de verificación, y la consola no tiene errores.
 - **Colores.** Se reutilizan los colores y las superficies de la 016, y nada se pone sobre el mapa. Ningún texto va directamente sobre una foto: el formulario, la explicación y el pie van sobre superficies sólidas de la 016, así que el contraste no se mide. Si el plan trae un color nuevo (por ejemplo, un velo sobre las fotos), se mide (4,5:1 en texto y 3:1 en elementos gráficos).
 - **Movimiento.** No hay animaciones propias. El centrado de la llegada con búsqueda es inmediato (RF-5).
@@ -404,3 +405,6 @@ La maqueta y los textos de D-9 están aprobados. El destino del enlace de contac
 - Las fotos están aprobadas antes de la tarea que las incorpora; el fichero de anotaciones trae autor, dirección y licencia de cada una, y el peso total servido se mide y se registra en la validación (objetivo de RF-12, D-20).
 - `git diff` de la rama sin cambios en `backend/`, en `backend/openapi.json`, en los tipos generados ni en `package.json` y su fichero de bloqueo; los únicos ficheros binarios nuevos son las fotos del collage.
 - Pruebas de mecanismo: solo en RF-5 (ninguna respuesta que no sea la de la llegada pisa la búsqueda). Ningún RF guarda ni envía datos personales: el lugar es un municipio público que no sale del navegador, el texto es el mismo que el mapa ya envía a la API de RentRadar y no hay credenciales en el frontend.
+
+## Cambios posteriores
+- 22-12-2026 (cierre de la spec 036): la cita «Obra derivada de NGMEP CC-BY 4.0 ign.es» sale del pie de la página de inicio y pasa a `/legal`, en «Fuentes de datos» (027, RF-7). El pie conserva «Aviso legal» y «Privacidad» (RF-10, HU-4 y la definición de «Pie»).

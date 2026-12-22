@@ -304,7 +304,7 @@ frontend/
     ├── app/            # Cáscara de la aplicación
     │   ├── AppShell.tsx     # Columna con la barra, la zona de contenido y la región de estado global; el foco va a la zona al cambiar de página y a «Entrar» tras salir
     │   ├── AppLink.tsx      # followAppLink (puro) y AppLink: el enlace interno compartido (barra, inicio, pie y formularios); con un clic simple navega sin recargar y con un modificador lo deja al navegador
-    │   ├── SiteFooter.tsx   # Pie de la página de inicio: la cita de los municipios y los enlaces «Aviso legal» y «Privacidad»
+    │   ├── SiteFooter.tsx   # Pie de la página de inicio: los enlaces «Aviso legal» y «Privacidad»
     │   ├── TopBar.tsx       # Barra de 56 px: la marca (enlace a /map) y «Entrar» y «Registrarse», o la campana y el menú de la cuenta
     │   ├── NotificationBell.tsx # Enlace a /messages de 44 × 44 con la insignia («9+» desde 10) y su región polite; sin número si el contador falla
     │   ├── ConnectionNotice.tsx # Franja «Reconectando…» en el flujo bajo la barra, solo con el canal caído

@@ -69,13 +69,26 @@ Antes de la prueba de punta a punta se recorrieron con respuestas simuladas los 
 
 ## Pendiente de probar con ratón y dispositivo
 
-- Abrir el selector del sistema con «Elegir otra» y cancelarlo: el editor sigue abierto con su encuadre.
-- Arrastrar el encuadre y su esquina con el ratón.
-- Arrastrar el mapa del alta y fijar el punto.
-- Elegir una foto desde un móvil (orientación y formato).
-- Subir fotos a los anuncios de la demostración desde su cuenta (criterio de RF-10).
+Nada: la prueba a mano está en «Etapa 2». Safari y Firefox siguen sin probar.
 
-Para verlo en local: `docker compose up -d`, `cd frontend`, `npm run dev` y abrir `http://localhost:5173/profile`.
+## Etapa 2
+
+- Desplegada la versión `9be41ba63910` el 22-12-2026; `post-check.sh` en verde antes y después; recuentos iguales; límite de 2 subidas simultáneas comprobado (dos 403 con 2 a la vez; dos 403 y un 429 con 3).
+- Prueba a mano del responsable, en ordenador y en un Pixel 10 con Brave: superada, con 3 fotos subidas a un anuncio de la demostración (RF-10).
+- Carga del catálogo en producción: pendiente del despliegue del PR de las fotos del catálogo.
+
+### Fotos del catálogo y textos legales
+
+Cambios en las specs 011, 024 y 027.
+
+| Comprobación | Resultado |
+|---|---|
+| Suites | Backend: 6487 pasadas y 61 omitidas; `vitest`: 120 ficheros, 3854 pruebas; compilación desde cero, `eslint` y `ruff` sin errores |
+| Las 26 fotos con la conversión del comando del catálogo, sin escribir en la base | Todas se convierten, sin EXIF |
+| Las 26 fotos, a la vista, contra su anuncio | Ninguna lo contradice ni lleva matrículas; marcas como detalle del bien (parrilla, caravana, autocaravana, lancha, kayak); las personas salen lejos, de espaldas o de perfil |
+| `/legal` a 375 × 667, 1280 × 800 y 667 × 375 | «Titular», «Fuentes de datos» y créditos; las dos CC BY con título y enlace a la licencia; sin desplazamiento horizontal ni errores en consola |
+| Portada a los tres anchos | El pie lleva solo «Aviso legal» y «Privacidad»; sin desplazamiento horizontal de la página ni errores en consola |
+| Lista de municipios de la portada, a 375 × 667 | La cita del IGN sigue debajo |
 
 ## Cambio de requisitos aprobado
 

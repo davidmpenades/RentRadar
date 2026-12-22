@@ -42,7 +42,6 @@ describe.each([
 
   it("no lleva pie", () => {
     expect(render()).not.toContain("<footer");
-    expect(render()).not.toContain(es.footer.credit);
   });
 
   it("no cita LinkedIn", () => {
@@ -52,10 +51,16 @@ describe.each([
 
 describe("/legal", () => {
   it("lleva la sección del titular, que remite a /privacy, y no dice nada pendiente", () => {
-    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.credits.title]);
+    expect(headings(legal(), 2)).toEqual([es.legal.owner, "Fuentes de datos", es.legal.credits.title]);
     expect(legal()).not.toContain(PENDING);
     expect(textOf(sectionOf(legal(), es.legal.owner))).toBe(
       es.legal.owner + es.legal.ownerBefore + es.privacy.controller + es.legal.ownerAfter,
+    );
+  });
+
+  it("cita la fuente de los municipios, literal, en su propia sección", () => {
+    expect(textOf(sectionOf(legal(), "Fuentes de datos"))).toBe(
+      "Fuentes de datosLos municipios proceden del Nomenclátor Geográfico de Municipios y Entidades de Población (NGMEP) del Instituto Geográfico Nacional. Obra derivada de NGMEP CC-BY 4.0 ign.es.",
     );
   });
 
@@ -76,8 +81,9 @@ describe("créditos de las fotos", () => {
   it("cada entrada de credits.json sale una vez, con el autor como enlace a su página", () => {
     const html = legal();
     const links = anchors(html);
-    // Los créditos y el enlace de «Titular» a /privacy
-    expect(links).toHaveLength(credits.length + demoCredits.length + 1);
+    // Los créditos, los enlaces a licencias y el de «Titular» a /privacy
+    const licenseLinks = demoCredits.filter((entry) => "licenseUrl" in entry).length;
+    expect(links).toHaveLength(credits.length + demoCredits.length + licenseLinks + 1);
     for (const entry of credits) {
       const matching = links.filter((link) => attributesOf(link).href === entry.page);
       expect(matching, entry.file).toHaveLength(1);
@@ -104,15 +110,29 @@ describe("créditos de las fotos", () => {
     expect(html).toContain("Ana Nueva</a> (Unsplash License)");
   });
 
+  it("una CC BY lleva además el título de la obra y el enlace a su licencia, a 44 px y con noreferrer", () => {
+    const licenseUrl = "https://creativecommons.org/licenses/by/2.0";
+    const html = credited([
+      { file: "x.jpg", title: "Una obra", author: "Ana", page: "https://commons.wikimedia.org/wiki/File:X.jpg", license: "CC BY 2.0", licenseUrl },
+    ]);
+    expect(textOf(html)).toContain("«Una obra», Ana (CC BY 2.0)");
+    const link = anchors(html).find((tag) => attributesOf(tag).href === licenseUrl) ?? "";
+    expect(textOf(link)).toBe("CC BY 2.0");
+    expect(attributesOf(link).rel).toContain("noreferrer");
+    expect(classesOf(link)).toContain("min-h-11");
+  });
+
   it("un autor con marcado sale escapado, como texto", () => {
     const html = credited([
-      { file: "x.webp", author: "<b>Mala</b> & <img src=x>", page: "https://unsplash.com/photos/x", license: "<i>L</i>" },
+      { file: "x.webp", title: "<u>Obra</u>", author: "<b>Mala</b> & <img src=x>", page: "https://unsplash.com/photos/x", license: "<i>L</i>" },
     ]);
     expect(html).not.toContain("<b>");
     expect(html).not.toContain("<img");
     expect(html).not.toContain("<i>");
     expect(html).toContain("&lt;b&gt;Mala&lt;/b&gt; &amp; &lt;img src=x&gt;");
     expect(html).toContain("(&lt;i&gt;L&lt;/i&gt;)");
+    expect(html).not.toContain("<u>");
+    expect(html).toContain("«&lt;u&gt;Obra&lt;/u&gt;», ");
   });
 });
 
@@ -121,7 +141,7 @@ describe("créditos de las fotos de demostración", () => {
 
   it("llevan su propia presentación, después de la de la portada y de sus enlaces", () => {
     expect(es.legal.credits.demoIntro).toBe(
-      "Las fotos de los bienes de demostración son de estos autores. Se citan por cortesía.",
+      "Las fotos de los bienes de demostración son de estos autores, salvo las propias. Están recortadas y reducidas.",
     );
     const html = section();
     const landingIntro = html.indexOf(es.legal.credits.intro);
@@ -141,13 +161,14 @@ describe("créditos de las fotos de demostración", () => {
       expect(textOf(link)).toBe(entry.author);
       expect(attributesOf(link).rel).toContain("noreferrer");
       expect(classesOf(link)).toContain("min-h-11");
-      expect(html).toContain(`${entry.author}</a> (${entry.license})`);
+      expect(textOf(html)).toContain(`${entry.author} (${entry.license})`);
+      if ("title" in entry) expect(textOf(html)).toContain(`«${entry.title}», ${entry.author}`);
     }
   });
 
-  it("son once enlaces en total, hay dos h2 y el de los créditos va el último", () => {
-    expect(anchors(legal())).toHaveLength(11);
-    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.credits.title]);
+  it("son treinta y siete enlaces en total, hay tres h2 y el de los créditos va el último", () => {
+    expect(anchors(legal())).toHaveLength(37);
+    expect(headings(legal(), 2)).toEqual([es.legal.owner, es.legal.sources.title, es.legal.credits.title]);
   });
 
   it("cada grupo es una lista con su propia presentación y no hay más secciones", () => {
@@ -267,7 +288,7 @@ describe("/privacy", () => {
     const section = textOf(sectionOf(privacy(), es.privacy.thirdParties.title));
     expect(section).toMatch(/OVHcloud, que aloja el servidor en el Reino Unido: guarda todos los datos de la plataforma, también las copias/);
     expect(section).toMatch(/servidor de teselas del mapa \(OpenFreeMap\), cuando abres el mapa: recibe tu dirección IP y la zona que miras/);
-    expect(section).toMatch(/Unsplash y Pexels, cuando pulsas el crédito de una foto/);
+    expect(section).toMatch(/Unsplash, Pexels, Pixabay, Wikimedia Commons, StockSnap y Creative Commons, cuando pulsas el crédito de una foto o el enlace a su licencia/);
     expect(section).toMatch(/servicio de correo \(Resend\), que envía desde su región de Irlanda, por el aviso de cada registro nuevo/);
     expect(section).toMatch(/proveedor de correo donde el titular recibe los avisos y las peticiones enviadas a admin@rentradar.es/);
     expect(sectionOf(privacy(), es.privacy.thirdParties.title).match(/<li\b/g)).toHaveLength(5);
