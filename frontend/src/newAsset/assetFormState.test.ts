@@ -37,6 +37,22 @@ describe("el envío del alta", () => {
     });
   });
 
+  it("sin municipio, los campos vacíos se señalan a la vez que la ubicación", () => {
+    const { errors } = es.newAsset;
+    const blank = run({ type: "edited", field: "title", value: "   " });
+
+    expect(submission(blank, null)).toEqual({
+      kind: "blocked",
+      errors: {
+        category: errors.category.category_required,
+        title: errors.title.title_required,
+        description: errors.description.description_required,
+        price: errors.price.price_required,
+        location: errors.location.location_required,
+      },
+    });
+  });
+
   it("sin municipio no se envía y el campo lleva su mensaje", () => {
     const result = submission(filled, null);
     expect(result).toEqual({ kind: "blocked", errors: { location: es.newAsset.errors.location.location_required } });

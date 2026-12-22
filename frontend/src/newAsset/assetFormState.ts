@@ -70,13 +70,25 @@ export function assetFormReducer(state: FormState, action: FormAction): FormStat
   }
 }
 
-// El servidor valida el resto; aquí solo se frena lo que no se puede construir: la ubicación
+// Sin punto no se llega al servidor: los campos vacíos se señalan aquí para que se vean todos a la vez
+function missingPointErrors({ category, title, description, price }: FormState["values"]): FieldErrors {
+  const { errors } = es.newAsset;
+  return {
+    ...(category === "" && { category: errors.category.category_required }),
+    ...(title.trim() === "" && { title: errors.title.title_required }),
+    ...(description.trim() === "" && { description: errors.description.description_required }),
+    ...(price.trim() === "" && { price: errors.price.price_required }),
+    location: errors.location.location_required,
+  };
+}
+
+// El servidor valida el resto; aquí solo se frena lo que no se puede construir: el alta sin ubicación
 export function submission(
   state: FormState,
   point: GeoPoint | null,
 ): { kind: "send"; body: NewAsset } | { kind: "blocked"; errors: FieldErrors } | { kind: "busy" } {
   if (state.status === "sending") return { kind: "busy" };
-  if (point === null) return { kind: "blocked", errors: { location: es.newAsset.errors.location.location_required } };
+  if (point === null) return { kind: "blocked", errors: missingPointErrors(state.values) };
   const { category, title, description, price, priceUnit, radius } = state.values;
   return {
     kind: "send",
