@@ -120,3 +120,58 @@ export function renderTransform(frame: Frame, turns: Turns, bitmap: Size, output
   const [a, b, c, d, e, f] = rotationMatrix(turns, bitmap);
   return [scale * a, scale * b, scale * c, scale * d, scale * (e - frame.x), scale * (f - frame.y)];
 }
+
+// Lo que la persona está ajustando: el marco va en píxeles de la imagen ya girada
+export type EditorState = { size: Size; turns: Turns; frame: Frame };
+
+export type EditorAction = { type: "move"; dx: number; dy: number } | { type: "resize"; width: number } | { type: "rotate" };
+
+export function initialEditor(size: Size): EditorState {
+  return { size, turns: 0, frame: initialFrame(size) };
+}
+
+// Una imagen estrecha puede no admitir el marco mínimo al ponerla de lado
+export function canRotate({ size, turns }: EditorState): boolean {
+  return canEdit(rotatedSize(size, ((turns + 1) % 4) as Turns));
+}
+
+export function editorReducer(state: EditorState, action: EditorAction): EditorState {
+  const shown = rotatedSize(state.size, state.turns);
+  switch (action.type) {
+    case "move":
+      return { ...state, frame: moveFrame(state.frame, action.dx, action.dy, shown) };
+    case "resize":
+      return { ...state, frame: resizeFrame(state.frame, action.width, shown) };
+    case "rotate":
+      return canRotate(state) ? { ...state, ...rotateQuarter(state.turns, state.size) } : state;
+  }
+}
+
+const LONG_STEP = 10;
+
+// El paso de tamaño es múltiplo de 4: si no, el redondeo del marco se lo comería
+export function resizeStep(shown: Size): number {
+  return Math.max(4, roundDownToFour(shown.width / 20));
+}
+
+export function frameKeyAction(key: string, shiftKey: boolean, { size, turns, frame }: EditorState): EditorAction | null {
+  const shown = rotatedSize(size, turns);
+  const step = Math.max(1, Math.round(shown.width / 100)) * (shiftKey ? LONG_STEP : 1);
+  switch (key) {
+    case "ArrowLeft":
+      return { type: "move", dx: -step, dy: 0 };
+    case "ArrowRight":
+      return { type: "move", dx: step, dy: 0 };
+    case "ArrowUp":
+      return { type: "move", dx: 0, dy: -step };
+    case "ArrowDown":
+      return { type: "move", dx: 0, dy: step };
+    case "+":
+    case "=":
+      return { type: "resize", width: frame.width + resizeStep(shown) };
+    case "-":
+      return { type: "resize", width: frame.width - resizeStep(shown) };
+    default:
+      return null;
+  }
+}

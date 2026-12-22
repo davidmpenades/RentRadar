@@ -386,3 +386,33 @@ describe("el aviso del diálogo de borrar", () => {
     expect(deleteNote({ index: 0, count: 1, status: "active" })).toBe(es.ownAsset.photos.confirm.lastActive);
   });
 });
+
+describe("las fotos que llegan de la cola", () => {
+  const shown = () => ownAssetReducer(initialOwnAssetState(ID), { type: "loaded", assets: [asset({ photos: [photo(1)] })], assetId: ID });
+  const ids = (state: OwnAssetState) => (state.kind === "asset" ? state.asset.photos.map((item) => item.public_id) : null);
+
+  it("una foto subida se añade al final, una sola vez", () => {
+    const once = ownAssetReducer(shown(), { type: "photoAdded", photo: photo(2) });
+
+    expect(ids(once)).toEqual([photoId(1), photoId(2)]);
+    expect(ownAssetReducer(once, { type: "photoAdded", photo: photo(2) })).toBe(once);
+  });
+
+  it("sin bien cargado no hace nada", () => {
+    const loading = initialOwnAssetState(ID);
+
+    expect(ownAssetReducer(loading, { type: "photoAdded", photo: photo(2) })).toBe(loading);
+  });
+
+  it("comprobar recarga las fotos sin cambiar la tarea en curso", () => {
+    const asking = ownAssetReducer(shown(), { type: "deleteAsked", photoId: photoId(1) });
+    const refreshed = ownAssetReducer(asking, { type: "photosRefreshed", assets: [asset({ photos: [photo(1), photo(3)] })] });
+
+    expect(ids(refreshed)).toEqual([photoId(1), photoId(3)]);
+    expect(refreshed.kind === "asset" && refreshed.task.kind).toBe("confirmingDelete");
+  });
+
+  it("si el bien ya no está en la lista, no lo encuentra", () => {
+    expect(ownAssetReducer(shown(), { type: "photosRefreshed", assets: [] })).toEqual({ kind: "notFound" });
+  });
+});

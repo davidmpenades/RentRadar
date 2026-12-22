@@ -108,7 +108,7 @@ Reglas para todas las tareas:
     - la página lista las fotos con «Portada», borra con confirmación (el foco a la siguiente) y publica con la confirmación que avisa del bloqueo y dice si el punto es el centro del municipio;
     - navegador a 375 × 667, 1280 × 800 y 667 × 375: teclado, foco, 44 px y consola sin errores; cuenta de demostración y bien pausado; otro usuario recibe 403 y 404 en una petición real.
   - Navegador: las comprobaciones pasan a la validación, cuando se pueda crear y subir desde la pantalla.
-- [ ] **T8. Editor de fotos y cola de subida.** RF-4, RF-5, RF-7, RF-8, RF-9
+- [x] **T8. Editor de fotos y cola de subida.** RF-4, RF-5, RF-7, RF-8, RF-9
   - Toca privacidad: sí (URL de objeto y nombre del fichero).
   - Commit: `feat(photos): add the photo editor and the upload queue`
   - Primero los tests: objectUrls (revocación al cancelar, sustituir, desmontar y tras subir) y el estado del editor (marco, giro y cupo).
@@ -126,6 +126,7 @@ Reglas para todas las tareas:
       - 429 y 503 simulados;
       - consola sin errores;
     - mutación M27 hecha.
+  - Navegador: las comprobaciones pasan a la validación, cuando se pueda crear y subir desde la pantalla.
 - [ ] **T9. Formulario de alta con municipio y punto en el mapa.** RF-1, RF-2, RF-3, RF-9
   - Toca privacidad: sí (punto exacto).
   - Commit: `feat(assets): add the form to create an asset with its location`

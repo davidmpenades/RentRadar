@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { MAX_PHOTOS } from "../api/assetDetail";
 import { AppLink } from "../app/AppLink";
@@ -18,6 +18,7 @@ export type OwnAssetHandlers = {
   onAskPublish: () => void;
   onCancelPublish: () => void;
   onConfirmPublish: () => void;
+  onChoosePhoto: (file: File) => void;
 };
 
 type OwnAssetViewProps = OwnAssetHandlers & {
@@ -26,13 +27,17 @@ type OwnAssetViewProps = OwnAssetHandlers & {
   photosHeadingRef: Ref<HTMLHeadingElement>;
   photoListRef: Ref<HTMLUListElement>;
   publishHeadingRef: Ref<HTMLHeadingElement>;
+  addInputRef: Ref<HTMLInputElement>;
+  // Cuántas fotos más caben, contando las que esperan en la cola
+  slots: number;
+  queue: ReactNode;
 };
 
 const PHOTOS_TITLE_ID = "own-asset-photos-title";
 const IDLE: AssetTask = { kind: "idle" };
 
 // Solo marcado: el acceso y las peticiones los decide la página. El texto del anuncio es de la cuenta y entra como texto de React
-export function OwnAssetView({ state, statusRef, photosHeadingRef, photoListRef, publishHeadingRef, ...handlers }: OwnAssetViewProps) {
+export function OwnAssetView({ state, statusRef, photosHeadingRef, photoListRef, publishHeadingRef, addInputRef, slots, queue, ...handlers }: OwnAssetViewProps) {
   const { onNavigate, onRetry } = handlers;
   const asset = state.kind === "asset" ? state.asset : null;
   const task = state.kind === "asset" ? state.task : IDLE;
@@ -94,6 +99,27 @@ export function OwnAssetView({ state, statusRef, photosHeadingRef, photoListRef,
               ) : (
                 <PhotoList asset={asset} busy={busy} onDelete={handlers.onAskDelete} listRef={photoListRef} />
               )}
+              <label
+                aria-disabled={slots === 0}
+                className="btn btn-primary relative self-start has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+              >
+                {es.ownAsset.photos.add}
+                <input
+                  ref={addInputRef}
+                  type="file"
+                  accept="image/*"
+                  disabled={slots === 0}
+                  className="sr-only"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    // Se vacía para que elegir otra vez el mismo fichero vuelva a avisar
+                    event.target.value = "";
+                    if (file) handlers.onChoosePhoto(file);
+                  }}
+                />
+              </label>
+              {slots === 0 && <p className="text-muted">{es.ownAsset.photos.full}</p>}
+              {queue}
               {noticeKind === "deleteFailed" && problem !== null && (
                 <p role="alert" className="text-danger">
                   {problem}

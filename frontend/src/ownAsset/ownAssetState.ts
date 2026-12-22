@@ -35,6 +35,8 @@ export type OwnAssetAction =
   | { type: "retry" }
   | { type: "loaded"; assets: readonly OwnAsset[]; assetId: string }
   | { type: "loadFailed"; failure: OwnAssetFailure }
+  | { type: "photoAdded"; photo: OwnAsset["photos"][number] }
+  | { type: "photosRefreshed"; assets: readonly OwnAsset[] }
   | { type: "deleteAsked"; photoId: string }
   | { type: "deleteCancelled" }
   | { type: "deleteConfirmed" }
@@ -91,6 +93,13 @@ export function ownAssetReducer(state: OwnAssetState, action: OwnAssetAction): O
   if (state.kind !== "asset") return state;
   const { asset, task } = state;
   switch (action.type) {
+    case "photoAdded":
+      if (asset.photos.some((photo) => photo.public_id === action.photo.public_id)) return state;
+      return { ...state, asset: { ...asset, photos: [...asset.photos, action.photo] } };
+    case "photosRefreshed": {
+      const fresh = action.assets.find((candidate) => candidate.public_id === asset.public_id);
+      return fresh ? { ...state, asset: { ...asset, photos: fresh.photos } } : { kind: "notFound" };
+    }
     case "deleteAsked":
       if (task.kind !== "idle" || !asset.photos.some((photo) => photo.public_id === action.photoId)) return state;
       return { ...state, task: { kind: "confirmingDelete", photoId: action.photoId }, notice: null };

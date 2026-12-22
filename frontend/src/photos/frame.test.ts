@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   canEdit,
+  canRotate,
+  editorReducer,
+  frameKeyAction,
+  initialEditor,
   initialFrame,
   isValidFrame,
   moveFrame,
@@ -358,5 +362,57 @@ describe("outputSize", () => {
 
   it("redondea hacia abajo un ancho que no es múltiplo de 4", () => {
     expect(outputSize({ x: 0, y: 0, width: 1003, height: 752 })).toEqual({ width: 1000, height: 750 });
+  });
+});
+
+describe("el estado del editor", () => {
+  const size = { width: 4000, height: 3000 };
+
+  it("empieza sin girar y con el marco más grande", () => {
+    expect(initialEditor(size)).toEqual({ size, turns: 0, frame: initialFrame(size) });
+  });
+
+  it("mover y cambiar de tamaño dejan un marco válido en la imagen girada", () => {
+    let state = editorReducer(initialEditor(size), { type: "rotate" });
+    state = editorReducer(state, { type: "resize", width: 1200 });
+    state = editorReducer(state, { type: "move", dx: 99_999, dy: -99_999 });
+
+    expect(state.turns).toBe(1);
+    expectValid(state.frame, rotatedSize(size, state.turns));
+    expect(state.frame).toEqual({ x: 3000 - 1200, y: 0, width: 1200, height: 900 });
+  });
+
+  it("no gira si en la imagen girada no cabe el marco mínimo", () => {
+    const state = initialEditor({ width: 400, height: 300 });
+
+    expect(canRotate(state)).toBe(false);
+    expect(editorReducer(state, { type: "rotate" })).toBe(state);
+    expect(canRotate(initialEditor(size))).toBe(true);
+  });
+
+  it("las flechas mueven, con Mayús diez veces más", () => {
+    const state = initialEditor(size);
+
+    expect(frameKeyAction("ArrowLeft", false, state)).toEqual({ type: "move", dx: -40, dy: 0 });
+    expect(frameKeyAction("ArrowRight", false, state)).toEqual({ type: "move", dx: 40, dy: 0 });
+    expect(frameKeyAction("ArrowUp", false, state)).toEqual({ type: "move", dx: 0, dy: -40 });
+    expect(frameKeyAction("ArrowDown", true, state)).toEqual({ type: "move", dx: 0, dy: 400 });
+  });
+
+  it("+ y − cambian el tamaño y otras teclas no hacen nada", () => {
+    const state = editorReducer(initialEditor(size), { type: "resize", width: 2000 });
+
+    expect(frameKeyAction("+", false, state)).toEqual({ type: "resize", width: 2200 });
+    expect(frameKeyAction("-", false, state)).toEqual({ type: "resize", width: 1800 });
+    expect(frameKeyAction("Tab", false, state)).toBeNull();
+    expect(frameKeyAction("Escape", false, state)).toBeNull();
+  });
+
+  it("el paso de tamaño nunca se pierde al redondear", () => {
+    const state = editorReducer(initialEditor({ width: 440, height: 330 }), { type: "resize", width: 400 });
+    const action = frameKeyAction("+", false, state);
+
+    expect(action).not.toBeNull();
+    expect(editorReducer(state, action!).frame.width).toBeGreaterThan(400);
   });
 });
