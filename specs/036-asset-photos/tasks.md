@@ -151,7 +151,7 @@ Reglas para todas las tareas:
       - consola sin errores;
     - mutación M28 hecha.
   - Navegador: las comprobaciones pasan a la validación.
-- [ ] **T10. Documentación.** RF-1 a RF-11
+- [x] **T10. Documentación.** RF-1 a RF-11
   - Toca seguridad: no.
   - Commit: `docs: document asset creation and the owner's photos`
   - Hecho cuando:
