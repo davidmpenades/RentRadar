@@ -106,7 +106,7 @@ Hecho en la 010 (detalle en `docs/architecture.md` y `specs/010-asset-photos/val
 Pendiente:
 - Servir las fotos: imágenes en R2 desde otro dominio en producción, y la caché de las fotos borradas. Con el modo 0600, otro proceso o contenedor que las sirva no podría leerlas.
 - Aviso de que las fotos son públicas: hecho en la 036, en la página del bien.
-- Antispam, límite de anuncios por cuenta y canal de denuncias (DSA).
+- Antispam, con un límite de altas por hora para cuando se abra el registro, y canal de denuncias (DSA). El tope de bienes por cuenta (50) ya está puesto.
 - Borrado de cuenta: resuelto en la 032 (ver «Borrado de cuenta (032)»); un borrado directo de un bien con fotos sigue parado por la FK `PROTECT`.
 - HEIC con color `nclx` sin perfil ICC (no se convierte; sin probar con un fichero real) y móviles de 48 a 50 MP, que superan el tope de 40 megapíxeles. Los HEIC con lienzos derivados (grid, iovl) solo se han probado con un HEIC real, de iPhone.
 - Revisión de los avisos de seguridad de las bibliotecas C y cola de trabajos para procesar fotos fuera de la petición, antes de lanzar.

@@ -4,7 +4,7 @@ import { hasJsonContentType } from "./http";
 import { readCsrfToken, sessionClient } from "./session";
 import { runWithTimeout } from "./timeout";
 
-// Lo común a las escrituras de la 036: el token CSRF se lee de la cookie en cada envío,
+// Lo común a las escrituras de bienes y fotos: el token CSRF se lee de la cookie en cada envío,
 // se reintenta una vez ante un CSRF vencido y el plazo cubre también la lectura del cuerpo
 
 export type WriteFetchInit = {
