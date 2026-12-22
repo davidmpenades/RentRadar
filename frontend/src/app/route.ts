@@ -20,6 +20,8 @@ export type Route =
   | "conversation"
   | "redirectToOwnAsset"
   | "ownAsset"
+  | "redirectToNewAsset"
+  | "newAsset"
   | "notFound";
 
 // Cualquier segmento no vacío llega a la ficha, que dice «no disponible» si no es un id
@@ -29,12 +31,13 @@ const ASSET_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 // Igual que la ficha: cualquier segmento no vacío llega a la página, que dice «no encontrada» si no es un id
 const CONVERSATION_PATH = /^\/messages\/([^/]+)(\/?)$/;
 
-// Igual: cualquier segmento (también «new», hasta que exista el alta) llega a la página, que dice «no encontramos este bien»
-const OWN_ASSET_PATH = /^\/profile\/assets\/([^/]+)(\/?)$/;
+// Igual: cualquier segmento salvo «new», que es el alta, llega a la página, que dice «no encontramos este bien»
+const OWN_ASSET_PATH = /^\/profile\/assets\/(?!new\/?$)([^/]+)(\/?)$/;
 
 const REDIRECTS: Partial<Record<Route, string>> = {
   redirectToMap: "/map",
   redirectToRegister: "/register",
+  redirectToNewAsset: "/profile/assets/new",
   redirectToLogin: "/login",
   redirectToLegal: "/legal",
   redirectToPrivacy: "/privacy",
@@ -47,6 +50,8 @@ export function resolveRoute(pathname: string): Route {
   if (asset) return asset[2] === "/" ? "redirectToAssetDetail" : "assetDetail";
   const conversation = CONVERSATION_PATH.exec(pathname);
   if (conversation) return conversation[2] === "/" ? "redirectToConversation" : "conversation";
+  if (pathname === "/profile/assets/new") return "newAsset";
+  if (pathname === "/profile/assets/new/") return "redirectToNewAsset";
   const ownAsset = OWN_ASSET_PATH.exec(pathname);
   if (ownAsset) return ownAsset[2] === "/" ? "redirectToOwnAsset" : "ownAsset";
   if (pathname === "/") return "home";

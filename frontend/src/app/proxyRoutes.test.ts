@@ -37,6 +37,8 @@ const PATHS = [
   `/profile/assets/${ID}/`,
   `/profile/assets/${ID}/mas`,
   "/profile/assets/algo",
+  "/profile/assets/new",
+  "/profile/assets/new/",
   "/profile/assets/",
   "/profile/assets",
   `/assets/${ID}`,
@@ -56,8 +58,8 @@ const PATHS = [
 ];
 
 describe("rutas del proxy", () => {
-  it("lee las ubicaciones de la plantilla: las 15 exactas y las 3 con identificador", () => {
-    expect(pageLocations.filter((location) => location.exact)).toHaveLength(15);
+  it("lee las ubicaciones de la plantilla: las 17 exactas y las 3 con identificador", () => {
+    expect(pageLocations.filter((location) => location.exact)).toHaveLength(17);
     expect(pageLocations.filter((location) => !location.exact)).toHaveLength(3);
   });
 

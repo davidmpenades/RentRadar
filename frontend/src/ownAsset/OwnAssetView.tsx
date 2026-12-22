@@ -28,6 +28,7 @@ type OwnAssetViewProps = OwnAssetHandlers & {
   photoListRef: Ref<HTMLUListElement>;
   publishHeadingRef: Ref<HTMLHeadingElement>;
   addInputRef: Ref<HTMLInputElement>;
+  titleRef: Ref<HTMLHeadingElement>;
   // Cuántas fotos más caben, contando las que esperan en la cola
   slots: number;
   queue: ReactNode;
@@ -37,7 +38,7 @@ const PHOTOS_TITLE_ID = "own-asset-photos-title";
 const IDLE: AssetTask = { kind: "idle" };
 
 // Solo marcado: el acceso y las peticiones los decide la página. El texto del anuncio es de la cuenta y entra como texto de React
-export function OwnAssetView({ state, statusRef, photosHeadingRef, photoListRef, publishHeadingRef, addInputRef, slots, queue, ...handlers }: OwnAssetViewProps) {
+export function OwnAssetView({ state, statusRef, photosHeadingRef, photoListRef, publishHeadingRef, addInputRef, titleRef, slots, queue, ...handlers }: OwnAssetViewProps) {
   const { onNavigate, onRetry } = handlers;
   const asset = state.kind === "asset" ? state.asset : null;
   const task = state.kind === "asset" ? state.task : IDLE;
@@ -58,7 +59,7 @@ export function OwnAssetView({ state, statusRef, photosHeadingRef, photoListRef,
         )}
         {/* Recibe el foco al pulsar «Reintentar»; la región de estado existe siempre para que sus cambios se anuncien */}
         <div ref={statusRef} tabIndex={-1} className="grid justify-items-start gap-2 outline-none!">
-          <h1 className="text-3xl font-bold text-balance wrap-anywhere">{asset ? <bdi>{asset.title}</bdi> : es.ownAsset.title}</h1>
+          <h1 ref={titleRef} tabIndex={-1} className="text-3xl font-bold text-balance wrap-anywhere outline-none!">{asset ? <bdi>{asset.title}</bdi> : es.ownAsset.title}</h1>
           <div role="status" aria-live="polite" className="text-muted">
             {ownAssetStatusText(state)}
           </div>

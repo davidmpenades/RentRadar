@@ -9,6 +9,7 @@ import { LegalPage } from "../pages/LegalPage";
 import { LoginPage } from "../pages/LoginPage";
 import { MapPage } from "../pages/MapPage";
 import { MessagesPage } from "../pages/MessagesPage";
+import { NewAssetPage } from "../pages/NewAssetPage";
 import { OwnAssetPage } from "../pages/OwnAssetPage";
 import { PrivacyPage } from "../pages/PrivacyPage";
 import { ProfilePage } from "../pages/ProfilePage";
@@ -17,7 +18,7 @@ import { useSession } from "../session/SessionProvider";
 import { topBarAction } from "../session/sessionState";
 import { ConnectionNotice } from "./ConnectionNotice";
 import { LogoutNotice } from "./LogoutNotice";
-import { closeConversationAction, closeDetailAction, FROM_MAP_STATE, type AppNavigator } from "./navigation";
+import { closeConversationAction, closeDetailAction, FROM_MAP_STATE, wasJustCreated, type AppNavigator } from "./navigation";
 import { NotFoundPage } from "./NotFoundPage";
 import { leaveAfterLogin, loginPathFor, proposalSurvives } from "./returnAfterLogin";
 import { assetIdOf, assetPath, movesFocusToZone, ownAssetIdOf, resolveRoute, type Route } from "./route";
@@ -34,6 +35,7 @@ type PageProps = {
   path: string;
   detailId: string | null;
   ownAssetId: string | null;
+  justCreated: boolean;
   handoff: SearchHandoff;
   onOpenAsset: (id: string) => void;
   onCloseAsset: () => void;
@@ -51,6 +53,7 @@ function Page({
   path,
   detailId,
   ownAssetId,
+  justCreated,
   handoff,
   onOpenAsset,
   onCloseAsset,
@@ -71,8 +74,20 @@ function Page({
   if (route === "profile" || route === "redirectToProfile") {
     return <ProfilePage onLeave={onLeaveToLogin} onLeaveToMap={onLeaveToMap} onNavigate={onNavigate} />;
   }
+  if (route === "newAsset" || route === "redirectToNewAsset") {
+    return <NewAssetPage path={path} onLeaveToLogin={onLeaveToLoginFrom} onNavigate={onNavigate} />;
+  }
   if (route === "ownAsset" || route === "redirectToOwnAsset") {
-    return <OwnAssetPage key={ownAssetId} assetId={ownAssetId ?? ""} path={path} onLeaveToLogin={onLeaveToLoginFrom} onNavigate={onNavigate} />;
+    return (
+      <OwnAssetPage
+        key={ownAssetId}
+        assetId={ownAssetId ?? ""}
+        path={path}
+        justCreated={justCreated}
+        onLeaveToLogin={onLeaveToLoginFrom}
+        onNavigate={onNavigate}
+      />
+    );
   }
   if (route === "messages" || route === "redirectToMessages") {
     return (
@@ -179,6 +194,7 @@ export function AppShell({ navigator, handoff }: AppShellProps) {
           path={path}
           detailId={route === "assetDetail" || route === "redirectToAssetDetail" ? assetIdOf(path) : null}
           ownAssetId={route === "ownAsset" || route === "redirectToOwnAsset" ? ownAssetIdOf(path) : null}
+          justCreated={wasJustCreated(navigator.getState())}
           handoff={handoff}
           onOpenAsset={openAsset}
           onCloseAsset={closeAsset}

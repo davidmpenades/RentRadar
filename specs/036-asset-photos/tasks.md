@@ -127,7 +127,7 @@ Reglas para todas las tareas:
       - consola sin errores;
     - mutación M27 hecha.
   - Navegador: las comprobaciones pasan a la validación, cuando se pueda crear y subir desde la pantalla.
-- [ ] **T9. Formulario de alta con municipio y punto en el mapa.** RF-1, RF-2, RF-3, RF-9
+- [x] **T9. Formulario de alta con municipio y punto en el mapa.** RF-1, RF-2, RF-3, RF-9
   - Toca privacidad: sí (punto exacto).
   - Commit: `feat(assets): add the form to create an asset with its location`
   - Primero los tests:
@@ -150,6 +150,7 @@ Reglas para todas las tareas:
       - las coordenadas solo en el cuerpo del POST;
       - consola sin errores;
     - mutación M28 hecha.
+  - Navegador: las comprobaciones pasan a la validación.
 - [ ] **T10. Documentación.** RF-1 a RF-11
   - Toca seguridad: no.
   - Commit: `docs: document asset creation and the owner's photos`

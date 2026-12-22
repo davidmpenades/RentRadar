@@ -112,6 +112,16 @@ describe("ProfileView: los bienes", () => {
     expect(item).not.toContain(">Activo<");
   });
 
+  it.each([
+    ["sin bienes", []],
+    ["con bienes", [asset()]],
+  ])("ofrece añadir un bien %s", (_name, assets) => {
+    const html = view("ana@example.com", { kind: "results", assets, incomplete: false });
+
+    expect(html).toContain(`href="/profile/assets/new"`);
+    expect(html).toContain(es.profile.addAsset);
+  });
+
   it("cada tarjeta es un enlace a la página del bien propio", () => {
     const own = asset();
     const html = view("ana@example.com", { kind: "results", assets: [own], incomplete: false });

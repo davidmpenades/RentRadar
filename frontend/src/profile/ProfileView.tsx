@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 
+import { AppLink } from "../app/AppLink";
 import { es } from "../i18n/es";
 import { DisplayNameField, type DisplayNameFieldProps } from "./DisplayNameField";
 import { OwnAssetCard } from "./OwnAssetCard";
@@ -47,6 +48,9 @@ export function ProfileView({ email, displayName, view, onRetry, onOpenAsset, st
               </button>
             )}
           </div>
+          <AppLink to="/profile/assets/new" onNavigate={onOpenAsset} className="btn btn-secondary self-start">
+            {es.profile.addAsset}
+          </AppLink>
           {view.kind === "results" && (
             <ul aria-labelledby="profile-assets-title">
               {view.assets.map((asset) => (

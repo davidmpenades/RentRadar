@@ -17,12 +17,14 @@ import { useSession } from "../session/SessionProvider";
 type OwnAssetPageProps = {
   assetId: string;
   path: string;
+  // Se llega desde el alta: se anuncia y el título recibe el foco
+  justCreated: boolean;
   onLeaveToLogin: (from: string) => void;
   onNavigate: (path: string) => void;
 };
 
 // Se monta con key={assetId}: otro bien empieza de cero y lo que vuele de la anterior se cancela al desmontar
-export function OwnAssetPage({ assetId, path, onLeaveToLogin, onNavigate }: OwnAssetPageProps) {
+export function OwnAssetPage({ assetId, path, justCreated, onLeaveToLogin, onNavigate }: OwnAssetPageProps) {
   const { status, expire } = useSession();
   const access = profileAccess(status);
   const [state, dispatch] = useReducer(ownAssetReducer, assetId, initialOwnAssetState);
@@ -35,6 +37,7 @@ export function OwnAssetPage({ assetId, path, onLeaveToLogin, onNavigate }: OwnA
   // El estado del reductor llega al siguiente pintado: dos pulsaciones en el mismo instante ven aún «sin enviar»
   const mutating = useRef(false);
   const addInputRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [queue, dispatchQueue] = useReducer(queueReducer, initialQueue);
   const [editing, setEditing] = useState<File | null>(null);
   const [checkFailed, setCheckFailed] = useState(false);
@@ -62,7 +65,7 @@ export function OwnAssetPage({ assetId, path, onLeaveToLogin, onNavigate }: OwnA
         if (controller.signal.aborted) return;
         if (outcome.kind === "expired") expire();
         else if (outcome.kind === "failed") dispatch({ type: "loadFailed", failure: outcome.reason });
-        else dispatch({ type: "loaded", assets: outcome.list.results, assetId });
+        else dispatch({ type: "loaded", assets: outcome.list.results, assetId, created: justCreated });
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
@@ -71,7 +74,7 @@ export function OwnAssetPage({ assetId, path, onLeaveToLogin, onNavigate }: OwnA
       },
     );
     return () => controller.abort();
-  }, [access, requestable, assetId, attempt, expire]);
+  }, [access, requestable, assetId, justCreated, attempt, expire]);
 
   // Al salir de la página, un borrado o una publicación en vuelo ya no tiene a quién avisar
   useEffect(() => () => mutationController.current?.abort(), []);
@@ -162,7 +165,9 @@ export function OwnAssetPage({ assetId, path, onLeaveToLogin, onNavigate }: OwnA
   // El destino del foco solo existe tras pintar el estado nuevo
   const notice = state.kind === "asset" ? state.notice : null;
   useEffect(() => {
-    if (notice?.kind === "published") {
+    if (notice?.kind === "created") {
+      titleRef.current?.focus();
+    } else if (notice?.kind === "published") {
       publishHeadingRef.current?.focus();
     } else if (notice?.kind === "deleted") {
       const next = [...(photoListRef.current?.querySelectorAll<HTMLElement>("[data-photo-id]") ?? [])].find(
@@ -231,6 +236,7 @@ export function OwnAssetPage({ assetId, path, onLeaveToLogin, onNavigate }: OwnA
       <OwnAssetView
         state={state}
         addInputRef={addInputRef}
+        titleRef={titleRef}
         slots={remainingSlots(queue, serverPhotos)}
         onChoosePhoto={setEditing}
         queue={

@@ -416,3 +416,13 @@ describe("las fotos que llegan de la cola", () => {
     expect(ownAssetReducer(shown(), { type: "photosRefreshed", assets: [] })).toEqual({ kind: "notFound" });
   });
 });
+
+describe("un bien recién creado", () => {
+  const loaded = (created: boolean) =>
+    ownAssetReducer(initialOwnAssetState(ID), { type: "loaded", assets: [asset()], assetId: ID, created });
+
+  it("lo anuncia al cargar", () => {
+    expect(ownAssetStatusText(loaded(true))).toBe(es.ownAsset.created);
+    expect(ownAssetStatusText(loaded(false))).toBe("");
+  });
+});

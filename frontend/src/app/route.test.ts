@@ -183,7 +183,7 @@ describe("la página del bien propio", () => {
     expect(resolveRoute(`/profile/assets/${ID}/`)).toBe("redirectToOwnAsset");
   });
 
-  it.each(["no-es-un-uuid", ID.toUpperCase(), "123", "%E0%A4%A", "a".repeat(500), "new"])(
+  it.each(["no-es-un-uuid", ID.toUpperCase(), "123", "%E0%A4%A", "a".repeat(500), "NEW"])(
     "cualquier segmento no vacío (%j) resuelve a la página, que dirá «no encontramos este bien» sin pedir nada",
     (segment) => {
       expect(resolveRoute(`/profile/assets/${segment}`)).toBe("ownAsset");
@@ -212,6 +212,19 @@ describe("la página del bien propio", () => {
   it("no cambia el perfil", () => {
     expect(resolveRoute("/profile")).toBe("profile");
     expect(resolveRoute("/profile/")).toBe("redirectToProfile");
+  });
+});
+
+describe("el alta de un bien", () => {
+  it("se muestra en /profile/assets/new y normaliza la barra final", () => {
+    expect(resolveRoute("/profile/assets/new")).toBe("newAsset");
+    expect(resolveRoute("/profile/assets/new/")).toBe("redirectToNewAsset");
+    expect(redirectTarget("/profile/assets/new/")).toBe("/profile/assets/new");
+    expect(redirectTarget("/profile/assets/new")).toBeNull();
+  });
+
+  it("«new» no es el identificador de un bien", () => {
+    expect(ownAssetIdOf("/profile/assets/new")).toBeNull();
   });
 });
 

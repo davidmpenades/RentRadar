@@ -454,6 +454,8 @@ def test_only_the_application_pages_and_the_build_files_are_served(servers):
         "/privacy/",
         "/profile",
         "/profile/",
+        "/profile/assets/new",
+        "/profile/assets/new/",
         "/messages",
         "/messages/",
     }

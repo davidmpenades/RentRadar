@@ -28,6 +28,13 @@ export function closeConversationAction(state: unknown): "back" | "toInbox" {
   return fromInbox ? "back" : "toInbox";
 }
 
+// Estado de la página de un bien al que se llega tras crearlo: solo sirve para anunciarlo
+export const JUST_CREATED_STATE = { justCreated: true } as const;
+
+export function wasJustCreated(state: unknown): boolean {
+  return typeof state === "object" && state !== null && "justCreated" in state && state.justCreated === true;
+}
+
 export type AppNavigator = {
   getPath(): string;
   getSearch(): string;

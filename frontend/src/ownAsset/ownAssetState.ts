@@ -22,6 +22,7 @@ export type AssetNotice =
   | { kind: "deleted"; focusPhotoId: string | null; coverChanged: boolean }
   | { kind: "deleteFailed"; failure: PhotoFailure }
   | { kind: "published" }
+  | { kind: "created" }
   | { kind: "publishFailed"; failure: PublishFailure };
 
 export type OwnAssetState =
@@ -33,7 +34,7 @@ export type OwnAssetState =
 
 export type OwnAssetAction =
   | { type: "retry" }
-  | { type: "loaded"; assets: readonly OwnAsset[]; assetId: string }
+  | { type: "loaded"; assets: readonly OwnAsset[]; assetId: string; created?: boolean }
   | { type: "loadFailed"; failure: OwnAssetFailure }
   | { type: "photoAdded"; photo: OwnAsset["photos"][number] }
   | { type: "photosRefreshed"; assets: readonly OwnAsset[] }
@@ -64,10 +65,10 @@ export function photoToFocusAfterDelete(photoIds: readonly string[], deletedId: 
   return index === -1 ? null : (photoIds[index + 1] ?? null);
 }
 
-function loadedState(assets: readonly OwnAsset[], assetId: string): OwnAssetState {
+function loadedState(assets: readonly OwnAsset[], assetId: string, created: boolean): OwnAssetState {
   if (assets.length === 0) return { kind: "empty" };
   const asset = assets.find((candidate) => candidate.public_id === assetId);
-  return asset ? { kind: "asset", asset, task: { kind: "idle" }, notice: null } : { kind: "notFound" };
+  return asset ? { kind: "asset", asset, task: { kind: "idle" }, notice: created ? { kind: "created" } : null } : { kind: "notFound" };
 }
 
 function afterDelete(asset: OwnAsset, photoId: string): OwnAssetState & { kind: "asset" } {
@@ -84,7 +85,7 @@ function afterDelete(asset: OwnAsset, photoId: string): OwnAssetState & { kind: 
 export function ownAssetReducer(state: OwnAssetState, action: OwnAssetAction): OwnAssetState {
   switch (action.type) {
     case "loaded":
-      return loadedState(action.assets, action.assetId);
+      return loadedState(action.assets, action.assetId, action.created === true);
     case "loadFailed":
       return { kind: "error", failure: action.failure };
     case "retry":
@@ -141,6 +142,7 @@ export function ownAssetStatusText(state: OwnAssetState): string {
       if (state.task.kind === "deleting") return es.ownAsset.photos.deleting;
       if (state.task.kind === "publishing") return es.ownAsset.publish.publishing;
       const { notice } = state;
+      if (notice?.kind === "created") return es.ownAsset.created;
       if (notice?.kind === "published") return es.ownAsset.publish.published;
       if (notice?.kind === "deleted") return notice.coverChanged ? es.ownAsset.photos.deletedCover : es.ownAsset.photos.deleted;
       return "";

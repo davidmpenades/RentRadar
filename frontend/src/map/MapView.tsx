@@ -26,7 +26,7 @@ const CIRCLES_SOURCE = "circles";
 const ACCENT = "#9a4505";
 
 const configuredStyleUrl: unknown = import.meta.env.VITE_MAP_STYLE_URL;
-const styleUrl = validateStyleUrl(
+export const styleUrl = validateStyleUrl(
   typeof configuredStyleUrl === "string" && configuredStyleUrl !== "" ? configuredStyleUrl : DEFAULT_STYLE_URL,
 );
 
@@ -64,7 +64,7 @@ function readViewport(map: MapLibreMap): Viewport {
   };
 }
 
-function addCircleLayers(map: MapLibreMap): void {
+export function addCircleLayers(map: MapLibreMap): void {
   map.addSource(CIRCLES_SOURCE, { type: "geojson", data: EMPTY_CIRCLES });
   map.addLayer({
     id: "circles-fill",
@@ -80,7 +80,7 @@ function addCircleLayers(map: MapLibreMap): void {
   });
 }
 
-function createMap(container: HTMLElement, style: StyleSpecification, allowedOrigins: string[]): MapLibreMap {
+export function createMap(container: HTMLElement, style: StyleSpecification, allowedOrigins: string[]): MapLibreMap {
   const map = new MapLibreMap({
     container,
     style,

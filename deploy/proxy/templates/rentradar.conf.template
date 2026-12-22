@@ -109,6 +109,8 @@ server {
     location = /privacy/ { include /etc/nginx/snippets/spa.conf; }
     location = /profile { include /etc/nginx/snippets/spa.conf; }
     location = /profile/ { include /etc/nginx/snippets/spa.conf; }
+    location = /profile/assets/new { include /etc/nginx/snippets/spa.conf; }
+    location = /profile/assets/new/ { include /etc/nginx/snippets/spa.conf; }
     location = /messages { include /etc/nginx/snippets/spa.conf; }
     location = /messages/ { include /etc/nginx/snippets/spa.conf; }
     location ~ ^/map/assets/[^/]+/?$ { include /etc/nginx/snippets/spa.conf; }
