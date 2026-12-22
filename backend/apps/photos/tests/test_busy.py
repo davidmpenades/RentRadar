@@ -254,6 +254,6 @@ def test_the_slot_is_released_when_the_decoding_fails_with_a_memory_error(
 
     second = post_photo(owner_client, ref(asset))
 
-    assert first.status_code == 500
-    assert first.json() == {"code": "internal_error"}
+    assert first.status_code == 503
+    assert first.json() == BUSY
     assert second.status_code == 201

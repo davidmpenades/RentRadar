@@ -19,6 +19,8 @@ const asset = (overrides: Partial<OwnAsset> = {}): OwnAsset => ({
   currency: "EUR",
   price_unit: "day",
   status: "active",
+  photos: [],
+  location_is_municipality_center: false,
   ...overrides,
 });
 
@@ -27,7 +29,7 @@ const DISPLAY_NAME = { state: INITIAL_DISPLAY_NAME, onTextChange: () => {}, onSa
 
 const view = (email: string, assets: OwnAssetsView = LOADING) =>
   renderToStaticMarkup(
-    createElement(ProfileView, { email, displayName: DISPLAY_NAME, view: assets, onRetry: () => {}, statusRef: createRef<HTMLDivElement>() }),
+    createElement(ProfileView, { email, displayName: DISPLAY_NAME, view: assets, onRetry: () => {}, onOpenAsset: () => {}, statusRef: createRef<HTMLDivElement>() }),
   );
 
 const tagOf = (html: string, name: string) => html.match(new RegExp(`<${name}\\b[^>]*>`))?.[0] ?? "";
@@ -108,6 +110,47 @@ describe("ProfileView: los bienes", () => {
     expect(item).toContain(price.unit);
     expect(item).toContain(">Pausado<");
     expect(item).not.toContain(">Activo<");
+  });
+
+  it.each([
+    ["sin bienes", []],
+    ["con bienes", [asset()]],
+  ])("ofrece añadir un bien %s", (_name, assets) => {
+    const html = view("ana@example.com", { kind: "results", assets, incomplete: false });
+
+    expect(html).toContain(`href="/profile/assets/new"`);
+    expect(html).toContain(es.profile.addAsset);
+  });
+
+  it("cada tarjeta es un enlace a la página del bien propio", () => {
+    const own = asset();
+    const html = view("ana@example.com", { kind: "results", assets: [own], incomplete: false });
+
+    expect(html).toMatch(new RegExp(`<li\\b[^>]*><a href="/profile/assets/${own.public_id}"`));
+  });
+
+  it("con fotos, la miniatura es la de la portada por la lectura privada y nunca por la pública", () => {
+    const own = asset({
+      photos: [
+        { public_id: "00000000-0000-4000-8000-000000000001", width: 1600, height: 1200 },
+        { public_id: "00000000-0000-4000-8000-000000000002", width: 1600, height: 1200 },
+      ],
+    });
+    const html = view("ana@example.com", { kind: "results", assets: [own], incomplete: false });
+    const image = tagOf(html, "img");
+
+    expect(image).toContain(`src="/api/v1/me/assets/${own.public_id}/photos/00000000-0000-4000-8000-000000000001/thumb/"`);
+    expect(html).not.toContain("/api/v1/public/");
+    expect(image).toContain('alt=""');
+    expect(image).toContain('width="96"');
+    expect(image).toContain('height="76"');
+    expect(html.match(/<img\b/g)).toHaveLength(1);
+  });
+
+  it("sin fotos no hay imagen: queda la inicial", () => {
+    const html = view("ana@example.com", { kind: "results", assets: [asset({ photos: [] })], incomplete: false });
+
+    expect(html).not.toContain("<img");
   });
 
   it("el estado activo sale como «Activo»", () => {

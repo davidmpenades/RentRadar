@@ -22,7 +22,13 @@ WRITE_METHODS = {
     "get_or_create",
     "update_or_create",
 }
-WRITE_FUNCTIONS = {"create_asset", "update_asset", "delete_owned_assets"}
+WRITE_FUNCTIONS = {
+    "create_asset",
+    "create_owned_asset",
+    "update_asset",
+    "delete_owned_assets",
+    "publish_asset",
+}
 # (código, paquete del fichero, ¿obtiene el modelo?)
 IMPORT_FORMS = {
     "name": ("from apps.assets.models import Asset", "apps.core", True),
@@ -73,6 +79,16 @@ LOCATION_FORMS = {
 SERVICE_FORMS = {
     "writers": (
         "from apps.assets.services import create_asset, update_asset",
+        "apps.users",
+        False,
+    ),
+    "owned_writer": (
+        "from apps.assets.services import create_owned_asset",
+        "apps.users",
+        False,
+    ),
+    "publisher": (
+        "from apps.assets.services import publish_asset",
         "apps.users",
         False,
     ),
@@ -350,7 +366,7 @@ def test_the_model_and_the_selectors_do_not_write():
             assert write_calls(files[relative]) == set(), relative
 
 
-def test_the_only_public_functions_of_the_service_are_the_three_writers():
+def test_the_only_public_functions_of_the_service_are_its_writers():
     assert public_functions(source_files()[SERVICES]) == WRITE_FUNCTIONS
 
 
@@ -367,7 +383,7 @@ def test_the_scan_outside_the_asset_app_sees_the_other_apps():
     assert not [relative for relative in files if relative.startswith(ASSET_PACKAGE)]
 
 
-def test_outside_the_asset_app_the_service_is_used_only_through_its_three_writers():
+def test_outside_the_asset_app_the_service_is_used_only_through_its_writers():
     offenders = [
         relative
         for relative, source in outside_the_asset_app().items()

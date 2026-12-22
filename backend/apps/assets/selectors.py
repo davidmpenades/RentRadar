@@ -1,15 +1,17 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
+from django.contrib.auth import get_user_model
 from django.contrib.gis.db.models import GeometryField
-from django.db.models import FloatField, Func, Q
+from django.db.models import BooleanField, Case, FloatField, Func, Q, Value, When
 from django.db.models.functions import Cast
 
 from apps.assets.filters import NO_FILTERS, Filters
-from apps.assets.models import Asset
+from apps.assets.models import Asset, AssetStatus
 from apps.assets.visibility import visible_asset_condition
 from apps.assets.zone import Zone
 from apps.photos.selectors import first_photo_public_id
+from apps.places.selectors import municipality_center_at
 
 # Lista blanca: nunca se pide la ubicación exacta ni el id interno
 PUBLIC_FIELDS = (
@@ -27,7 +29,8 @@ PUBLIC_FIELDS = (
 )
 
 
-# Lista blanca de la cuenta propietaria: sin ubicación, radio, propietario ni id interno
+# Lista blanca de la cuenta propietaria: sin ubicación, radio, propietario ni id
+# interno; la marca dice si el punto es el centro de un municipio sin sacarlo
 OWN_FIELDS = (
     "public_id",
     "title",
@@ -37,6 +40,7 @@ OWN_FIELDS = (
     "currency",
     "price_unit",
     "status",
+    "location_is_municipality_center",
 )
 
 
@@ -64,8 +68,16 @@ def visible_asset_detail(*, public_id) -> dict | None:
 
 def assets_owned_by(*, owner_id: int, limit: int) -> tuple[list[dict], bool]:
     # Sin filtro de estado: la persona ve sus bienes pausados y activos
+    # Solo en pausa: es lo que usa la confirmación de publicar y ahorra el recorrido
+    # de los municipios en los activos
+    is_center = Case(
+        When(status=AssetStatus.PAUSED, then=municipality_center_at("exact_location")),
+        default=Value(False),
+        output_field=BooleanField(),
+    )
     queryset = (
         Asset.objects.filter(owner_id=owner_id)
+        .annotate(location_is_municipality_center=is_center)
         .order_by("-created_at", "-id")
         .values(*OWN_FIELDS)
     )
@@ -150,6 +162,19 @@ def lock_asset_row(*, asset_id) -> bool:
     locked = (
         Asset.objects.select_for_update()
         .filter(pk=asset_id)
+        .values_list("pk", flat=True)
+        .first()
+    )
+    return locked is not None
+
+
+def lock_owner_row(*, owner_id) -> bool:
+    # Serializa las altas de una cuenta; solo vale dentro de atomic. NO KEY UPDATE
+    # no choca con las filas que referencian a la cuenta por clave foránea
+    locked = (
+        get_user_model()
+        .objects.select_for_update(no_key=True)
+        .filter(pk=owner_id)
         .values_list("pk", flat=True)
         .first()
     )

@@ -8,6 +8,8 @@ import {
   isAssetId,
   isConversationId,
   movesFocusToZone,
+  ownAssetIdOf,
+  ownAssetPath,
   redirectTarget,
   resolveRoute,
 } from "./route";
@@ -175,6 +177,80 @@ describe("la mensajería", () => {
   });
 });
 
+describe("la página del bien propio", () => {
+  it("se muestra en /profile/assets/<uuid> y normaliza la barra final", () => {
+    expect(resolveRoute(`/profile/assets/${ID}`)).toBe("ownAsset");
+    expect(resolveRoute(`/profile/assets/${ID}/`)).toBe("redirectToOwnAsset");
+  });
+
+  it.each(["no-es-un-uuid", ID.toUpperCase(), "123", "%E0%A4%A", "a".repeat(500), "NEW"])(
+    "cualquier segmento no vacío (%j) resuelve a la página, que dirá «no encontramos este bien» sin pedir nada",
+    (segment) => {
+      expect(resolveRoute(`/profile/assets/${segment}`)).toBe("ownAsset");
+      expect(resolveRoute(`/profile/assets/${segment}/`)).toBe("redirectToOwnAsset");
+    },
+  );
+
+  it.each([
+    "/profile/assets",
+    "/profile/assets/",
+    "/profile/assets//",
+    `/profile/assets/${ID}//`,
+    `/profile/assets/${ID}/x`,
+    "/profile/assets/a/b",
+    `//profile/assets/${ID}`,
+    `/PROFILE/assets/${ID}`,
+    `/profile/Assets/${ID}`,
+    `/profile/asset/${ID}`,
+    `/profile/${ID}`,
+    `/assets/${ID}`,
+    `/map/profile/assets/${ID}`,
+  ])("muestra la página no encontrada en %j", (pathname) => {
+    expect(resolveRoute(pathname)).toBe("notFound");
+  });
+
+  it("no cambia el perfil", () => {
+    expect(resolveRoute("/profile")).toBe("profile");
+    expect(resolveRoute("/profile/")).toBe("redirectToProfile");
+  });
+});
+
+describe("el alta de un bien", () => {
+  it("se muestra en /profile/assets/new y normaliza la barra final", () => {
+    expect(resolveRoute("/profile/assets/new")).toBe("newAsset");
+    expect(resolveRoute("/profile/assets/new/")).toBe("redirectToNewAsset");
+    expect(redirectTarget("/profile/assets/new/")).toBe("/profile/assets/new");
+    expect(redirectTarget("/profile/assets/new")).toBeNull();
+  });
+
+  it("«new» no es el identificador de un bien", () => {
+    expect(ownAssetIdOf("/profile/assets/new")).toBeNull();
+  });
+});
+
+describe("ownAssetIdOf", () => {
+  it("devuelve el segmento del bien, con o sin barra final", () => {
+    expect(ownAssetIdOf(`/profile/assets/${ID}`)).toBe(ID);
+    expect(ownAssetIdOf(`/profile/assets/${ID}/`)).toBe(ID);
+    expect(ownAssetIdOf("/profile/assets/no-es-un-uuid")).toBe("no-es-un-uuid");
+  });
+
+  it.each(["/profile", "/profile/assets", "/profile/assets/", "/", `/map/assets/${ID}`, `/profile/assets/${ID}/x`, ""])(
+    "devuelve null en %j",
+    (pathname) => {
+      expect(ownAssetIdOf(pathname)).toBeNull();
+    },
+  );
+});
+
+describe("ownAssetPath", () => {
+  it("construye la dirección del bien propio y resuelve de vuelta al mismo id", () => {
+    expect(ownAssetPath(ID)).toBe(`/profile/assets/${ID}`);
+    expect(resolveRoute(ownAssetPath(ID))).toBe("ownAsset");
+    expect(ownAssetIdOf(ownAssetPath(ID))).toBe(ID);
+  });
+});
+
 describe("conversationIdOf", () => {
   it("devuelve el segmento de la conversación, con o sin barra final", () => {
     expect(conversationIdOf(`/messages/${ID}`)).toBe(ID);
@@ -269,13 +345,14 @@ describe("redirectTarget", () => {
     ["/profile/", "/profile"],
     ["/messages/", "/messages"],
     [`/messages/${ID}/`, `/messages/${ID}`],
+    [`/profile/assets/${ID}/`, `/profile/assets/${ID}`],
     [`/map/assets/${ID}/`, `/map/assets/${ID}`],
     ["/map/assets/no-es-un-uuid/", "/map/assets/no-es-un-uuid"],
   ])("normaliza %j a %j", (pathname, target) => {
     expect(redirectTarget(pathname)).toBe(target);
   });
 
-  it.each(["/", "/map", "/register", "/profile", "/messages", `/messages/${ID}`, `/map/assets/${ID}`, "/otra", "/map/assets/"])(
+  it.each(["/", "/map", "/register", "/profile", "/messages", `/messages/${ID}`, `/profile/assets/${ID}`, `/map/assets/${ID}`, "/otra", "/map/assets/"])(
     "no redirige %j",
     (pathname) => {
       expect(redirectTarget(pathname)).toBeNull();
@@ -311,6 +388,8 @@ describe("movesFocusToZone", () => {
     ["/", "/map"],
     ["/map", "/profile"],
     ["/profile", "/map"],
+    ["/profile", `/profile/assets/${ID}`],
+    [`/profile/assets/${ID}`, "/profile"],
     [`/map/assets/${ID}`, "/profile"],
     ["/login", `/map/assets/${ID}`],
     ["/map", "/otra"],

@@ -1,15 +1,17 @@
 from datetime import UTC, datetime
 
-from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from django.core.exceptions import NON_FIELD_ERRORS
+from django.views.decorators.debug import sensitive_variables
 
 from apps.assets.location import ApproximationError, approximate_location
 from apps.assets.models import Asset, AssetStatus
 from apps.assets.rules import (
     CURRENCY,
+    MAX_ASSETS_PER_OWNER,
     STATUSES_ON_CREATE,
     STATUSES_ON_UPDATE,
+    clean_category_slug,
     clean_currency,
     clean_description,
     clean_location,
@@ -20,9 +22,11 @@ from apps.assets.rules import (
     clean_status,
     clean_title,
 )
+from apps.assets.selectors import lock_owner_row, owned_asset_count
 from apps.categories.models import Category
 from apps.core.db import CONSTRAINT_VIOLATED, run_guarded
 from apps.core.errors import DomainValidationError
+from apps.photos.selectors import photo_count
 
 _UNSET = object()
 DEFAULT_PRIVACY_RADIUS = 1000
@@ -67,6 +71,23 @@ ERROR_CODES = frozenset(
         "asset_not_found",
         "location_locked",
         "privacy_radius_locked",
+        "field_unknown",
+        "asset_limit_reached",
+        "photos_required",
+    }
+)
+
+# Lo único que el propietario puede decidir al crear: el resto lo fija el servidor
+OWNED_ASSET_FIELDS = frozenset(
+    {
+        "category",
+        "title",
+        "description",
+        "price",
+        "price_unit",
+        "privacy_radius",
+        "latitude",
+        "longitude",
     }
 )
 
@@ -131,6 +152,39 @@ def create_asset(
     return asset
 
 
+# Crea un bien pausado de una cuenta con lo que envía su propietario: solo la lista
+# blanca, con los valores tal como llegan (la validación es de este servicio)
+@sensitive_variables()
+def create_owned_asset(*, now, owner_id, fields):
+    moment = _aware_utc(now)
+    if not fields.keys() <= OWNED_ASSET_FIELDS:
+        raise DomainValidationError({NON_FIELD_ERRORS: ["field_unknown"]})
+    category_id, category_codes = _category_of(fields.get("category", _UNSET))
+    values, errors = _clean_for_creation(
+        owner_id=owner_id,
+        category_id=category_id,
+        title=fields.get("title", _UNSET),
+        description=fields.get("description", _UNSET),
+        price=fields.get("price", _UNSET),
+        currency=_UNSET,
+        price_unit=fields.get("price_unit", _UNSET),
+        latitude=fields.get("latitude", _UNSET),
+        longitude=fields.get("longitude", _UNSET),
+        privacy_radius=fields.get("privacy_radius", _UNSET),
+        status=_UNSET,
+    )
+    if category_codes:
+        errors["category"] = category_codes
+    if errors:
+        raise DomainValidationError(errors)
+    asset, errors = run_guarded(
+        lambda: _insert(values=values, moment=moment), CONSTRAINT_CODES
+    )
+    if errors:
+        raise DomainValidationError(errors)
+    return asset
+
+
 # Modifica solo los campos indicados; la pública se deriva si cambian exacta o radio
 def update_asset(
     *,
@@ -166,6 +220,17 @@ def update_asset(
     asset, errors = run_guarded(
         lambda: _apply_update(asset_id=asset_id, values=values, moment=moment),
         CONSTRAINT_CODES,
+    )
+    if errors:
+        raise DomainValidationError(errors)
+    return asset
+
+
+# Activa un bien pausado con al menos una foto; no acepta ningún otro estado
+def publish_asset(*, now, asset_id):
+    moment = _aware_utc(now)
+    asset, errors = run_guarded(
+        lambda: _activate(asset_id=asset_id, moment=moment), CONSTRAINT_CODES
     )
     if errors:
         raise DomainValidationError(errors)
@@ -251,13 +316,30 @@ def _clean_coordinates(*, latitude, longitude):
     return clean_location(latitude, longitude)
 
 
-# Dentro de la transacción: existencia, ubicación pública y guardado
+# La categoría de un slug: su id, o los códigos que lo rechazan
+def _category_of(raw):
+    slug, codes = _required(field="category", raw=raw, clean=clean_category_slug)
+    if codes:
+        return None, codes
+    category_id = (
+        Category.objects.filter(slug=slug).values_list("pk", flat=True).first()
+    )
+    if category_id is None:
+        return None, ["category_not_found"]
+    return category_id, []
+
+
+# Dentro de la transacción: cuenta bloqueada, tope, ubicación pública y guardado
 def _insert(*, values, moment):
+    # El bloqueo va antes del recuento: dos altas de la misma cuenta se ponen en fila
+    owner_found = lock_owner_row(owner_id=values["owner"])
     missing = _missing_references(
-        owner_id=values["owner"], category_id=values["category"]
+        owner_found=owner_found, category_id=values["category"]
     )
     if missing:
         raise DomainValidationError(missing)
+    if owned_asset_count(owner_id=values["owner"]) >= MAX_ASSETS_PER_OWNER:
+        raise DomainValidationError({NON_FIELD_ERRORS: ["asset_limit_reached"]})
     latitude, longitude = values["location"]
     public_location = _public_location(
         latitude=latitude, longitude=longitude, radius=values["privacy_radius"]
@@ -283,9 +365,9 @@ def _insert(*, values, moment):
     return asset
 
 
-def _missing_references(*, owner_id, category_id):
+def _missing_references(*, owner_found, category_id):
     missing = {}
-    if not get_user_model().objects.filter(pk=owner_id).exists():
+    if not owner_found:
         missing["owner"] = ["owner_not_found"]
     if not Category.objects.filter(pk=category_id).exists():
         missing["category"] = ["category_not_found"]
@@ -380,6 +462,21 @@ def _apply_update(*, asset_id, values, moment):
         update_fields.append("public_location")
     asset.updated_at = moment
     asset.save(update_fields=[*update_fields, "updated_at"])
+    return asset
+
+
+# Dentro de la transacción: con el bien bloqueado, las fotos no pueden cambiar
+def _activate(*, asset_id, moment):
+    asset = Asset.objects.select_for_update().filter(pk=asset_id).first()
+    if asset is None:
+        raise DomainValidationError({"asset": ["asset_not_found"]})
+    if asset.status == AssetStatus.ACTIVE:
+        return asset
+    if photo_count(asset_id=asset.pk) == 0:
+        raise DomainValidationError({NON_FIELD_ERRORS: ["photos_required"]})
+    asset.status = AssetStatus.ACTIVE
+    asset.updated_at = moment
+    asset.save(update_fields=["status", "updated_at"])
     return asset
 
 

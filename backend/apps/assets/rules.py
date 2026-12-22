@@ -3,6 +3,7 @@ import re
 import unicodedata
 from decimal import Decimal
 
+from apps.assets.filters import CATEGORY_MAX_LENGTH, CATEGORY_PATTERN
 from apps.assets.location import LATITUDE_LIMITS, LONGITUDE_LIMITS, PRIVACY_RADII
 from apps.core.text import contains_control_character
 
@@ -18,6 +19,8 @@ PRICE_MINIMUM = Decimal("0.01")
 PRICE_MAXIMUM = Decimal("99999.99")
 PRICE_DECIMALS = 2
 PRICE_QUANTUM = Decimal(1).scaleb(-PRICE_DECIMALS)
+
+MAX_ASSETS_PER_OWNER = 50
 
 CURRENCY = "EUR"
 PRICE_UNITS = ("hour", "day", "week", "month")
@@ -57,6 +60,17 @@ def clean_description(raw):
         maximum=DESCRIPTION_MAXIMUM,
         allowed_controls=DESCRIPTION_CONTROLS,
     )
+
+
+# Identificador de categoría con el mismo patrón y límite que el filtro público
+def clean_category_slug(raw):
+    if (
+        not isinstance(raw, str)
+        or len(raw) > CATEGORY_MAX_LENGTH
+        or not CATEGORY_PATTERN.fullmatch(raw)
+    ):
+        return None, ["category_invalid"]
+    return raw, []
 
 
 # Precio como Decimal canónico de 2 decimales, o los códigos que lo rechazan

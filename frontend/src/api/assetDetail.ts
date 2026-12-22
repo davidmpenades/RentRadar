@@ -26,7 +26,7 @@ type Fetch = (input: string, init: FetchInit) => Promise<Response>;
 const { title, category_slug, category_name, price, currency, price_unit, privacy_radius } =
   publicAssetSchema.shape;
 
-const photoSchema = z.strictObject({
+export const photoSchema = z.strictObject({
   public_id: z.uuidv4(),
   width: z.number().int().min(1).max(MAX_PHOTO_SIDE),
   height: z.number().int().min(1).max(MAX_PHOTO_SIDE),

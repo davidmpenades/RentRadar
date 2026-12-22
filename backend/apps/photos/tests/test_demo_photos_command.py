@@ -199,6 +199,21 @@ def test_a_file_that_is_not_an_image_is_refused_before_anything_is_written(
     assert_nothing_written(storage_root)
 
 
+def test_without_memory_to_process_a_photo_nothing_is_written(
+    run, storage_root, demo_assets, folder, monkeypatch
+):
+    def out_of_memory(*args, **kwargs):
+        raise MemoryError
+
+    monkeypatch.setattr("apps.photos.services.render_photo", out_of_memory)
+
+    with pytest.raises(CommandError) as raised:
+        run(folder)
+
+    assert str(raised.value) == "Sin memoria para procesar la foto piscina-1.jpg."
+    assert_nothing_written(storage_root)
+
+
 def test_a_file_over_15_mib_is_refused(run, storage_root, demo_assets, tmp_path):
     path = make_folder(tmp_path)
     big = path / "piscina-2.jpg"

@@ -105,12 +105,24 @@ Hecho en la 010 (detalle en `docs/architecture.md` y `specs/010-asset-photos/val
 
 Pendiente:
 - Servir las fotos: imágenes en R2 desde otro dominio en producción, y la caché de las fotos borradas. Con el modo 0600, otro proceso o contenedor que las sirva no podría leerlas.
-- Aviso al propietario de que el contenido de la foto es público y puede revelar la dirección que protege la ubicación aproximada (021).
-- Antispam, límite de anuncios por cuenta y canal de denuncias (DSA).
+- Aviso de que las fotos son públicas: hecho en la 036, en la página del bien.
+- Antispam, con un límite de altas por hora para cuando se abra el registro, y canal de denuncias (DSA). El tope de bienes por cuenta (50) ya está puesto.
 - Borrado de cuenta: resuelto en la 032 (ver «Borrado de cuenta (032)»); un borrado directo de un bien con fotos sigue parado por la FK `PROTECT`.
 - HEIC con color `nclx` sin perfil ICC (no se convierte; sin probar con un fichero real) y móviles de 48 a 50 MP, que superan el tope de 40 megapíxeles. Los HEIC con lienzos derivados (grid, iovl) solo se han probado con un HEIC real, de iPhone.
 - Revisión de los avisos de seguridad de las bibliotecas C y cola de trabajos para procesar fotos fuera de la petición, antes de lanzar.
 - En desarrollo con `DEBUG=true`, la página técnica de un error inesperado podría intentar leer `request.FILES`.
+
+## Crear bienes y gestionar fotos desde la web (036)
+Detalle en `docs/architecture.md`.
+- El proxy admite 2 subidas simultáneas por cliente (`limit_conn uploads_conn 2`), además del límite de ritmo de la zona `uploads`.
+- Las fotos de un bien en pausa solo se leen por la ruta privada, con sesión y del propietario. Si las fotos pasan a R2 con acceso público, esta lectura tiene que quedar fuera.
+- El editor y la cola usan URL `blob:`: una política CSP futura tiene que admitirlas en `img-src` y el Worker propio en `worker-src`.
+- El punto exacto viaja solo en el cuerpo del alta: ni dirección de la página, ni almacenamiento del navegador, ni consola.
+
+Riesgos aceptados:
+- Las teselas del mapa que se piden al afinar el punto revelan al proveedor la zona que se mira.
+- Descodificar una foto grande gasta memoria en móviles modestos; el navegador puede no poder prepararla.
+- libtiff y el resto de bibliotecas C de las ruedas siguen sin auditar por `pip-audit`.
 
 ## Mensajería y canal en tiempo real (030)
 Hecho en la 030 (detalle en `docs/architecture.md` y `specs/030-messaging/validation.md`):

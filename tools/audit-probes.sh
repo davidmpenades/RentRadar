@@ -127,14 +127,15 @@ probe_headers() {
 probe_anonymous() {
   csrf_session
   invented="Cookie: sessionid=0123456789abcdef0123456789abcdef"
-  for path in me/assets/ me/profile/ conversations/ "conversations/$nil/" "conversations/$nil/messages/" me/unread-conversations/; do
+  for path in me/assets/ me/profile/ conversations/ "conversations/$nil/" "conversations/$nil/messages/" me/unread-conversations/ \
+    "me/assets/$nil/photos/$nil/thumb/"; do
     row "GET $path sin cookie" 401 "$(code_of "$api/$path")"
   done
   for path in me/assets/ conversations/; do
     row "GET $path con sesion inventada" 401 "$(code_of -H "$invented" "$api/$path")"
   done
   for spec in "POST conversations/" "POST conversations/$nil/messages/" "POST conversations/$nil/read/" \
-    "PUT me/profile/" "POST me/profile/skip/" "POST assets/$nil/photos/" "POST assets/$nil/photo-preview/" \
+    "PUT me/profile/" "POST me/profile/skip/" "POST assets/" "POST assets/$nil/publish/" "POST assets/$nil/photos/" "POST assets/$nil/photo-preview/" \
     "DELETE assets/$nil/photos/$nil/" "POST auth/logout/" "POST auth/login/"; do
     method=${spec%% *}
     path=${spec#* }
@@ -143,7 +144,7 @@ probe_anonymous() {
   row "POST conversations/ con CSRF distinto del de la cookie" 403 \
     "$(code_of -X POST -b "$jar" -H "X-CSRFToken: otro-valor" -H "Origin: $base" -H 'Content-Type: application/json' -d '{}' "$api/conversations/")"
   for spec in "POST conversations/" "POST conversations/$nil/messages/" "POST conversations/$nil/read/" \
-    "PUT me/profile/" "POST me/profile/skip/" "POST assets/$nil/photos/" "POST assets/$nil/photo-preview/" \
+    "PUT me/profile/" "POST me/profile/skip/" "POST assets/" "POST assets/$nil/publish/" "POST assets/$nil/photos/" "POST assets/$nil/photo-preview/" \
     "DELETE assets/$nil/photos/$nil/"; do
     method=${spec%% *}
     path=${spec#* }
@@ -637,12 +638,13 @@ probe_limits() {
 protected_routes() {
   # Cuenta o cookie y el código esperado en cada ruta que exige sesión: lecturas y escrituras con la protección CSRF correcta
   who=$1
-  for path in me/assets/ me/profile/ conversations/ "conversations/$nil/" "conversations/$nil/messages/" me/unread-conversations/; do
+  for path in me/assets/ me/profile/ conversations/ "conversations/$nil/" "conversations/$nil/messages/" me/unread-conversations/ \
+    "me/assets/$nil/photos/$nil/thumb/"; do
     req "$who" GET "$path"
     row "$label: GET $path" 401 "$status"
   done
   for spec in "POST conversations/" "POST conversations/$nil/messages/" "POST conversations/$nil/read/" "PUT me/profile/" \
-    "POST assets/$nil/photos/" "DELETE assets/$nil/photos/$nil/"; do
+    "POST assets/" "POST assets/$nil/publish/" "POST assets/$nil/photos/" "DELETE assets/$nil/photos/$nil/"; do
     req "$who" "${spec%% *}" "${spec#* }" -H "$json" -d '{}'
     row "$label: ${spec%% *} ${spec#* }" 401 "$status"
   done

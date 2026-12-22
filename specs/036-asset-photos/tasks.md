@@ -1,0 +1,169 @@
+# Tareas 036 — Crear bienes con fotos, editor y WebP
+Plan: specs/036-asset-photos/plan.md · Spec: specs/036-asset-photos/spec.md (aprobada)
+
+Reglas para todas las tareas:
+- Primero los tests: cada uno se escribe antes que el código y debe fallar por la razón esperada.
+- Cada tarea termina con sus comprobaciones en verde, un commit y `git log --oneline -3`.
+  - Backend: `pytest` y `ruff`.
+  - Frontend: `npx vitest run`, `npm run build` y `npx eslint` de los ficheros tocados.
+  - Si cambia el contrato: `openapi.json` y `schema.gen.ts` regenerados en el mismo commit, más `npm run api:check`.
+- Mutaciones: las de la tabla del plan, sobre una copia y con el procedimiento de MEMORY.md.
+- Sin migraciones, sin dependencias nuevas y sin reiniciar el stack (la regla de la etapa permite `docker compose up -d --force-recreate --no-deps backend` si hace falta).
+- Si una tarea necesita un fichero que no está en el plan, se para y se avisa.
+
+- [x] **T1. Guardas separadas en la ruta de imagen.** RF-6, RF-8
+  - Toca seguridad y privacidad: sí (registro, errores, propietario de las fotos y metadatos).
+  - Commit: `fix(photos): turn image failures into input errors and memory errors into 503`
+  - Primero los tests:
+    - fallos al renderizar e identificar: RuntimeError y OSError → 400 `file_unprocessable`; MemoryError → 503 `service_busy`;
+    - un único warning con el tipo de la excepción y sin el centinela;
+    - batería hostil (HEIC, AVIF, TIFF Lab, TIFF de coma flotante, PNG de 16 bits, CMYK, GIF animado, truncado) sin ningún 500;
+    - JPEG con GPS y orientación 6 por la API: sale derecho y sin metadatos;
+    - comandos de demostración con MemoryError.
+  - Hecho cuando:
+    - test_failures.py:182-230, 251-268, 274-315 y 352-366 y test_busy.py:240-259 están reescritos;
+    - test_failures.py:32-177 y 381-498, test_temp_files.py:336-352, test_window.py:220-230 y test_delete_api.py:227-256 siguen esperando 500 sin cambios;
+    - test_contract.py no cambia y el desfase de openapi da 0;
+    - mutaciones M1 a M5 hechas.
+- [x] **T2. Alta de un bien propio con tope de 50.** RF-1, RF-2, RF-3
+  - Toca seguridad y privacidad: sí (propietario, punto exacto, tope).
+  - Commit: `feat(assets): create an owned asset from the API with a per-account cap`
+  - Primero los tests:
+    - servicio: lista blanca y `field_unknown`, slug de categoría, tope (49 y 50) y orden del SQL del bloqueo;
+    - API: 201, matriz de permisos, `owner`, `status` y `public_location` en el cuerpo, cada código de campo, errores simultáneos, 413 con más de 32 KiB e `invalid_request`;
+    - fuga del centinela (respuesta, caplog, excepción forzada y reporter);
+    - aparece en `me/assets` y no en la lista pública.
+  - Hecho cuando:
+    - `POST /api/v1/assets/` cumple el contrato del plan;
+    - WRITE_FUNCTIONS, ERROR_CODES (assets y core) y sus tests están actualizados;
+    - los comandos de demostración siguen en verde;
+    - `pytest -q config/tests/test_migrations.py` no deja nada pendiente;
+    - contrato y tipos regenerados con `api:check` a 0;
+    - mutaciones M6 a M10 hechas.
+- [x] **T3. Publicar y orden de bloqueo del borrado de fotos.** RF-11, RF-10
+  - Toca seguridad: sí (autorización por objeto y concurrencia).
+  - Commit: `feat(assets): publish a paused asset that has at least one photo`
+  - Primero los tests:
+    - matriz de permisos (404 idéntico byte a byte entre el ajeno pausado y el inexistente);
+    - sin fotos → 409 `photos_required`; activo → 204;
+    - un cuerpo con `status: "paused"` se ignora;
+    - orden del SQL de publicar;
+    - orden de bloqueo del borrado (bien antes que foto);
+    - el bien publicado aparece en la lista pública.
+  - Hecho cuando:
+    - `POST /api/v1/assets/<id>/publish/` cumple el contrato;
+    - contrato y tipos regenerados;
+    - mutaciones M12 a M16 hechas.
+- [x] **T4. Fotos de la lista propia, marca del centro y lectura privada de imágenes.** RF-10, RF-11
+  - Toca seguridad y privacidad: sí.
+  - Commit: `feat(photos): let the owner list and read the photos of their assets`
+  - Primero los tests:
+    - selectores (`photos_of_owned_assets` con un id ajeno pasado a propósito y `owned_photo_key` con la foto de otro bien del mismo propietario);
+    - `me/assets` con `photos` (orden, ≤ 10, sin `storage_key`, ≤ 4 consultas con 5 y con 50 bienes);
+    - matriz de la lectura privada, con 400 antes del acceso, 405 tras autenticar, `no-store` y `Vary: Cookie`, y límite de 300/min;
+    - la marca `location_is_municipality_center` de `me/assets`: centro de un municipio → verdadero en pausa, otro punto → falso, activo → falso, bien ajeno ausente, sin sacar el punto exacto;
+    - guarda CSRF del URLconf;
+    - en vitest, el esquema estricto con `photos` y la marca.
+  - Hecho cuando:
+    - test_own_assets_api.py:283-292 admite como mucho 4 consultas y la marca se mide con unos miles de municipios (si pasa de unas decenas de ms, se limita al bien abierto);
+    - frontend/src/api/ownAssets.ts y su test aceptan `photos` en el mismo commit y el perfil sigue cargando en el navegador;
+    - contrato y tipos regenerados;
+    - mutaciones M11 y M17 a M22 hechas.
+- [x] **T5. Subidas simultáneas en el proxy, sondas y medición de memoria.** RF-7, RF-9
+  - Toca seguridad: sí (límites del borde).
+  - Commit: `feat(deploy): limit concurrent photo uploads per client and measure upload memory`
+  - Primero los tests:
+    - test_deploy_proxy con `limit_conn uploads_conn 2` solo en la ubicación de subidas;
+    - siguen siendo dos las ubicaciones con cuerpo grande y `limit_conn_status 429`.
+  - Hecho cuando:
+    - `nginx -t` pasa y `nginx -T` muestra `limit_req` y `limit_conn` en la ubicación de subidas;
+    - tools/audit-probes.sh añade las sondas de `POST assets/`, `POST assets/$nil/publish/` (403 sin CSRF y 401 con CSRF y sin sesión) y `GET me/assets/$nil/photos/$nil/thumb/` (401);
+    - los dos casos de `test_measurement.py` existen y corren con `--run-measurement`;
+    - mutación M23 hecha.
+- [x] **T6. Preparación y envío de la foto en el navegador.** RF-4, RF-5, RF-7, RF-8, RF-9
+  - Toca privacidad: sí (metadatos y nombre del fichero).
+  - Commit: `feat(photos): prepare a 4:3 JPEG in a worker and upload it`
+  - Primero los tests (vitest, con dobles):
+    - frame.ts;
+    - renderFrame (blanco, 9 argumentos, 0,92 y tipo);
+    - photoPreparer (Worker o hilo principal y fallos);
+    - uploadQueue;
+    - writeClient (CSRF, reintento, plazo y red);
+    - assetPhotos (nombre fijo, recorte `0,0,w,h`, cada código, 429 con JSON y sin JSON → 10 s, red durante la subida → desconocida);
+    - photoMessages, total sobre los códigos.
+  - Hecho cuando:
+    - `npm run build` emite el Worker en dist/assets;
+    - eslint pasa sin la lib WebWorker;
+    - mutaciones M24 a M26 hechas.
+- [x] **T7. Página del bien propio: fotos, borrado y publicar.** RF-10, RF-11
+  - Toca seguridad: no (la autorización está en el backend). Hay mecanismo de foco.
+  - Commit: `feat(profile): add the page of an owned asset with its photos`
+  - Primero los tests:
+    - route.test y proxyRoutes.test (`/profile/assets/<id>` y su barra final; 15 exactas y 3 regex);
+    - test_deploy_proxy (páginas);
+    - ownAssetState (cargando, vacío, error, no encontrado, borrado y publicado);
+    - publishAsset y ownPhotoPath.
+  - Hecho cuando:
+    - Mis bienes enlaza cada tarjeta con la miniatura privada;
+    - la página lista las fotos con «Portada», borra con confirmación (el foco a la siguiente) y publica con la confirmación que avisa del bloqueo y dice si el punto es el centro del municipio;
+    - navegador a 375 × 667, 1280 × 800 y 667 × 375: teclado, foco, 44 px y consola sin errores; cuenta de demostración y bien pausado; otro usuario recibe 403 y 404 en una petición real.
+  - Navegador: las comprobaciones pasan a la validación, cuando se pueda crear y subir desde la pantalla.
+- [x] **T8. Editor de fotos y cola de subida.** RF-4, RF-5, RF-7, RF-8, RF-9
+  - Toca privacidad: sí (URL de objeto y nombre del fichero).
+  - Commit: `feat(photos): add the photo editor and the upload queue`
+  - Primero los tests: objectUrls (revocación al cancelar, sustituir, desmontar y tras subir) y el estado del editor (marco, giro y cupo).
+  - Hecho cuando:
+    - el editor con las vistas previas de tarjeta y ficha y la cola funcionan en la página del bien;
+    - navegador:
+      - «Usar esta foto» visible sin desplazar a 1280 × 800;
+      - dos columnas sin desplazar la página a 667 × 375;
+      - botón de elegir ≥ 44 px;
+      - encuadrar y girar solo con teclado;
+      - la foto de 39,8 MP sale como JPEG de ≤ 1600 × 1200 sin «Exif», sin tareas largas;
+      - una foto con orientación 6 sale derecha;
+      - un HEIC en Chrome muestra su mensaje sin ninguna petición;
+      - con la red cortada a mitad, cada foto queda en su estado;
+      - 429 y 503 simulados;
+      - consola sin errores;
+    - mutación M27 hecha.
+  - Navegador: las comprobaciones pasan a la validación, cuando se pueda crear y subir desde la pantalla.
+- [x] **T9. Formulario de alta con municipio y punto en el mapa.** RF-1, RF-2, RF-3, RF-9
+  - Toca privacidad: sí (punto exacto).
+  - Commit: `feat(assets): add the form to create an asset with its location`
+  - Primero los tests:
+    - route.test y proxyRoutes.test (`/profile/assets/new`; 17 exactas y 3 regex);
+    - test_deploy_proxy (páginas);
+    - createAsset;
+    - assetFormState (valores conservados, errores por campo, un envío en vuelo, precio con coma);
+    - fieldMessages;
+    - locationState (el punto empieza en el centro del municipio; el mapa solo afina) y assetFormState: el alta se completa sin tocar el mapa, con el mapa caído;
+    - navegación tras crear: solo el id.
+  - Hecho cuando:
+    - se crea un bien desde el perfil y se llega a su página;
+    - navegador a los tres anchos:
+      - fijar el punto solo con teclado;
+      - municipio sin resultados;
+      - teselas bloqueadas y el alta completada con el centro del municipio;
+      - errores por campo con un resumen que recibe el foco;
+      - sesión caducada con «Entrar» en una pestaña nueva sin perder nada;
+      - contraste del punto y la zona;
+      - las coordenadas solo en el cuerpo del POST;
+      - consola sin errores;
+    - mutación M28 hecha.
+  - Navegador: las comprobaciones pasan a la validación.
+- [x] **T10. Documentación.** RF-1 a RF-11
+  - Toca seguridad: no.
+  - Commit: `docs: document asset creation and the owner's photos`
+  - Hecho cuando:
+    - docs/architecture.md recoge:
+      - las rutas nuevas con sus permisos, cachés y límites;
+      - las dos guardas;
+      - el tope y su bloqueo;
+      - el Worker y la cola;
+      - las carpetas `photos/`, `newAsset/` y `ownAsset/`;
+    - docs/security.md recoge:
+      - `limit_conn` de subidas;
+      - la lectura privada fuera de R2 público;
+      - `blob:` para la CSP futura;
+      - los riesgos aceptados (teselas, memoria de los móviles, libtiff);
+    - las specs 010, 023, 028 y 030 no se tocan: sus citas de la 021 se anotan en MEMORY.md al cerrar.

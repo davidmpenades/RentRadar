@@ -33,6 +33,15 @@ const PATHS = [
   "/profile",
   "/profile/",
   "/profile/otra",
+  `/profile/assets/${ID}`,
+  `/profile/assets/${ID}/`,
+  `/profile/assets/${ID}/mas`,
+  "/profile/assets/algo",
+  "/profile/assets/new",
+  "/profile/assets/new/",
+  "/profile/assets/",
+  "/profile/assets",
+  `/assets/${ID}`,
   "/messages",
   "/messages/",
   `/messages/${ID}`,
@@ -49,9 +58,9 @@ const PATHS = [
 ];
 
 describe("rutas del proxy", () => {
-  it("lee las ubicaciones de la plantilla: las 15 exactas y las 2 con identificador", () => {
-    expect(pageLocations.filter((location) => location.exact)).toHaveLength(15);
-    expect(pageLocations.filter((location) => !location.exact)).toHaveLength(2);
+  it("lee las ubicaciones de la plantilla: las 17 exactas y las 3 con identificador", () => {
+    expect(pageLocations.filter((location) => location.exact)).toHaveLength(17);
+    expect(pageLocations.filter((location) => !location.exact)).toHaveLength(3);
   });
 
   it.each(PATHS)("%s: el proxy da la aplicación solo si resolveRoute la conoce", (path) => {

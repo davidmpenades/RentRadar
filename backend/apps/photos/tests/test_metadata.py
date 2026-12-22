@@ -7,14 +7,22 @@ from PIL import Image, PngImagePlugin, TiffImagePlugin
 from PIL.TiffImagePlugin import IFDRational
 
 from apps.photos.imaging import identify, render_photo
+from apps.photos.models import Photo
 from apps.photos.rules import CropBox, check_crop
+from apps.photos.storage import file_names, photo_storage
+from apps.photos.tests.conftest import upload_file
 from apps.photos.tests.images import (
+    COLORS,
     EXIF_ORIENTATION,
+    UNDO_ORIENTATION,
+    close_to,
     encode,
     heic_with_orientation,
     p3_profile,
+    quadrant_points,
     quadrants,
     riff_chunks,
+    sampled,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -198,3 +206,81 @@ def test_a_heic_comes_out_without_metadata(orientation):
 
     assert_without_metadata(rendered.large)
     assert_without_metadata(rendered.thumbnail)
+
+
+# Por la API: lo que se guarda es lo mismo que sale de render_photo
+
+WHOLE_IMAGE = {"crop_width": "800", "crop_height": "600"}
+# El perfil P3 mueve los colores saturados al convertirlos a sRGB
+COLOR_TOLERANCE = 45
+
+
+def stored_versions(public_id):
+    photo = Photo.objects.get(public_id=public_id)
+    storage = photo_storage()
+    return [storage.open(name).read() for name in file_names(photo.storage_key)]
+
+
+def upload(owner_client, post_photo, asset, data):
+    fields = {**WHOLE_IMAGE, "file": upload_file(data)}
+    return post_photo(owner_client, str(asset.public_id), fields)
+
+
+# Sin perfil, los datos del original viajan por la imagen hasta el final
+PROFILES = pytest.mark.parametrize(
+    "profile", [None, p3_profile()], ids=["no-icc", "p3"]
+)
+
+
+@pytest.mark.django_db
+@PROFILES
+def test_a_jpeg_with_gps_and_orientation_6_is_stored_upright_and_without_metadata(
+    owner_client, post_photo, asset, storage_root, profile
+):
+    sideways = quadrants((800, 600)).transpose(UNDO_ORIENTATION[6])
+    data = encode(
+        sideways,
+        "JPEG",
+        exif=exif_with_privacy_data(6),
+        icc_profile=profile,
+        xmp=xmp_packet(),
+        quality=95,
+    )
+    assert sideways.size == (600, 800)
+    for sentinel in ("gps_area", "gps_latitude", "make", "xmp"):
+        assert SENTINELS[sentinel] in data, sentinel
+
+    response = upload(owner_client, post_photo, asset, data)
+
+    assert response.status_code == 201
+    assert (response.json()["width"], response.json()["height"]) == (800, 600)
+    for stored in stored_versions(response.json()["id"]):
+        assert_without_metadata(stored)
+        image = Image.open(io.BytesIO(stored))
+        points = quadrant_points(0, 0, *image.size)
+        for color, expected in zip(sampled(image, points), COLORS, strict=True):
+            assert close_to(color, expected, COLOR_TOLERANCE)
+
+
+@pytest.mark.django_db
+@PROFILES
+def test_a_webp_input_is_stored_re_encoded_and_without_metadata(
+    owner_client, post_photo, asset, storage_root, profile
+):
+    data = encode(
+        quadrants((800, 600)),
+        "WEBP",
+        exif=exif_with_privacy_data(),
+        xmp=xmp_packet(),
+        icc_profile=profile,
+    )
+    for sentinel in PRESENT_IN_THE_INPUT["webp"]:
+        assert SENTINELS[sentinel] in data, sentinel
+
+    response = upload(owner_client, post_photo, asset, data)
+
+    assert response.status_code == 201
+    large, thumbnail = stored_versions(response.json()["id"])
+    assert large != data
+    assert_without_metadata(large)
+    assert_without_metadata(thumbnail)

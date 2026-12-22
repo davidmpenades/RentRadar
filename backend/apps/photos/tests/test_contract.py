@@ -161,6 +161,7 @@ def test_the_walk_finds_the_photo_views():
         "AssetPhotoListView",
         "AssetPhotoPreviewView",
         "AssetPhotoView",
+        "OwnAssetPhotoView",
         "PublicAssetPhotoView",
     ]
 
@@ -398,5 +399,50 @@ def test_every_public_photo_error_status_is_documented_with_a_code(spec):
 
     assert set(responses) == {"200", "400", "404", "405", "429", "503"}
     for status in ("400", "404", "405", "429", "503"):
+        schema = responses[status]["content"]["application/json"]["schema"]
+        assert schema == {"$ref": "#/components/schemas/ApiError"}
+
+
+# La ruta privada de una foto
+
+OWN_PHOTO_PATH = "/api/v1/me/assets/{asset_id}/photos/{photo_id}/{size}/"
+
+
+def test_the_own_photo_path_has_only_a_get(spec):
+    assert set(spec["paths"][OWN_PHOTO_PATH]) == {"get"}
+
+
+def test_the_own_photo_operation_id_the_tag_and_the_cookie_security(spec):
+    operation = spec["paths"][OWN_PHOTO_PATH]["get"]
+
+    assert operation["operationId"] == "getOwnAssetPhoto"
+    assert operation["tags"] == ["photos"]
+    assert operation["security"] == [{"cookieAuth": []}]
+
+
+def test_the_own_photo_size_is_a_path_parameter_with_two_values(spec):
+    parameters = spec["paths"][OWN_PHOTO_PATH]["get"]["parameters"]
+    by_name = {parameter["name"]: parameter for parameter in parameters}
+
+    assert set(by_name) == {"asset_id", "photo_id", "size"}
+    assert all(parameter["in"] == "path" for parameter in parameters)
+    assert by_name["size"]["schema"]["enum"] == ["large", "thumb"]
+
+
+def test_the_own_photo_200_is_a_binary_webp_and_nothing_else(spec):
+    response = spec["paths"][OWN_PHOTO_PATH]["get"]["responses"]["200"]
+
+    assert set(response["content"]) == {"image/webp"}
+    assert response["content"]["image/webp"]["schema"] == {
+        "type": "string",
+        "format": "binary",
+    }
+
+
+def test_every_own_photo_error_status_is_documented_with_a_code(spec):
+    responses = spec["paths"][OWN_PHOTO_PATH]["get"]["responses"]
+
+    assert set(responses) == {"200", "400", "401", "403", "404", "405", "429", "503"}
+    for status in ("400", "401", "403", "404", "405", "429", "503"):
         schema = responses[status]["content"]["application/json"]["schema"]
         assert schema == {"$ref": "#/components/schemas/ApiError"}

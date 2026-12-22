@@ -35,6 +35,8 @@ ASSET_KEYS = {
     "currency",
     "price_unit",
     "status",
+    "photos",
+    "location_is_municipality_center",
 }
 CLOCK_START = 1_000_000.0
 
@@ -238,6 +240,8 @@ def test_the_list_gives_each_asset_with_exactly_the_planned_keys(
             "currency": "EUR",
             "price_unit": "week",
             "status": "active",
+            "photos": [],
+            "location_is_municipality_center": False,
         }
     ]
     assert set(body["results"][0]) == ASSET_KEYS
@@ -280,15 +284,15 @@ def test_the_newest_asset_comes_first(owner, save_asset):
     ]
 
 
-def test_the_list_costs_no_more_than_three_queries(
+def test_the_list_costs_no_more_than_four_queries(
     owner, category, ski_category, save_asset, django_assert_max_num_queries
 ):
     for index in range(5):
         save_asset(title=f"Bien {index}", category=(category, ski_category)[index % 2])
     client = logged_in(owner)
 
-    # La sesión, la cuenta y la lista: sin consultas por cada bien
-    with django_assert_max_num_queries(3):
+    # La sesión, la cuenta, la lista y las fotos: sin consultas por cada bien
+    with django_assert_max_num_queries(4):
         assert client.get(URL).status_code == 200
 
 
@@ -426,7 +430,7 @@ def spec(tmp_path):
     return json.loads(destination.read_text())
 
 
-def test_the_contract_publishes_the_route_and_the_eight_required_fields(spec):
+def test_the_contract_publishes_the_route_and_the_ten_required_fields(spec):
     operation = spec["paths"][URL]["get"]
     schemas = spec["components"]["schemas"]
 

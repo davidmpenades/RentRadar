@@ -1,2 +1,3 @@
 # Excepciones de la auditoría de producción de Python, una por línea: ID|AAAA-MM-DD|motivo
 # La fecha es el último día en que vale; pasada, o con la línea mal formada, falla el trabajo.
+CVE-2026-137940|2027-01-31|Pillow 13.0.0 sin versión corregida; el fallo está en ImageMath, que el backend no usa

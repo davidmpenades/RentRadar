@@ -18,6 +18,10 @@ export type Route =
   | "messages"
   | "redirectToConversation"
   | "conversation"
+  | "redirectToOwnAsset"
+  | "ownAsset"
+  | "redirectToNewAsset"
+  | "newAsset"
   | "notFound";
 
 // Cualquier segmento no vacío llega a la ficha, que dice «no disponible» si no es un id
@@ -27,9 +31,13 @@ const ASSET_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 // Igual que la ficha: cualquier segmento no vacío llega a la página, que dice «no encontrada» si no es un id
 const CONVERSATION_PATH = /^\/messages\/([^/]+)(\/?)$/;
 
+// Igual: cualquier segmento salvo «new», que es el alta, llega a la página, que dice «no encontramos este bien»
+const OWN_ASSET_PATH = /^\/profile\/assets\/(?!new\/?$)([^/]+)(\/?)$/;
+
 const REDIRECTS: Partial<Record<Route, string>> = {
   redirectToMap: "/map",
   redirectToRegister: "/register",
+  redirectToNewAsset: "/profile/assets/new",
   redirectToLogin: "/login",
   redirectToLegal: "/legal",
   redirectToPrivacy: "/privacy",
@@ -42,6 +50,10 @@ export function resolveRoute(pathname: string): Route {
   if (asset) return asset[2] === "/" ? "redirectToAssetDetail" : "assetDetail";
   const conversation = CONVERSATION_PATH.exec(pathname);
   if (conversation) return conversation[2] === "/" ? "redirectToConversation" : "conversation";
+  if (pathname === "/profile/assets/new") return "newAsset";
+  if (pathname === "/profile/assets/new/") return "redirectToNewAsset";
+  const ownAsset = OWN_ASSET_PATH.exec(pathname);
+  if (ownAsset) return ownAsset[2] === "/" ? "redirectToOwnAsset" : "ownAsset";
   if (pathname === "/") return "home";
   if (pathname === "/map/") return "redirectToMap";
   if (pathname === "/map") return "map";
@@ -81,6 +93,14 @@ export function conversationPath(id: string): string {
   return `/messages/${id}`;
 }
 
+export function ownAssetIdOf(pathname: string): string | null {
+  return OWN_ASSET_PATH.exec(pathname)?.[1] ?? null;
+}
+
+export function ownAssetPath(id: string): string {
+  return `/profile/assets/${id}`;
+}
+
 // Los identificadores públicos de las conversaciones son UUID v4 canónicos, como los de los bienes
 export function isConversationId(id: string): boolean {
   return ASSET_ID.test(id);
@@ -89,7 +109,9 @@ export function isConversationId(id: string): boolean {
 // replaceState y no pushState al normalizar: Atrás no debe devolver a la dirección sin normalizar
 export function redirectTarget(pathname: string): string | null {
   const route = resolveRoute(pathname);
-  if (route === "redirectToAssetDetail" || route === "redirectToConversation") return pathname.slice(0, -1);
+  if (route === "redirectToAssetDetail" || route === "redirectToConversation" || route === "redirectToOwnAsset") {
+    return pathname.slice(0, -1);
+  }
   return REDIRECTS[route] ?? null;
 }
 

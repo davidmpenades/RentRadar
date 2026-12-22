@@ -68,6 +68,8 @@ def test_the_set_of_codes_is_the_documented_table():
         "csrf_failed",
         "not_authenticated",
         "photo_limit_reached",
+        "asset_limit_reached",
+        "photos_required",
         "service_busy",
         "internal_error",
     } == ERROR_CODES
@@ -85,6 +87,8 @@ def test_api_error_rejects_a_code_outside_the_table():
         ("payload_too_large", 413),
         ("not_authenticated", 401),
         ("photo_limit_reached", 409),
+        ("asset_limit_reached", 409),
+        ("photos_required", 409),
         ("service_busy", 503),
         ("internal_error", 500),
         ("invalid_request", 400),
