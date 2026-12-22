@@ -6,13 +6,12 @@ export const MAX_PHOTOS_PER_ASSET = 10;
 export type QueueItem =
   | { id: string; status: "queued" }
   | { id: string; status: "uploading" }
-  // El orden en que el servidor las recibió, para saber cuál es la portada
-  | { id: string; status: "uploaded"; order: number }
+  | { id: string; status: "uploaded" }
   | { id: string; status: "failed"; failure: PhotoFailure }
   // La respuesta se perdió: pudo guardarse y nunca se reintenta sola
   | { id: string; status: "unknown" };
 
-export type QueueState = { items: readonly QueueItem[]; uploadedCount: number };
+export type QueueState = { items: readonly QueueItem[] };
 
 export type QueueAction =
   | { type: "add"; ids: readonly string[]; serverPhotos: number }
@@ -23,7 +22,7 @@ export type QueueAction =
   | { type: "retry"; id: string }
   | { type: "remove"; id: string };
 
-export const initialQueue: QueueState = { items: [], uploadedCount: 0 };
+export const initialQueue: QueueState = { items: [] };
 
 // Las subidas ya cuentan entre las del servidor; el resto sigue ocupando sitio hasta quitarla de la cola
 export function remainingSlots(state: QueueState, serverPhotos: number): number {
@@ -35,16 +34,6 @@ export function remainingSlots(state: QueueState, serverPhotos: number): number 
 export function nextToUpload(state: QueueState): string | null {
   if (state.items.some((item) => item.status === "uploading")) return null;
   return state.items.find((item) => item.status === "queued")?.id ?? null;
-}
-
-// Con fotos en el servidor la portada ya existe: sin ninguna, es la primera que llegó a subirse
-export function coverId(state: QueueState, serverPhotos: number): string | null {
-  if (serverPhotos > 0) return null;
-  let cover: { id: string; order: number } | null = null;
-  for (const item of state.items) {
-    if (item.status === "uploaded" && (cover === null || item.order < cover.order)) cover = { id: item.id, order: item.order };
-  }
-  return cover?.id ?? null;
 }
 
 function replace(state: QueueState, id: string, from: QueueItem["status"], to: (item: QueueItem) => QueueItem): QueueState {
@@ -69,10 +58,8 @@ export function queueReducer(state: QueueState, action: QueueAction): QueueState
     }
     case "start":
       return nextToUpload(state) === action.id ? replace(state, action.id, "queued", () => ({ id: action.id, status: "uploading" })) : state;
-    case "uploaded": {
-      const next = replace(state, action.id, "uploading", () => ({ id: action.id, status: "uploaded", order: state.uploadedCount }));
-      return next === state ? state : { ...next, uploadedCount: state.uploadedCount + 1 };
-    }
+    case "uploaded":
+      return replace(state, action.id, "uploading", () => ({ id: action.id, status: "uploaded" }));
     case "failed":
       return replace(state, action.id, "uploading", () => ({ id: action.id, status: "failed", failure: action.failure }));
     case "lost":

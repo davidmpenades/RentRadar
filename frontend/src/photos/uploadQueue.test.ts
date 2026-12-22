@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import type { PhotoFailure } from "../api/assetPhotos";
 import {
-  coverId,
   initialQueue,
   MAX_PHOTOS_PER_ASSET,
   nextToUpload,
@@ -230,50 +229,5 @@ describe("quitar", () => {
     const state = run([add(["a"]), { type: "start", id: "a" }, { type: "uploaded", id: "a" }, { type: "remove", id: "a" }, add(["a"], 1)]);
 
     expect(statuses(state)).toEqual({ a: "queued" });
-  });
-});
-
-describe("portada", () => {
-  const upload = (id: string): QueueAction[] => [
-    { type: "start", id },
-    { type: "uploaded", id },
-  ];
-  const fail = (id: string): QueueAction[] => [
-    { type: "start", id },
-    { type: "failed", id, failure: FAILURE },
-  ];
-
-  it("es la primera de la selección que llega a subirse", () => {
-    const state = run([add(["a", "b", "c"]), ...upload("a"), ...upload("b")]);
-
-    expect(coverId(state, 0)).toBe("a");
-  });
-
-  it("si la primera falla, es la siguiente que se sube", () => {
-    const state = run([add(["a", "b", "c"]), ...fail("a"), ...upload("b"), ...upload("c")]);
-
-    expect(coverId(state, 0)).toBe("b");
-  });
-
-  it("una primera que se reintenta después no le quita la portada a la que ya se subió", () => {
-    const state = run([add(["a", "b"]), ...fail("a"), ...upload("b"), { type: "retry", id: "a" }, ...upload("a")]);
-
-    expect(coverId(state, 0)).toBe("b");
-  });
-
-  it("si el bien ya tiene fotos, la portada es la del servidor y no hay ninguna en la cola", () => {
-    const state = run([add(["a"], 2), ...upload("a")]);
-
-    expect(coverId(state, 2)).toBeNull();
-  });
-
-  it("sin ninguna subida no hay portada", () => {
-    expect(coverId(run([add(["a"])]), 0)).toBeNull();
-  });
-
-  it("una de respuesta perdida no cuenta como subida", () => {
-    const state = run([add(["a", "b"]), { type: "start", id: "a" }, { type: "lost", id: "a" }, ...upload("b")]);
-
-    expect(coverId(state, 0)).toBe("b");
   });
 });
