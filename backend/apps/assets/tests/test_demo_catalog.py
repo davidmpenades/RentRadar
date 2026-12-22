@@ -145,8 +145,14 @@ def test_the_owner_is_the_demo_account_of_the_platform_domain():
     assert DEMO_OWNER_EMAIL == "demo@rentradar.es"
 
 
-def test_the_photos_are_the_credited_ones():
+def test_every_listing_but_three_has_one_photo_of_its_own():
     named = [name for entry in DEMO_CATALOG for name in entry.photos]
 
-    assert len(named) == len(set(named)) == 2
+    assert len(named) == len(set(named)) == 27
     assert all(re.fullmatch(r"[a-z0-9-]+\.jpg", name) for name in named)
+    assert all(len(entry.photos) <= 1 for entry in DEMO_CATALOG)
+    assert {entry.title for entry in DEMO_CATALOG if not entry.photos} == {
+        "Bicicleta eléctrica de montaña",
+        "Furgoneta de nueve plazas para grupos",
+        "Carpa de eventos de tres por seis",
+    }

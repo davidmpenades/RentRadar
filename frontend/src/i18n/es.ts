@@ -38,7 +38,7 @@ export const es = {
     credits: {
       title: "Créditos de las fotos",
       intro: "Las fotos del fondo de la página de inicio son de estas personas. Se citan por cortesía.",
-      demoIntro: "Las fotos de los bienes de demostración son de estos autores. Se citan por cortesía.",
+      demoIntro: "Las fotos de los bienes de demostración son de estos autores, salvo las propias. Están recortadas y reducidas.",
     },
   },
   privacy: {
@@ -100,7 +100,7 @@ export const es = {
       intro: "Estos servicios reciben algún dato tuyo, cada uno en su momento:",
       hosting: "OVHcloud, que aloja el servidor en el Reino Unido: guarda todos los datos de la plataforma, también las copias.",
       tiles: "El servidor de teselas del mapa (OpenFreeMap), cuando abres el mapa: recibe tu dirección IP y la zona que miras.",
-      photos: "Unsplash y Pexels, cuando pulsas el crédito de una foto: abres su página y reciben tu visita.",
+      photos: "Unsplash, Pexels, Pixabay, Wikimedia Commons, StockSnap y Creative Commons, cuando pulsas el crédito de una foto: abres su página y reciben tu visita.",
       mail: "El servicio de correo (Resend), que envía desde su región de Irlanda, por el aviso de cada registro nuevo: lleva el email de la cuenta nueva.",
       inbox: "El proveedor de correo donde el titular recibe los avisos y las peticiones enviadas a admin@rentradar.es.",
     },

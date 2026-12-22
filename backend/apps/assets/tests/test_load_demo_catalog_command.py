@@ -80,15 +80,14 @@ def test_a_second_run_writes_nothing(storage_root):
     assert get_user_model().objects.count() == 1
 
 
-def test_with_a_folder_the_two_listings_get_their_photos(storage_root, folder):
+def test_with_a_folder_each_listing_that_names_a_photo_gets_it(storage_root, folder):
     run("--photos", str(folder))
 
-    pool = Asset.objects.get(title="Piscina con zona de césped")
-    barbecue = Asset.objects.get(title="Barbacoa de bola con ruedas")
-    assert Photo.objects.filter(asset=pool).count() == 1
-    assert Photo.objects.filter(asset=barbecue).count() == 1
-    assert Photo.objects.count() == 2
-    assert len(stored_files(storage_root)) == 4
+    named = {entry.title for entry in DEMO_CATALOG if entry.photos}
+    assert set(Photo.objects.values_list("asset__title", flat=True)) == named
+    assert Photo.objects.count() == len(PHOTO_NAMES)
+    # Cada foto guarda la grande y la miniatura
+    assert len(stored_files(storage_root)) == 2 * len(PHOTO_NAMES)
 
 
 def test_the_photos_are_added_once(storage_root, folder):
@@ -98,7 +97,7 @@ def test_the_photos_are_added_once(storage_root, folder):
     run("--photos", str(folder))
 
     assert stored_files(storage_root) == before
-    assert Photo.objects.count() == 2
+    assert Photo.objects.count() == len(PHOTO_NAMES)
 
 
 def test_a_missing_photo_stops_everything_before_writing(storage_root, folder):
