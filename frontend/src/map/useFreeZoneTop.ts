@@ -4,6 +4,8 @@ import { freeZoneTop } from "./freeZoneTop";
 
 const MAP_CONTROLS = ".maplibregl-ctrl-top-right";
 const MAP_CONTAINER = ".maplibregl-map";
+// Un mapa dentro de un formulario se desplaza con él y no reserva sitio para los avisos
+const INLINE_MAP = "[data-inline-map]";
 
 // Escribe en la zona dónde acaban el zoom y la atribución; va por style y no por estado de React para no repintar la página cuando cambia
 export function useFreeZoneTop(zoneRef: RefObject<HTMLElement | null>) {
@@ -24,7 +26,7 @@ export function useFreeZoneTop(zoneRef: RefObject<HTMLElement | null>) {
     const resizeObserver = new ResizeObserver(publish);
     // Los controles nacen y mueren con el mapa; se observa también su contenedor, porque plegar la barra los mueve sin cambiar su tamaño
     const findControls = () => {
-      const found = zone.querySelector(MAP_CONTROLS);
+      const found = [...zone.querySelectorAll(MAP_CONTROLS)].find((element) => !element.closest(INLINE_MAP)) ?? null;
       if (found === controls) return;
       if (controls) resizeObserver.unobserve(controls);
       if (mapContainer) resizeObserver.unobserve(mapContainer);

@@ -50,7 +50,8 @@ export function OwnAssetView({ state, statusRef, photosHeadingRef, photoListRef,
   const note = asset && deleteIndex !== -1 ? deleteNote({ index: deleteIndex, count: asset.photos.length, status: asset.status }) : null;
   const busy = task.kind !== "idle";
   return (
-    <div className="h-full overflow-y-auto">
+    // relative: los textos solo para lectores son absolutos y alargarían la página
+    <div className="relative h-full overflow-y-auto">
       <main className="mx-auto flex max-w-[40rem] flex-col gap-6 p-4">
         {asset && (
           <AppLink to="/profile" onNavigate={onNavigate} className="inline-flex min-h-11 items-center self-start font-semibold underline underline-offset-4">

@@ -175,6 +175,7 @@ export const es = {
       location: "Ubicación",
     },
     location: {
+      mapLabel: "Mapa para afinar el punto del bien",
       help: "Elige tu municipio: su centro será el punto del bien. Después puedes afinarlo en el mapa.",
       mapHelp: "Mueve el mapa con las flechas o arrastrando, y pulsa «Fijar el punto aquí».",
       pin: "Fijar el punto aquí",

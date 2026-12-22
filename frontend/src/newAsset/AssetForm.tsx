@@ -43,7 +43,8 @@ export function AssetForm({ state, summaryRef, location, onEdit, onSubmit, onNav
   };
 
   return (
-    <div className="h-full overflow-y-auto">
+    // relative: los textos solo para lectores son absolutos y alargarían la página
+    <div className="relative h-full overflow-y-auto">
       <main className="mx-auto flex max-w-[40rem] flex-col gap-4 p-4">
         <AppLink to="/profile" onNavigate={onNavigate} className="inline-flex min-h-11 items-center self-start font-semibold underline underline-offset-4">
           {es.ownAsset.back}

@@ -173,7 +173,7 @@ export function PhotoEditor({ file, onUse, onChoose, onClose }: PhotoEditorProps
         event.preventDefault();
         onClose();
       }}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-night p-3 text-ink"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-night p-3 text-ink [@media(max-height:26rem)]:p-2"
     >
       <div className="mx-auto grid max-w-[75rem] gap-3 sm:h-full sm:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-h-0 min-w-0 items-center justify-center">
@@ -215,7 +215,7 @@ export function PhotoEditor({ file, onUse, onChoose, onClose }: PhotoEditorProps
             </p>
           )}
         </div>
-        <div className="flex flex-col justify-center gap-3">
+        <div className="flex flex-col justify-center gap-3 [@media(max-height:26rem)]:gap-2">
           <h2 id={titleId} className="text-xl font-bold">
             {text.title}
           </h2>

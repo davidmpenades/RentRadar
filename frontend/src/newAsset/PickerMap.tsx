@@ -63,6 +63,7 @@ export function PickerMap({ center, point, radius, onPin, onFailed }: PickerMapP
         return;
       }
       const next = created;
+      next.getCanvas().setAttribute("aria-label", es.newAsset.location.mapLabel);
       next.jumpTo({ center: [latest.current.center.longitude, latest.current.center.latitude], zoom: PICKER_ZOOM });
       next.once("load", () => {
         addCircleLayers(next);
@@ -106,7 +107,7 @@ export function PickerMap({ center, point, radius, onPin, onFailed }: PickerMapP
   return (
     <div className="grid gap-2">
       <div className="relative h-72 overflow-hidden rounded-xl border border-line-strong">
-        <div ref={containerRef} className="h-full w-full" />
+        <div ref={containerRef} data-inline-map="" className="h-full w-full" />
         {/* La cruz marca dónde caerá el punto con el botón; el lector usa el botón */}
         <div aria-hidden="true" className="pointer-events-none absolute top-1/2 left-1/2 size-8 -translate-x-1/2 -translate-y-1/2">
           <span className="absolute top-1/2 left-0 h-0.5 w-full -translate-y-1/2 bg-night" />
