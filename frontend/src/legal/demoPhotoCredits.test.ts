@@ -6,7 +6,7 @@ import credits from "./demoPhotoCredits.json";
 // Los ficheros de foto que nombra el catálogo de producción
 const catalogFiles = [...catalogSource.matchAll(/"([\w-]+\.jpg)"/g)].map((match) => match[1]);
 
-// Cada licencia admitida, con el único dominio desde el que se enlazan sus fotos
+// Cada licencia admitida, con los dominios desde los que se enlazan sus fotos
 const PAGES_BY_LICENSE: Record<string, RegExp> = {
   "Pexels License": /^https:\/\/www\.pexels\.com\/photo\/\d+\/$/,
   "Unsplash License": /^https:\/\/unsplash\.com\/photos\/[\w-]+$/,
