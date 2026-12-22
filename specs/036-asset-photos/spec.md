@@ -1,5 +1,5 @@
 # Spec 036 — Crear bienes con fotos, editor y WebP
-Estado: aprobada
+Estado: implementada
 Depende de: spec 005 (el bien, su servicio de escritura y la privacidad de la ubicación), spec 006 (mapa), spec 009 (sesión y CSRF), spec 010 (fotos: subida, borrado, límites y conversión), spec 012 y 026 (búsqueda de municipio), spec 023 (servir las fotos y ficha del bien), spec 027 (cuentas aprobadas), spec 028 (perfil con «Mis bienes»), spec 035 (aspecto visual).
 Relacionada con: spec 021 (editor de recorte y subida: reservada y sin carpeta; esta spec la absorbe y la 021 deja de existir; las specs 010, 023, 028 y 030 siguen citándola y no se modifican; la equivalencia se anota en MEMORY.md), spec 029 (editar textos y pausar: fuera de esta spec), spec 011 (despliegue), spec 014 (cuenta, moderación y legal).
 
