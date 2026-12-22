@@ -41,3 +41,9 @@ export function ownAssetsStatusText(view: OwnAssetsView): string {
     }
   }
 }
+
+// Una caducidad no cierra una página con trabajo a medias; salir de la cuenta sí, para no dejarla a la vista
+export function keptPageAccess(status: SessionStatus, { hasContent, signedOut }: { hasContent: boolean; signedOut: boolean }): ProfileAccess {
+  const access = profileAccess(status);
+  return access === "leave" && hasContent && !signedOut ? "show" : access;
+}

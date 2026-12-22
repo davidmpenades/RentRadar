@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { OwnAsset, OwnAssetsOutcome } from "../api/ownAssets";
 import { es } from "../i18n/es";
 import type { SessionStatus } from "../session/sessionState";
-import { ownAssetsStatusText, ownAssetsView, profileAccess, type OwnAssetsView } from "./profileState";
+import { ownAssetsStatusText, ownAssetsView, keptPageAccess, profileAccess, type OwnAssetsView } from "./profileState";
 
 const asset = (title = "Kayak doble"): OwnAsset => ({
   public_id: crypto.randomUUID(),
@@ -87,5 +87,24 @@ describe("ownAssetsStatusText", () => {
     expect(new Set(texts).size).toBe(failures.length);
     expect(text({ kind: "error", failure: "network" })).toBe(es.profile.errors.network);
     expect(texts.every((message) => message.length > 0)).toBe(true);
+  });
+});
+
+describe("una página con trabajo a medias", () => {
+  it("si la sesión caduca sigue abierta: se perdería lo escrito o las fotos en cola", () => {
+    expect(keptPageAccess("anonymous", { hasContent: true, signedOut: false })).toBe("show");
+  });
+
+  it("si la persona cierra la sesión se sale: no puede quedar a la vista", () => {
+    expect(keptPageAccess("anonymous", { hasContent: true, signedOut: true })).toBe("leave");
+  });
+
+  it("sin haber llegado a cargar, una sesión caducada lleva a entrar", () => {
+    expect(keptPageAccess("anonymous", { hasContent: false, signedOut: false })).toBe("leave");
+  });
+
+  it("con sesión o sin saberlo aún decide como cualquier página privada", () => {
+    expect(keptPageAccess("authenticated", { hasContent: false, signedOut: false })).toBe("show");
+    expect(keptPageAccess("unknown", { hasContent: false, signedOut: false })).toBe("wait");
   });
 });
