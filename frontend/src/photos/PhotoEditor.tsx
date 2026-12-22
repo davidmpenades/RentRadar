@@ -15,6 +15,7 @@ import {
 } from "./frame";
 import { photoMessage, type PhotoMessageCode } from "./photoMessages";
 import { createBrowserPhotoPreparer, type OpenedPhoto, type PreparedPhoto } from "./photoPreparer";
+import { handleDialogCancel } from "./dialogCancel";
 import { PhotoPreviews } from "./PhotoPreviews";
 
 type PhotoEditorProps = {
@@ -169,10 +170,7 @@ export function PhotoEditor({ file, onUse, onChoose, onClose }: PhotoEditorProps
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
+      onCancel={(event) => handleDialogCancel(event, onClose)}
       className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-night p-3 text-ink [@media(max-height:26rem)]:p-2"
     >
       <div className="mx-auto grid max-w-[75rem] gap-3 sm:h-full sm:grid-cols-[minmax(0,1fr)_18rem]">
