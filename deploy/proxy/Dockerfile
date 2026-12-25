@@ -1,5 +1,5 @@
 # Contexto: la raíz del repositorio (git archive del commit): docker build -f deploy/proxy/Dockerfile .
-FROM node:22.24.0-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS build
+FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS build
 
 WORKDIR /src
 COPY frontend/package.json frontend/package-lock.json ./
@@ -8,7 +8,7 @@ COPY frontend/ ./
 # Solo el paquete: la comprobación de tipos de los tests lee ficheros del backend y ya es parte de la puerta de cada commit
 RUN npx vite build
 
-FROM nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+FROM nginx:1.31.0-alpine@sha256:2f07d83bf561b506400dc183b1b2003803e39efbd22451f848adaba14d28c7c7
 
 # La configuración de ejemplo de la imagen escucha en el 80 y chocaría con la nuestra; su página de error no es de la compilación
 RUN rm /etc/nginx/conf.d/default.conf \
